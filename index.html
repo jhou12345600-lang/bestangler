@@ -120,27 +120,23 @@ function cleanName(v, fallback = '釣手') {
    Blank cells in the official tables were filled with simple estimates;
    those are marked "估" and are easy for the official team to change.
    ===================================================================== */
-// Size bands: [min cm, max cm, 魚力值 F, 體力值 U, 經驗值 EP]
+// Size bands: [min cm, max cm, 魚力值 F, 體力值 U, 經驗值 EP] — 官方魚種數值表（2026-11-30 補完版，全部為官方數值）
 const FISH = {
-  niloticus:    { name: '吉利慈鯛', bands: [[5, 10, 8, 100, 5], [11, 20, 15, 200, 10], [21, 30, 25, 300, 20], [31, 40, 35, 400, 30], [41, 45, 45, 500, 40]], silver: s => s / 5, gold: 0, speed: 1.2 },
-  tinfoil:      { name: '泰國鯽',   bands: [[5, 10, 5, 80, 3], [11, 20, 11, 150, 7], [21, 30, 21, 250, 13], [31, 40, 31, 350, 17], [41, 45, 41, 450, 23]], silver: s => s / 4, gold: 0, speed: 1.4 },
-  rainbow:      { name: '花羅漢',   bands: [[5, 10, 15, 100, 5], [11, 20, 25, 200, 10], [21, 30, 35, 300, 20], [31, 40, 45, 400, 30], [41, 45, 55, 500, 40]], silver: s => s / 3, gold: 1, speed: 1.1 },
-  carp:         { name: '鯉魚',     bands: [[11, 20, 25, 200, 13], [21, 30, 35, 300, 23], [31, 40, 45, 400, 33], [41, 50, 55, 500, 43], [51, 60, 65, 600, 53], [61, 70, 75, 700, 63], [71, 80, 85, 800, 73]], silver: s => s / 2, gold: 1, speed: 1.0 },
-  tilapia:      { name: '福壽魚',   bands: [[21, 30, 25, 300, 60], [31, 40, 35, 400, 80], [41, 49, 45, 500, 100]], silver: s => s, gold: 10, speed: 1.2 },
-  crucian:      { name: '日鯽',     bands: [[21, 30, 30, 300, 80]], silver: s => s, gold: 15, speed: 1.1 },
-  // 戰鬥池 / 路亞池: the official table gives only some 魚力值; the rest are 估 (F = 上限+5, U = 上限×10, EP = 上限×4 / ×3)
-  whitegrunt:   { name: '白石鱸',   bands: [[31, 40, 45], [41, 50, 55], [51, 60, 65], [61, 80, 85], [81, 90, 95]], silver: s => s * 2, gold: 500, speed: 1.3, epK: 4 },
-  corvina:      { name: '眼斑擬石首魚', bands: [[45, 50], [51, 60], [61, 80], [81, 90], [91, 100], [101, 110], [111, 120]], silver: s => s * 2.5, gold: 700, speed: 1.3, epK: 4 },
-  grouper:      { name: '點帶石斑', bands: [[41, 50], [51, 60], [61, 80], [81, 90]], silver: s => s * 3, gold: 1000, speed: 1.1, epK: 4 },
-  giantgrouper: { name: '龍膽石斑', bands: [[51, 70], [71, 90], [91, 110], [111, 130]], silver: s => s * 12, gold: 3000, speed: 1.0, epK: 4 },
-  culter:       { name: '曲腰魚',   bands: [[21, 30], [31, 40], [41, 50], [51, 60], [61, 80]], silver: s => s * 2, gold: 50, speed: 1.6, epK: 3 },
-  bbass:        { name: '大口黑鱸', bands: [[21, 30], [31, 40], [41, 50], [51, 60], [61, 70], [71, 75]], silver: s => s * 2.5, gold: 100, speed: 1.5, epK: 3 },
-  peacock:      { name: '孔雀鱸',   bands: [[21, 30], [31, 40], [41, 50], [51, 60], [61, 70], [71, 75]], silver: s => s * 3, gold: 300, speed: 1.6, epK: 3 },  // 官方表只列到 21~30，其餘比照大口黑鱸（估）
+  niloticus:    { name: '吉利慈鯛', bands: [[5, 10, 8, 200, 5], [11, 20, 15, 300, 10], [21, 30, 25, 500, 20]], silver: s => s / 5, gold: 0, speed: 1.2 },
+  tinfoil:      { name: '泰國鯽',   bands: [[5, 10, 5, 200, 3], [11, 20, 11, 300, 7], [21, 30, 21, 500, 13], [31, 40, 31, 700, 17], [41, 45, 41, 900, 23]], silver: s => s / 4, gold: 0, speed: 1.4 },
+  rainbow:      { name: '花羅漢',   bands: [[5, 10, 15, 250, 5], [11, 20, 25, 350, 10], [21, 30, 35, 550, 20]], silver: s => s / 3, gold: 1, speed: 1.1 },
+  carp:         { name: '鯉魚',     bands: [[5, 10, 10, 200, 9], [11, 20, 25, 300, 13], [21, 30, 35, 500, 23], [31, 40, 45, 700, 33], [41, 50, 55, 900, 43], [51, 60, 65, 1200, 53], [61, 70, 75, 1500, 63], [71, 80, 85, 1800, 73]], silver: s => s / 2, gold: 1, speed: 1.0 },
+  tilapia:      { name: '福壽魚',   bands: [[21, 30, 25, 300, 60], [31, 40, 35, 500, 80], [41, 49, 45, 700, 100]], silver: s => s, gold: 10, speed: 1.2 },
+  crucian:      { name: '日鯽',     bands: [[21, 30, 30, 600, 80]], silver: s => s, gold: 15, speed: 1.1 },
+  whitegrunt:   { name: '白石鱸',   bands: [[31, 40, 50, 900, 45], [41, 50, 60, 1100, 55], [51, 60, 70, 1300, 65], [61, 80, 80, 1500, 75], [81, 90, 100, 1700, 85]], silver: s => s * 2, gold: 500, speed: 1.3 },
+  corvina:      { name: '眼斑擬石首魚', bands: [[45, 50, 65, 1200, 60], [51, 60, 75, 1400, 70], [61, 80, 85, 1600, 80], [81, 90, 95, 1800, 90], [91, 100, 110, 2000, 100], [101, 110, 120, 2200, 110], [111, 120, 130, 2400, 120]], silver: s => s * 2.5, gold: 700, speed: 1.3 },
+  grouper:      { name: '點帶石斑', bands: [[41, 50, 65, 1200, 60], [51, 60, 75, 1400, 70], [61, 80, 85, 1600, 80], [81, 90, 95, 1800, 90]], silver: s => s * 3, gold: 1000, speed: 1.1 },
+  giantgrouper: { name: '龍膽石斑', bands: [[51, 70, 80, 1500, 80], [71, 90, 100, 1700, 100], [91, 110, 120, 1900, 120], [111, 130, 150, 2200, 140]], silver: s => s * 12, gold: 3000, speed: 1.0 },
+  culter:       { name: '曲腰魚',   bands: [[21, 30, 40, 500, 30], [31, 40, 50, 700, 40], [41, 50, 60, 900, 50], [51, 60, 70, 1200, 60], [61, 80, 80, 1500, 70]], silver: s => s * 2, gold: 50, speed: 1.6 },
+  bbass:        { name: '大口黑鱸', bands: [[21, 30, 45, 500, 30], [31, 40, 55, 700, 40], [41, 50, 65, 900, 50], [51, 60, 75, 1200, 60], [61, 70, 85, 1500, 70], [71, 75, 95, 1700, 80]], silver: s => s * 2.5, gold: 100, speed: 1.5 },
+  peacock:      { name: '孔雀鱸',   bands: [[21, 30, 45, 500, 40], [31, 40, 55, 700, 50], [41, 50, 65, 900, 60], [51, 60, 75, 1200, 70], [61, 80, 85, 1500, 80]], silver: s => s * 3, gold: 300, speed: 1.6 },
 };
-for (const f of Object.values(FISH)) {
-  f.bands = f.bands.map(b => [b[0], b[1], b[2] ?? Math.min(200, b[1] + 5), b[3] ?? Math.min(1000, b[1] * 10), b[4] ?? Math.round(b[1] * (f.epK || 3))]);
-  f.min = f.bands[0][0]; f.max = f.bands[f.bands.length - 1][1];
-}
+for (const f of Object.values(FISH)) { f.min = f.bands[0][0]; f.max = f.bands[f.bands.length - 1][1]; }
 // Measured from the official fish frames: mouth position in the under-water frames (fish facing left,
 // relative to the drawing anchor) and the body length in frame units, so fish can be drawn true to size.
 const FISH_ART = {"crucian":{"mouth":[-564.0,2.5],"bodyU":1110.0,"bodyF":179.7},"carp":{"mouth":[-588.0,64.5],"bodyU":1098.0,"bodyF":178.1},"tilapia":{"mouth":[-622.0,-22.5],"bodyU":1152.0,"bodyF":160.9},"niloticus":{"mouth":[-382.0,-14.9],"bodyU":708.0,"bodyF":160.9},"tinfoil":{"mouth":[-608.0,28.5],"bodyU":1158.0,"bodyF":178.1},"rainbow":{"mouth":[-568.0,27.5],"bodyU":1062.0,"bodyF":182.8},"whitegrunt":{"mouth":[-582.0,26.5],"bodyU":1142.0,"bodyF":182.8},"culter":{"mouth":[-616.0,-61.5],"bodyU":1160.0,"bodyF":185.9},"corvina":{"mouth":[-642.0,-8.5],"bodyU":1222.0,"bodyF":190.6},"bbass":{"mouth":[-596.0,-41.5],"bodyU":1124.0,"bodyF":184.4},"peacock":{"mouth":[-630.0,-16.5],"bodyU":1180.0,"bodyF":182.8},"grouper":{"mouth":[-630.0,5.5],"bodyU":1184.0,"bodyF":190.6},"giantgrouper":{"mouth":[-606.0,-28.5],"bodyU":1186.0,"bodyF":190.6}};
@@ -186,9 +182,10 @@ const PONDS = [
 // 裝備-釣竿: cast = 拋投距離 (1 nearest … 5 farthest), line = 釣線長度 (m), maxCm = 魚體尺寸限制. len/kind are for drawing.
 const RODS_BY_CODE = {};
 const RODS = {
-  '12feet': { name: '12 尺手竿', code: 'H1', kind: 'pole', cast: 1, line: 36, maxCm: 15, len: 300, price: [0, 's'] },
-  '15feet': { name: '15 尺手竿', code: 'H2', kind: 'pole', cast: 2, line: 45, maxCm: 30, len: 340, price: [1000, 's'] },
-  '18feet': { name: '18 尺手竿', code: 'H3', kind: 'pole', cast: 3, line: 54, maxCm: 50, len: 380, price: [3000, 's'] },
+  '5feet':  { name: '5 尺手竿',  code: 'SR', kind: 'pole', cast: 1, line: 15, maxCm: 15, len: 260, price: [500, 's'] },
+  '12feet': { name: '12 尺手竿', code: 'H1', kind: 'pole', cast: 1, line: 36, maxCm: 30, len: 300, price: [0, 's'] },
+  '15feet': { name: '15 尺手竿', code: 'H2', kind: 'pole', cast: 2, line: 45, maxCm: 50, len: 340, price: [1000, 's'] },
+  '18feet': { name: '18 尺手竿', code: 'H3', kind: 'pole', cast: 3, line: 54, maxCm: 80, len: 380, price: [3000, 's'] },
   'C300':   { name: '輕投竿',    code: 'C300', kind: 'cast', cast: 4, line: 500, maxCm: 100, len: 330, price: [500, 'g'] },
   'C360':   { name: '重投竿',    code: 'C360', kind: 'cast', cast: 5, line: 900, maxCm: 169, len: 360, price: [1000, 'g'] },
   'UL':     { name: '微拋路亞竿', code: 'UL', kind: 'lure', cast: 4, line: 300, maxCm: 60, len: 300, price: [300, 'g'] },
@@ -200,7 +197,8 @@ for (const k in RODS) RODS_BY_CODE[RODS[k].code] = k;
 const G_POLE6 = ['niloticus', 'tinfoil', 'rainbow', 'carp', 'crucian', 'tilapia'];
 const G_BATTLE = ['whitegrunt', 'corvina', 'grouper', 'giantgrouper'], G_LURE = ['culter', 'bbass', 'peacock'];
 const LINES = {
-  '0.5': { name: '0.5 號線', S: 50,  life: 10, price: [50, 'g'],  fits: { H: G_POLE6 } },
+  '0.2': { name: '0.2 號線', S: 30,  life: 10, price: [10, 'g'],  fits: { SR: ['niloticus', 'tilapia', 'crucian'] } },   // 另有台灣石鮒等 5 種小魚（遊戲尚無美術）
+  '0.5': { name: '0.5 號線', S: 50,  life: 10, price: [20, 'g'],  fits: { H: G_POLE6 } },
   '1':   { name: '1 號線',   S: 70,  life: 20, price: [30, 'g'],  fits: { H: ['niloticus', 'tinfoil', 'rainbow', 'carp', 'tilapia'] } },
   '2':   { name: '2 號線',   S: 100, life: 0,  price: [0, 's'],   fits: { H: ['niloticus', 'tinfoil', 'rainbow', 'carp'], C300: G_BATTLE, UL: G_LURE, ML: G_LURE } },
   '3':   { name: '3 號線',   S: 200, life: 30, price: [30, 'g'],  fits: { C300: G_BATTLE, C360: G_BATTLE, UL: G_LURE, ML: G_LURE, MH: G_LURE } },
@@ -208,7 +206,7 @@ const LINES = {
   '5':   { name: '5 號線',   S: 400, life: 50, price: [70, 'g'],  fits: { C360: G_BATTLE, MH: G_LURE } },
   '6':   { name: '6 號線',   S: 500, life: 60, price: [100, 'g'], fits: { C360: G_BATTLE } },
 };
-const rodGroup = k => RODS[k].kind === 'pole' ? 'H' : k;
+const rodGroup = k => RODS[k].code === 'SR' ? 'SR' : RODS[k].kind === 'pole' ? 'H' : k;
 const lineFish = (lineK, rodK) => { const f = (LINES[lineK] || {}).fits || {}; return f[rodGroup(rodK)] || null; };
 // 裝備-浮標: sens 0 = only float/sink, 1 = medium, 2 = high (鯽魚吸食也看得清楚)
 const FLOATS = {
@@ -220,15 +218,17 @@ const FLOATS = {
 };
 // 裝備-魚餌: rates = 釣獲率 % per species; price per pack of 10. Lures are kept and reused.
 const BAITS = {
-  '萬能餌': { rods: ['H'], price: [2, 's'],  rates: { niloticus: 20, tinfoil: 50, rainbow: 15, carp: 5, crucian: 2, tilapia: 8 } },
-  '青餌':   { rods: ['H'], price: [5, 's'],  rates: { niloticus: 15, tinfoil: 35, rainbow: 25, carp: 10, crucian: 3, tilapia: 12 } },
-  '福壽餌': { rods: ['H'], price: [5, 's'],  rates: { niloticus: 20, tinfoil: 40, rainbow: 20, carp: 3, crucian: 2, tilapia: 15 } },
-  '蚯蚓':   { rods: ['H'], price: [10, 's'], rates: { niloticus: 20, tinfoil: 10, rainbow: 25, carp: 15, crucian: 10, tilapia: 20 } },
-  '蛆':     { rods: ['H'], price: [10, 's'], name: '蛆蟲', rates: { niloticus: 20, tinfoil: 40, rainbow: 15, carp: 10, crucian: 5, tilapia: 10 } },
-  '小蝦':   { rods: ['H'], price: [15, 's'], rates: { niloticus: 20, tinfoil: 10, rainbow: 30, carp: 13, crucian: 7, tilapia: 20 } },
-  '麥片':   { rods: ['H'], price: [15, 's'], rates: { niloticus: 15, tinfoil: 20, rainbow: 15, carp: 20, crucian: 15, tilapia: 15 } },
-  '地瓜':   { rods: ['H'], price: [20, 's'], rates: { niloticus: 15, tinfoil: 5, rainbow: 15, carp: 25, crucian: 20, tilapia: 20 } },
-  '金寶螺': { rods: ['H'], price: [30, 's'], rates: { niloticus: 10, tinfoil: 10, rainbow: 10, carp: 30, crucian: 25, tilapia: 15 } },
+  // 手竿餌（官方 2026-11-30）：台灣石鮒、高體鰟鮍、史尼氏小䰾、蝦虎、沼蝦 5 種小魚的釣獲率在 SMALL，遊戲尚無這些魚，
+  // 抽魚時只在池裡有的魚之間按比例分配
+  '萬能餌': { rods: ['H', 'SR'], price: [2, 's'],  small: [15, 15, 10, 7, 3], rates: { niloticus: 10, tinfoil: 10, rainbow: 10, carp: 5, crucian: 5, tilapia: 10 } },
+  '青餌':   { rods: ['H', 'SR'], price: [5, 's'],  small: [10, 10, 10, 5, 5], rates: { niloticus: 10, tinfoil: 10, rainbow: 10, carp: 15, crucian: 5, tilapia: 10 } },
+  '福壽餌': { rods: ['H', 'SR'], price: [5, 's'],  small: [5, 5, 5, 10, 10], rates: { niloticus: 15, tinfoil: 5, rainbow: 15, carp: 5, crucian: 10, tilapia: 15 } },
+  '蚯蚓':   { rods: ['H', 'SR'], price: [10, 's'], small: [0, 0, 0, 10, 10], rates: { niloticus: 10, tinfoil: 10, rainbow: 15, carp: 15, crucian: 15, tilapia: 15 } },
+  '蛆':     { rods: ['H', 'SR'], price: [10, 's'], name: '蛆蟲', small: [0, 0, 0, 10, 10], rates: { niloticus: 10, tinfoil: 10, rainbow: 15, carp: 20, crucian: 15, tilapia: 10 } },
+  '小蝦':   { rods: ['H', 'SR'], price: [15, 's'], small: [0, 0, 0, 10, 5], rates: { niloticus: 20, tinfoil: 10, rainbow: 20, carp: 10, crucian: 5, tilapia: 20 } },
+  '麥片':   { rods: ['H', 'SR'], price: [15, 's'], small: [0, 0, 0, 0, 0], rates: { niloticus: 15, tinfoil: 15, rainbow: 15, carp: 20, crucian: 20, tilapia: 15 } },
+  '地瓜':   { rods: ['H', 'SR'], price: [20, 's'], small: [5, 5, 5, 5, 5], rates: { niloticus: 10, tinfoil: 10, rainbow: 10, carp: 20, crucian: 15, tilapia: 10 } },
+  '金寶螺': { rods: ['H', 'SR'], price: [30, 's'], name: '青荻', small: [0, 0, 0, 0, 0], rates: { niloticus: 15, tinfoil: 15, rainbow: 15, carp: 20, crucian: 15, tilapia: 20 } },
   '蝦仁':   { rods: ['C300', 'C360'], price: [30, 's'],  rates: { whitegrunt: 70, corvina: 25, grouper: 3, giantgrouper: 2 } },
   '魚塊':   { rods: ['C300', 'C360'], price: [50, 's'],  rates: { whitegrunt: 60, corvina: 32, grouper: 5, giantgrouper: 3 } },
   '海蟲':   { rods: ['C300', 'C360'], price: [100, 's'], rates: { whitegrunt: 50, corvina: 30, grouper: 15, giantgrouper: 5 } },
@@ -236,13 +236,14 @@ const BAITS = {
   '大白蝦': { rods: ['C300', 'C360'], price: [10, 'g'],  rates: { whitegrunt: 30, corvina: 30, grouper: 20, giantgrouper: 20 } },
   '沙丁魚': { rods: ['C300', 'C360'], price: [15, 'g'],  rates: { whitegrunt: 20, corvina: 20, grouper: 30, giantgrouper: 30 } },
   '捲尾軟蟲': { rods: ['UL'], price: [300, 's'], lure: 'fishing/lure-twintails', speed: .35, rates: { culter: 70, bbass: 25, peacock: 5 } },
-  '亮片':     { rods: ['UL'], price: [5, 'g'],   lure: 'fishing/lure-spoon', speed: .55, rates: { culter: 60, bbass: 30, peacock: 10 } },
+  '亮片':     { rods: ['UL'], price: [5, 'g'],   lure: 'fishing/lure-spoon', speed: .55, rates: { niloticus: 10, tinfoil: 10, rainbow: 10, carp: 5, crucian: 5, tilapia: 10, culter: 20, bbass: 15, peacock: 15 } },
   '波爬':     { rods: ['ML'], price: [10, 'g'],  lure: 'fishing/lure-popper', speed: .5, rates: { culter: 50, bbass: 30, peacock: 20 } },
   '沉水鉛筆': { rods: ['ML'], price: [15, 'g'],  lure: 'fishing/lure-pencil', speed: .7, rates: { culter: 40, bbass: 30, peacock: 30 } },
   '深水魚':   { rods: ['MH'], price: [20, 'g'],  lure: 'fishing/lure-deepfish', speed: .5, rates: { culter: 30, bbass: 30, peacock: 40 } },
 };
 const baitName = k => (BAITS[k] && BAITS[k].name) || k;
-const lineIcon = k => 'tackle-icons/lines/' + (k === '0.5' ? '0.4' : k);
+const lineIcon = k => 'tackle-icons/lines/' + (A.man.ui['tackle-icons/lines/' + k] ? k : '0.4');
+const rodLabel = r => r === 'H' ? '手竿' : r === 'SR' ? '5 尺手竿' : r;
 const baitFits = (baitK, rodK) => { const b = BAITS[baitK]; return !!b && (b.rods.includes(rodGroup(rodK)) || b.rods.includes(rodK)); };
 const BAIT_PACK = 10;           // 每一包為十單位
 const HOOK_RATE = .5;           // 震動三秒內揚竿的中魚機率（官方企劃 30%，依需求調高為 50%）
@@ -1861,7 +1862,8 @@ function reelKey(key, code) {
   return rk;
 }
 function angKey(c, code) {
-  const ck = charKey(c), fam = ck === 'boy' ? (code[0] === 'H' ? 'H' : code[0] === 'C' ? 'C' : 'L') : code;   // the male set is rendered per rod family
+  const ck = charKey(c), pole = code[0] === 'H' || code === 'SR';
+  const fam = ck === 'boy' ? (pole ? 'H' : code[0] === 'C' ? 'C' : 'L') : code === 'SR' ? 'H1' : code;   // the male set is rendered per rod family; the 5 尺 rod uses the 12 尺 poses
   const k = 'ang-' + ck + '-' + fam; return A.man.meta.ang && A.man.meta.ang[k] ? k : null;
 }
 function angFrameNo(key, n) {
@@ -2107,7 +2109,7 @@ const pond = {
     const ln = LINES[S.equip.line];
     if (ln.life) {
       const left = (S.lineLife[S.equip.line] ?? ln.life) - 1; S.lineLife[S.equip.line] = left;
-      if (left <= 0) { const k = S.equip.line; S.owned.line = S.owned.line.filter(x => x !== k); delete S.lineLife[k]; S.equip.line = '2'; say(`${ln.name}用盡了，已換回 2 號線`, 3); }
+      if (left <= 0) { const k = S.equip.line; S.owned.line = S.owned.line.filter(x => x !== k); delete S.lineLife[k]; S.equip.line = '2'; say(`${ln.name}用盡了，已換回 2 號線` + (RODS[S.equip.rod].code === 'SR' ? '（5 尺手竿要配 0.2 號線）' : ''), 3); }
     }
     // 采金魚 bookkeeping (休閒池: 2~4 golden bites in every 100 casts)
     const g = this.gold; g.casts++; if (g.casts > 100) { g.casts = 1; g.set = goldCycle(); }
@@ -3740,10 +3742,10 @@ function tackleModal() {
     cat: 'rod', off: 0,
     items() {
       if (m.cat === 'rod') return S.owned.rod.map(k => ({ k, icon: 'tackle-icons/rods/' + k, label: RODS[k].name }));
-      if (m.cat === 'line') return S.owned.line.map(k => ({ k, icon: lineIcon(k), label: LINES[k].name + (LINES[k].life ? `（剩 ${S.lineLife[k] ?? LINES[k].life} 次）` : '') }));
+      if (m.cat === 'line') return [...S.owned.line].sort((a, b) => parseFloat(a) - parseFloat(b)).map(k => ({ k, icon: lineIcon(k), label: LINES[k].name + (LINES[k].life ? `（剩 ${S.lineLife[k] ?? LINES[k].life} 次）` : '') }));
       if (m.cat === 'float') return S.owned.float.map(k => ({ k, icon: 'tackle-icons/floats/' + k, label: FLOATS[k].name }));
       const out = [];
-      for (const [k, n] of Object.entries(S.bait)) if (n > 0) out.push({ k, icon: 'tackle-icons/baits/' + k, label: baitName(k) + '（' + BAITS[k].rods.map(r => r === 'H' ? '手竿' : r).join('、') + '）', n });
+      for (const [k, n] of Object.entries(S.bait)) if (n > 0) out.push({ k, icon: 'tackle-icons/baits/' + k, label: baitName(k) + '（' + BAITS[k].rods.map(rodLabel).join('、') + '）', n });
       for (const k of S.owned.lure) out.push({ k, icon: 'tackle-icons/baits/' + k, label: k + '（假餌）' });
       return out;
     },
@@ -3800,10 +3802,11 @@ function shopModal() {
     tab: 'bait', sel: null, qty: 1, off: 0,
     list() {
       if (m.tab === 'rod') return Object.entries(RODS).map(([k, v]) => ({ k, icon: 'tackle-icons/rods/' + k, name: v.name, price: v.price, owned: S.owned.rod.includes(k), desc: `${v.code}・拋投距離 ${v.cast}・釣線長 ${v.line}m・魚體 ${v.maxCm}cm 以下` }));
-      if (m.tab === 'line') return Object.entries(LINES).map(([k, v]) => ({ k, icon: lineIcon(k), name: v.name, price: v.price, owned: S.owned.line.includes(k), desc: `承受力 ${v.S}・生命值 ${v.life || '無限'}・適用 ${Object.keys(v.fits).map(r => r === 'H' ? '手竿' : r).join('、')}` }));
+      if (m.tab === 'line') return Object.entries(LINES).sort((a, b) => parseFloat(a[0]) - parseFloat(b[0])).map(([k, v]) => ({ k, icon: lineIcon(k), name: v.name, price: v.price, owned: S.owned.line.includes(k), desc: `承受力 ${v.S}・生命值 ${v.life || '無限'}・適用 ${Object.keys(v.fits).map(rodLabel).join('、')}` }));
       if (m.tab === 'float') return Object.entries(FLOATS).map(([k, v]) => ({ k, icon: 'tackle-icons/floats/' + k, name: v.name, price: v.price, owned: S.owned.float.includes(k), desc: (v.kind === 'cast' ? '投竿專用・' : '手竿用・') + ['敏感度低，只有浮與下沉', '敏感度中等，適合各種草食魚', '敏感度高，鯽魚吸食也看得清楚'][v.sens] }));
       return Object.entries(BAITS).map(([k, v]) => ({ k, icon: 'tackle-icons/baits/' + k, name: baitName(k), price: v.price, lure: !!v.lure, owned: v.lure ? S.owned.lure.includes(k) : false, count: S.bait[k] || 0,
-        desc: (v.lure ? '假餌，可重複使用・' : '一包 10 份・') + '適用 ' + v.rods.map(r => r === 'H' ? '手竿' : r).join('、') + '・' + Object.entries(v.rates).sort((a, b) => b[1] - a[1]).map(([sp, r]) => FISH[sp].name + r + '%').join(' ') }));
+        // 釣獲率: only the fish this bait's rods can meet (a pond that allows that rod kind)
+        desc: (v.lure ? '假餌，可重複使用・' : '一包 10 份・') + '適用 ' + v.rods.map(rodLabel).join('、') + '・' + Object.entries(v.rates).filter(([sp]) => PONDS.some(p => p.fish.includes(sp) && v.rods.some(r => p.rods.includes(RODS[RODS_BY_CODE[r]] ? RODS[RODS_BY_CODE[r]].kind : 'pole')))).sort((a, b) => b[1] - a[1]).map(([sp, r]) => FISH[sp].name + r + '%').join(' ') }));
     },
     buy(it) {
       const consumable = m.tab === 'bait' && !it.lure;
@@ -4537,7 +4540,7 @@ function loop(now) {
 }
 
 /* ---------------- boot ---------------- */
-const BUILD = '10e4180b3b';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
+const BUILD = '75d21a2c87';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
 (async function boot() {
   // a browser may keep an old copy of this page for a few minutes after an update: if the live build differs,
   // reload once from a fresh address so the newest version is what runs
