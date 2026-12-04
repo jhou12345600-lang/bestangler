@@ -1911,7 +1911,7 @@ const pond = {
     ensure(sp.flatMap(k => ['anim:fight-' + k, 'anim:land-' + k, 'anim:under-' + k]).concat(['anim:splash', 'anim:underwave', 'img:uw-bg', 'img:fight-bed', 'img:fight-surface', 'anim:angry', 'img:victory', 'img:victory-light']));
     ensure(charAssets(S.char).concat(['img:boy-catch', 'img:boy-head']));
     ensure(sp.flatMap(k => ['anim:hang-' + k]).concat(['anim:catchgirl', 'anim:catchwater', 'anim:fireworks', 'img:catch-BG-sky', 'img:catch-BG-water', 'img:catch-BG-shore', 'img:catch-BG-boat', 'img:catch-BG-cloud1', 'img:catch-BG-cloud2', 'img:catch-UI-right-board', 'img:catch-UI-down-board', 'img:win-lightwheel', 'img:catch-win']));
-    const nk = this.newP1() ? 'p1' : this.newP3() ? 'p3' : null;
+    const nk = this.newP1() ? 'p1' : this.newP3() ? 'p3' : this.newP4() ? 'p4' : null;
     if (nk) {
       const top = A.tex['img:' + nk + '-top'], rc = document.createElement('canvas'); rc.width = 1500; rc.height = 240;
       rc.getContext('2d').drawImage(top, 0, 0, 1500, 240, 0, 0, 1500, 240);
@@ -1983,6 +1983,65 @@ const pond = {
   newP1() { return this.p && this.p.id === 1 && !!A.tex['img:p1-top'] && !!A.tex['img:p1-floor']; },
   // 路亞池 (官方 2026-11-25 新版美術：沼澤、枯木、石岸)
   newP3() { return this.p && this.p.id === 3 && !!A.tex['img:p3-top'] && !!A.tex['img:p3-floor']; },
+  // 戰鬥池 (官方 2026-12-04 新版美術：河岸、浪花石岸、岸邊石頭、水下石頭與沉木)
+  newP4() { return this.p && this.p.id === 4 && !!A.tex['img:p4-top'] && !!A.tex['img:p4-shore']; },
+  // Everything sits in pond coordinates [key, X along the dock, z, scale, flip] so it stays put when you walk, covering the
+  // whole walkway (DOCK ±5.6) and what a wide screen sees beyond its ends. Laid out like the official sample:
+  // rocks breaking the surface just off the shore, rocks and sunken logs on the bottom a little further out.
+  P4_ROCKS: (() => {
+    let sd = 7; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const above = [], under = [];
+    // a row of rocks breaking the surface off the shore, a few more sitting in the surf
+    for (let x = -17; x <= 17; x += .85 + r() * .55) above.push(['p4-stone' + (1 + Math.floor(r() * 3)), x + r() * .3, 1.05 + r() * .8, .85 + r() * .5, r() < .5 ? 1 : 0]);
+    for (let x = -16.6; x <= 16.6; x += 1.3 + r() * 1.1) above.push(['p4-stone' + (1 + Math.floor(r() * 3)), x, .42 + r() * .3, .8 + r() * .35, r() < .5 ? 1 : 0]);
+    // the bottom: rocks scattered through the near water, sunken logs further out
+    for (let x = -16.5; x <= 16.5; x += 1.1 + r() * .8) under.push(['p4-uwrock' + (1 + Math.floor(r() * 2)), x, 1.9 + r() * 2.6, .95 + r() * .45, r() < .5 ? 1 : 0]);
+    for (const x of [-14.2, -7.6, -1.2, 5.3, 11.6, 17.2]) under.push(['p4-uwwood', x + r() * .8, 3.4 + r() * 2.6, 1 + r() * .3, r() < .5 ? 1 : 0]);
+    return { above, under };
+  })(),
+  p4Pts(list) { return list.map(l => [l, proj(l[1] - this.wx, l[2])]).sort((a, b) => a[1].y - b[1].y); },
+  // on the bottom, seen through the clear water: drawn over the water surface, softened by the water's shimmer
+  drawP4Under() {
+    for (const [[k, , z, sc, flip], pt] of this.p4Pts(this.P4_ROCKS.under)) {
+      const m = A.man.img[k]; if (!m) continue;
+      const s = pt.f * 1.35 * sc, w = m.w * s, h = m.h * s;
+      if (pt.x + w / 2 < -40 || pt.x - w / 2 > LW + 40) continue;
+      const wob = Math.sin(this.t * 1.3 + z * 4) * 1.6 * pt.f;   // refraction: the bottom wavers a little
+      const a = k === 'p4-uwwood' ? .95 : .74;   // not fully opaque: a fish passing over the bottom still shows
+      img(k, pt.x - w / 2 + wob, pt.y - h * .6, { w, h, flip: !!flip, a });
+      if (k === 'p4-uwwood') img(k, pt.x - w / 2 + wob, pt.y - h * .6, { w, h, flip: !!flip, a: .45 });   // the sunken log is very faint art: lay it twice
+    }
+  },
+  // rocks breaking the surface, bobbing water lapping at them
+  drawP4Above() {
+    for (const [[k, , z, sc, flip], pt] of this.p4Pts(this.P4_ROCKS.above)) {
+      const m = A.man.img[k]; if (!m) continue;
+      const s = pt.f * 1.38 * sc, w = m.w * s, h = m.h * s;
+      if (pt.x + w / 2 < -40 || pt.x - w / 2 > LW + 40) continue;
+      // a soft wet ring where the water meets the rock
+      const lap = Math.sin(this.t * 1.6 + z * 3) * .5 + .5;
+      ctx.save(); ctx.globalAlpha = .22 + lap * .12; ctx.strokeStyle = '#eafcff'; ctx.lineWidth = 2 * s;
+      ctx.beginPath(); ctx.ellipse(pt.x, pt.y + h * .12, w * (.5 + lap * .06), h * (.16 + lap * .02), 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+      img(k, pt.x - w / 2, pt.y - h * .62, { w, h, flip: !!flip });
+    }
+  },
+  updateP4(dt) {
+    // small lapping rings at the rocks, now and then a fish turning at the surface further out
+    if ((this._lapT = (this._lapT || 0) - dt) <= 0) {
+      this._lapT = rnd(.35, .8);
+      const vis = this.p4Pts(this.P4_ROCKS.above).filter(([l, pt]) => pt.x > 0 && pt.x < LW);
+      if (vis.length) { const [l, pt] = pick(vis); water.ripple(pt.x + rnd(-20, 20) * pt.f, pt.y + rnd(0, 6) * pt.f, rnd(.05, .1)); }
+    }
+  },
+  // the rocky shore with the surf on it (seamless tile)
+  drawP4Shore(camPx) {
+    const m = A.man.img['p4-shore'];
+    this.strip('p4-shore', LH - m.h + 8, camPx);
+    // the surf's foam breathes a little
+    const g = ctx.createLinearGradient(0, LH - m.h + 40, 0, LH - m.h + 120), a = .07 + .05 * Math.sin(this.t * 1.1);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(.5, `rgba(240,252,255,${a})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, LH - m.h + 40, LW, 80);
+  },
   // dead wood lying in the swamp (官方：水裡的樹不會動). Pond coordinates, not the angler's: X is along the dock
   // (the same units as walking), so they stay put and slide with the water as the camera pans. Two depth bands,
   // staggered so no two overlap, covering the whole walkway and what a wide screen sees beyond its ends.
@@ -2520,6 +2579,7 @@ const pond = {
     }
     if (Math.random() < dt * .18) { const z = rnd(4, 18), x = rnd(-5, 5), pt = proj(x, z); water.ripple(pt.x, pt.y, rnd(.12, .28)); }
     if (this.newP3()) this.updateP3(dt);
+    if (this.newP4()) this.updateP4(dt);
     this.friendRipples(dt);
     // room fee ran out (路亞池 / 戰鬥池): ask once the line is in
     if (this.p.fee.per === 'room' && this.st === 'idle' && !roomValid(this.p) && !modals.length && !this._roomAsked) { this._roomAsked = true; openModal(roomModal(this.p, true)); }
@@ -2580,11 +2640,11 @@ const pond = {
     const wrote = water.render(this.t, DTF, { sunX: LW / 2 + 110 + Math.sin(this.t * .05) * 30, sun: .7, calm: this.st === 'fight' ? 1.15 : 1 });
     const camPx = this.camW * 300;
     if (!wrote) this.tiled(p.bgKey + '-bg-water', WATER_Y, LH - WATER_Y, camPx * .6);
-    const p1 = this.newP1(), p3 = this.newP3();
+    const p1 = this.newP1(), p3 = this.newP3(), p4 = this.newP4();
     // sky & far shore (far away: they slide only a little as the camera pans)
-    if (p1) this.strip('p1-top', 0, camPx * .1); else if (p3) this.strip('p3-top', 0, camPx * .1); else this.tiled(p.bgKey + '-bg-top', 0, 240, camPx * .1);
+    if (p1) this.strip('p1-top', 0, camPx * .1); else if (p3) this.strip('p3-top', 0, camPx * .1); else if (p4) this.strip('p4-top', 0, camPx * .1); else this.tiled(p.bgKey + '-bg-top', 0, 240, camPx * .1);
     if (p.id === 1) ['pond-cloud1', 'pond-cloud2', 'pond-cloud3'].forEach((k, i) => { const W2 = LW + 260, x = ((((this.t * (4 + i * 2) + i * 260 - camPx * .05) % W2) + W2) % W2) - 200; img(k, x, 8 + i * 22, { a: .9, s: .8 }); });
-    const fogM = A.man.img[p.bgKey + '-fog'];
+    const fogM = !p4 && A.man.img[p.bgKey + '-fog'];   // the new 戰鬥池 is a clear sunny river
     if (fogM) this.tiled(p.bgKey + '-fog', 120 + Math.sin(this.t * .2) * 6, fogM.h * LW / fogM.w, camPx * .1, (p3 ? .16 : .35) + (p3 ? .05 : .1) * Math.sin(this.t * .3));   // a light mist over the swamp
     // atmospheric haze on the far water
     const hz = ctx.createLinearGradient(0, WATER_Y, 0, 460);
@@ -2593,6 +2653,7 @@ const pond = {
 
     if (!wrote) { ctx.save(); ctx.globalAlpha = .75; ctx.drawImage(UW, 0, WATER_Y, LW, LH - WATER_Y); ctx.restore(); }
     if (p3) this.drawP3Logs('far');
+    if (p4) { this.drawP4Under(); this.drawP4Above(); }
     // splashes, spray and leaping fish above the surface
     for (const s of this.splashes) frame('splash', s.t * 24, s.x - water.cam * depthF(s.y), s.y + 10 * s.s, { s: s.s * .9, ax: .5, ay: .82, a: s.a * (1 - s.t / 1.3) });
     this.drawSurfaceFight();
@@ -2616,6 +2677,7 @@ const pond = {
     const wg = A.man.img[p.bgKey + '-wood-grass'];
     if (p1) this.drawP1Dock(camPx);
     else if (p3) this.drawP3Shore(camPx);
+    else if (p4) this.drawP4Shore(camPx);
     else if (wg) this.tiled(p.bgKey + '-wood-grass', LH - wg.h * LW / wg.w, wg.h * LW / wg.w, camPx);
     // landing fish swings in from the water behind the angler's shoulder
     if (this.st === 'land') this.drawLandingFish();
@@ -3682,6 +3744,7 @@ async function enterPond(p, paid) {
   const rkey = ak && RODS[S.equip.rod].kind !== 'pole' && A.man.meta.ang[ak + 'R'] ? ak + 'R' : null;
   await ensureProgress(['img:tackle-bg-lure', ...(ak ? ['img:' + ak] : []), ...(rkey ? ['img:' + rkey] : []), `img:${p.bgKey}-bg-water`, `img:${p.bgKey}-bg-top`, `img:${p.bgKey}-wood-grass`, ...charAssets(S.char), 'img:girl-idle', 'img:girl-fight', 'img:girl-shadow', 'anim:splash',
     ...(p.id === 1 ? ['img:pond-cloud1', 'img:pond-cloud2', 'img:pond-cloud3', 'img:p1-top', 'img:p1-water', 'img:p1-floor', 'img:p1-rail', 'img:p1-rail-broken', 'img:p1-wood', 'img:p1-grass', 'img:p1-grass2'] : [`img:${p.bgKey}-fog`]),
+    ...(p.id === 4 ? ['img:p4-top', 'img:p4-water', 'img:p4-shore', 'img:p4-stone1', 'img:p4-stone2', 'img:p4-stone3', 'img:p4-uwrock1', 'img:p4-uwrock2', 'img:p4-uwwood'] : []),
     ...(p.id === 3 ? ['img:p3-top', 'img:p3-water', 'img:p3-floor', 'img:p3-grass', 'img:p3-wood1', 'img:p3-wood2', 'img:p3-wood3', 'img:p3-wood4'] : []), ...sp.map(k => 'anim:fight-' + k)], v => loading.p = v);
   loading.hide();
   go(pond, p);
