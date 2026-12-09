@@ -1900,6 +1900,7 @@ function drawAngFrame(key, n, x, feet, o = {}) {
     if (rb) {
       // the rod points away from the camera: lay it down first, the angler (head, hat, arms) goes over it
       out.tip = drawBentRod(rb, s, x, feet, k, o.bend);
+      if (o.lineBehind) o.lineBehind(out.tip);   // the line goes out over the water, beyond the angler: her body is in front of it
       if (ROD_OC.width !== f[2] || ROD_OC.height !== f[3]) { ROD_OC.width = f[2]; ROD_OC.height = f[3]; } else ROD_X.clearRect(0, 0, f[2], f[3]);
       ROD_X.globalCompositeOperation = 'source-over'; ROD_X.drawImage(t, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]);
       ROD_X.globalCompositeOperation = 'destination-out'; ROD_X.lineJoin = 'round'; ROD_X.strokeStyle = '#000';
@@ -1925,11 +1926,20 @@ function drawBentRod(R, s, x, feet, k, B) {
   const ten = clamp(B.ten, 0, 1), keep = 1 - ten * .55;
   const cv = u => { const q = u * 10, i = Math.min(9, Math.floor(q)); return lerp(c[i], c[i + 1], q - i); };
   const N = Math.max(12, Math.ceil(sh / 9));
+  // the wrist swings the rod toward the side the fish is on (side pressure), so the line runs out from the tip on the
+  // fish's side instead of back across the angler
+  let A0 = R.a;
+  if (B.tgt) {
+    const bx = x + R.b[0] * k, want = clamp((B.tgt.x - bx) / 320, -1, 1) * (B.land ? .62 : .42 * (.4 + .6 * ten));   // 起魚: rod swung well over toward the net
+    let swg = want;
+    if (B.state) { const st = B.state; st._rodSw = st._rodSw == null ? want : lerp(st._rodSw, want, clamp(DTF * 4, 0, 1)); swg = st._rodSw; }
+    A0 = clamp(R.a + swg, -Math.PI + .25, -.25);
+  }
   const walk = (D, emit) => {
     let px = x + R.b[0] * k, py = feet + R.b[1] * k;
     for (let j = 0; j < N; j++) {
       const u0 = j / N, u1 = (j + 1) / N, um = (u0 + u1) / 2;
-      const th = R.a + cv(um) * keep + D * Math.pow(um, 1.8);
+      const th = A0 + cv(um) * keep + D * Math.pow(um, 1.8);
       const dx = Math.cos(th) * L / N, dy = Math.sin(th) * L / N;
       if (emit) emit(px + dx / 2, py + dy / 2, th, u0, u1);
       px += dx; py += dy;
@@ -1937,7 +1947,7 @@ function drawBentRod(R, s, x, feet, k, B) {
     return [px, py];
   };
   // aim: where the unloaded tip would be, and the turn that brings the tip round toward the line
-  const rest = walk(0), tipA = R.a + c[10] * keep;
+  const rest = walk(0), tipA = A0 + c[10] * keep;
   let D = 0;
   if (B.tgt) {
     // the fish pulls out into the water and down: on screen the tip is dragged toward the line and downward
@@ -1946,11 +1956,16 @@ function drawBentRod(R, s, x, feet, k, B) {
     d = Math.atan2(Math.sin(d), Math.cos(d));
     // when the line hangs almost straight back from the tip (fish close in, under the rod) the turn is near ±180° and
     // its sign would flip from frame to frame: keep bending the way it already was
-    const st = B.state;
-    if (st) {
-      if (Math.abs(d) > 2.3 && st._rodSide) d = st._rodSide * Math.abs(d);
-      else if (Math.abs(d) < 2.0 && Math.abs(d) > .05) st._rodSide = Math.sign(d);
-    }
+    // which way it bends is decided by which side of the rod the fish is on (with a dead band so it never flickers),
+    // so the tip always leans over toward the fish and the line runs out in front, never back across the angler
+    const st = B.state, base = [x + R.b[0] * k, feet + R.b[1] * k];
+    const side = B.tgt.x < base[0] - 30 ? -1 : B.tgt.x > base[0] + 30 ? 1 : 0;
+    const leftSign = Math.sin(tipA) < 0 ? -1 : 1;   // (screen y is down) the sign of turn that leans this tip to the left
+    let want = side ? (side < 0 ? leftSign : -leftSign) : 0;
+    if (st) { if (want) st._rodSide = want; else want = st._rodSide || Math.sign(d) || 1; }
+    else if (!want) want = Math.sign(d) || 1;
+    if (Math.sign(d) !== want && Math.abs(d) > 1.2) d = want * (2 * Math.PI - Math.abs(d)) * .55;   // go the near way round, bending over toward the fish
+    else if (Math.sign(d) !== want) d = -d * .4;
     D = clamp(d * clamp(ten * 1.05, 0, .95), -2.7, 2.7);
     // the rod is a spring: it follows the fish smoothly, never snaps
     if (st) { st._rodD = st._rodD == null ? D : lerp(st._rodD, D, clamp(DTF * 6, 0, 1)); D = st._rodD; }
@@ -2596,7 +2611,10 @@ const pond = {
       // figure-eight in front of the dock (spec: 魚在水面的移動路徑)
       F.th += dt * (F.run > 0 ? 2.3 : .8) * (F.U > 0 ? 1 : .3);
       const A = F.U > 0 ? 2.4 : 2.4 * clamp(this.line.L / 10, 0, 1);
-      const nx = A * Math.sin(F.th), nz = zc + 1.1 * Math.sin(F.th) * Math.cos(F.th);
+      // brought in close, the fish is led round to the angler's left, where the landing net goes in (as in the original):
+      // the rod leans that way and the line runs down beside the angler, never straight back across the body
+      const near = clamp((7 - zc) / 5, 0, 1), cx = -1.25 * near, Aw = A * (1 - near) + Math.min(A, .6) * near;
+      const nx = cx + Aw * Math.sin(F.th), nz = zc + 1.1 * Math.sin(F.th) * Math.cos(F.th);
       const k = clamp(dt * 2.5, 0, 1), sx = lerp(F.x, nx, k), sz = lerp(F.z, nz, k);
       if (Math.hypot(sx - F.x, sz - F.z) > 1e-4) F.h = Math.atan2(sz - F.z, sx - F.x); F.x = sx; F.z = sz;
       F.depth = F.run > 0 ? .02 : .08;
@@ -3020,18 +3038,19 @@ const pond = {
       // the rod's load: it arcs over hard while a fish pulls, eases as line is given, shivers as the fish shakes its head
       const fighting = this.st === 'fight' || this.st === 'hookset', landing = this.st === 'land';
       // 起魚: the fish is at the net and the rod eases off smoothly instead of snapping straight
-      const want = landing ? .22 : !fighting ? 0 : this.st === 'hookset' ? .85 : .42 + .58 * clamp(this.line.Td, 0, 1);
+      const want = landing ? .34 : !fighting ? 0 : this.st === 'hookset' ? .85 : .42 + .58 * clamp(this.line.Td, 0, 1);
       this._rodTen = lerp(this._rodTen || 0, want, clamp(DTF * (landing ? 3 : 5), 0, 1));
-      if (!fighting && !landing) { this._rodD = null; this._rodSide = 0; }
-      const bend = (fighting || landing) && tgt && !tgt.flying ? { tgt, ten: this._rodTen, state: this, wob: landing ? 0 : Math.sin(this.t * 17) * .025 * this._rodTen + Math.sin(this.t * 3.1) * .04 * this._rodTen } : null;
-      const r = drawAngFrame(an.key, an.n, meX(), BODY[1], { bend });
+      if (!fighting && !landing) { this._rodD = null; this._rodSide = 0; this._rodSw = null; }
+      const bend = (fighting || landing) && tgt && !tgt.flying ? { tgt, ten: this._rodTen, state: this, land: landing, wob: landing ? 0 : Math.sin(this.t * 17) * .025 * this._rodTen + Math.sin(this.t * 3.1) * .04 * this._rodTen } : null;
+      let lineDone = false;
+      const r = drawAngFrame(an.key, an.n, meX(), BODY[1], { bend, lineBehind: bend ? tip => { this.drawLine(tip, tgt); lineDone = true; } : null });
       if (this._xf) {
         const X = this._xf; X.t += DTF;
         if (X.t > .2) this._xf = null;
         else { ctx.save(); ctx.globalAlpha = 1 - X.t / .2; drawAngFrame(X.key, X.n, meX(), BODY[1]); ctx.restore(); }
       }
       this.tipPos = r.tip;
-      if (tgt) this.drawLine(r.tip, tgt);
+      if (tgt && !lineDone) this.drawLine(r.tip, tgt);
       return;
     }
     const fightPose = FIGHT_ST.includes(this.st);
@@ -4743,7 +4762,7 @@ function loop(now) {
 }
 
 /* ---------------- boot ---------------- */
-const BUILD = '92bf19c561';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
+const BUILD = '982af6259a';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
 (async function boot() {
   // a browser may keep an old copy of this page for a few minutes after an update: if the live build differs,
   // reload once from a fresh address so the newest version is what runs
