@@ -1,0 +1,176 @@
+"""Fight-pose rods that bend with the fish (官方 2026-12-09 reference video: the rod arcs over toward the fish and sways
+with it). For every fight frame of every angler atlas this finds the rod above the hand, straightens it into a strip
+(img/rodstrips.webp) and records where it sat (meta.rod), so the game can erase the drawn rod and lay the strip back
+along a curve that follows the line tension and where the fish is.
+python3 -I rod_bend_assets.py OUT_DIR"""
+import sys
+OUT = sys.argv[1].rstrip('/') + '/'
+import json, numpy as np, math, hashlib
+from PIL import Image
+_cache={}
+def atlas(key):
+    if key not in _cache: _cache[key]=np.array(Image.open(OUT+m['img'][key]['f']).convert('RGBA'))
+    return _cache[key]
+def frame(key,n):
+    meta=m['meta']['ang'][key]; f=meta['fr'][str(n)]
+    A=atlas(key); sx,sy,sw,sh=[int(round(v)) for v in f[:4]]
+    return A[sy:sy+sh, sx:sx+sw].copy(), f, meta['s']
+def trace(img, tip, dbg=False, start_dir=None, snap=True):
+    """walk down the rod from its tip; returns centreline points (x,y), widths, and index where the hand starts"""
+    al=img[:,:,3].astype(float)
+    H,W=al.shape
+    def run(p, d):   # opaque run across the rod through p, perpendicular to d
+        nx,ny=-d[1],d[0]; vals=[]
+        for k in range(-24,25):
+            x=int(round(p[0]+nx*k)); y=int(round(p[1]+ny*k))
+            vals.append(al[y,x] if 0<=x<W and 0<=y<H else 0)
+        vals=np.array(vals); c=24
+        if vals[c]<22:
+            near=[k for k in range(49) if vals[k]>=22]
+            if not near: return None
+            c=min(near,key=lambda k:abs(k-24))
+            if abs(c-24)>6: return None
+        a=c
+        while a>0 and vals[a-1]>=22: a-=1
+        b=c
+        while b<48 and vals[b+1]>=22: b+=1
+        mid=(a+b)/2-24
+        return (p[0]+nx*mid, p[1]+ny*mid), b-a+1
+    # start a little below the tip, find the rod's direction
+    p=np.array(tip,float)
+    # the tip mark may sit just off the rod: snap to the nearest opaque pixel
+    if snap: ys,xs=np.nonzero(al>60); i=np.argmin((xs-p[0])**2+(ys-p[1])**2); p=np.array([xs[i],ys[i]],float)
+    # initial direction: search angles pointing downward for the longest opaque ray
+    best=None if start_dir is None else (0,start_dir)
+    for ang in (np.linspace(0,2*math.pi,361) if start_dir is None else []):
+        d=(math.cos(ang),math.sin(ang)); L=0
+        for r in range(4,80,2):
+            x=int(round(p[0]+d[0]*r)); y=int(round(p[1]+d[1]*r))
+            if 0<=x<W and 0<=y<H and al[y,x]>60: L+=1
+        if best is None or L>best[0]: best=(L,d)
+    d=np.array(best[1])
+    def rot(v,a): c,s_=math.cos(a),math.sin(a); return np.array([v[0]*c-v[1]*s_, v[0]*s_+v[1]*c])
+    def runb(p,d):   # the narrowest cut through p (the cut square to the rod), and the rod direction it implies
+        best=None
+        for a in np.radians(np.arange(-40,41,8)):
+            dd=rot(d,a); r=run(p,dd)
+            if r is None: continue
+            if best is None or r[1]<best[1][1] or (r[1]==best[1][1] and abs(a)<abs(best[2])): best=(dd,r,a)
+        return best
+    pts=[];ws=[]
+    step=3; wide=0; hand=None
+    for i in range(800):
+        rb=runb(p,d); r=rb[1] if rb else None
+        if r is None:
+            miss=locals().get('miss',0)+1
+            if miss>12: break
+            p=p+d*step; continue
+        miss=0
+        c,w=r; c=np.array(c)
+        med=np.median(ws[max(0,len(ws)-40):]) if len(ws)>10 else None
+        if med is not None and w>max(med*2.0, med+8):
+            wide+=1
+            if wide==1: hand=len(pts)
+            if wide>=5: break
+            c=p.copy()          # a guide ring or the line crossing: keep going straight through it
+        else:
+            wide=0; hand=None
+        pts.append(c); ws.append(w if wide==0 else (med or w))
+        if wide==0:
+            d=.5*d+.5*rb[0]; d/=np.linalg.norm(d)
+        p=c+d*step
+        if not(-30<=p[0]<W+30 and -30<=p[1]<H+30): break
+    if hand is not None: pts=pts[:hand]; ws=ws[:hand]
+    return np.array(pts), np.array(ws)
+
+def trace_frame(key, n, ref=None):
+    """centreline from tip to hand for one frame; falls back to tracing up from the hand of a reference frame"""
+    img,f,s=frame(key,n); tip=((f[6]-f[4])*s,(f[7]-f[5])*s)
+    pts,ws=trace(img,tip)
+    L=np.sum(np.linalg.norm(np.diff(pts,axis=0),axis=1)) if len(pts)>1 else 0
+    if ref is not None and L < ref['L']*s*.75:
+        # start 24 px above the reference hand, heading up the rod, and walk to the tip
+        hx,hy=(ref['base'][0]-f[4])*s,(ref['base'][1]-f[5])*s; a=ref['ang']
+        d=np.array([math.cos(a),math.sin(a)])
+        st=np.array([hx,hy])+d*24*s
+        up,uw=trace(img,st,start_dir=d,snap=False)
+        if len(up)>10:
+            pts=np.vstack([np.array([hx,hy])+d*k*3 for k in range(int(24*s/3),0,-1)][::-1]) if False else None
+            # prepend the stretch between the hand and the start of the walk
+            seg=np.array([[hx+d[0]*k, hy+d[1]*k] for k in np.arange(0,24*s,3)])
+            P=np.vstack([seg, up]); Wd=np.concatenate([np.full(len(seg), np.median(uw[:10])), uw])
+            pts,ws=P[::-1],Wd[::-1]
+    return img,f,s,pts,ws
+
+
+def bilinear(img, xs, ys):
+    H,W=img.shape[:2]
+    x0=np.clip(np.floor(xs).astype(int),0,W-2); y0=np.clip(np.floor(ys).astype(int),0,H-2)
+    fx=np.clip(xs-x0,0,1)[...,None]; fy=np.clip(ys-y0,0,1)[...,None]
+    inside=((xs>=0)&(xs<=W-1)&(ys>=0)&(ys<=H-1))[...,None]
+    im=img.astype(np.float32)
+    # premultiplied so transparent edges do not bleed dark fringes
+    pm=im.copy(); pm[...,:3]*=im[...,3:4]/255.
+    v=(pm[y0,x0]*(1-fx)*(1-fy)+pm[y0,x0+1]*fx*(1-fy)+pm[y0+1,x0]*(1-fx)*fy+pm[y0+1,x0+1]*fx*fy)*inside
+    a=v[...,3:4]; v[...,:3]=np.where(a>0, v[...,:3]*255./np.maximum(a,1e-3), 0)
+    return np.clip(v,0,255).astype(np.uint8)
+
+def smooth(P, k=7):
+    if len(P)<k: return P
+    pad=np.vstack([np.repeat(P[:1],k//2,0),P,np.repeat(P[-1:],k//2,0)])
+    ker=np.ones(k)/k
+    return np.stack([np.convolve(pad[:,0],ker,'valid'),np.convolve(pad[:,1],ker,'valid')],1)
+
+def resample(P, step=1.0):
+    d=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]
+    t=np.arange(0,d[-1],step)
+    return np.stack([np.interp(t,d,P[:,0]),np.interp(t,d,P[:,1])],1), d[-1]
+
+m=json.load(open(OUT+'assets.json'))
+rodmeta={}; strips=[]; seen={}
+for key in m['meta']['ang']:
+    R=key.endswith('R'); ns=range(141,157) if R else range(57,64)
+    ref=None; out={}
+    for n in ns:
+        if str(n) not in m['meta']['ang'][key]['fr']: continue
+        img,f,s,pts,ws=trace_frame(key,n,ref)
+        if len(pts)<20: continue
+        # base first (at the hand), tip last
+        P=smooth(np.array(pts[::-1],float)); Pr,Lpx=resample(P,1.0)
+        if Lpx<120*s: continue
+        tang=np.gradient(Pr,axis=0); tang/=np.linalg.norm(tang,axis=1,keepdims=True)+1e-9
+        nrm=np.stack([-tang[:,1],tang[:,0]],1)
+        hw=int(np.ceil(np.percentile(ws,90)/2))+3
+        cols=np.arange(-hw,hw+1)
+        X=Pr[:,0][:,None]+nrm[:,0][:,None]*cols[None]; Y=Pr[:,1][:,None]+nrm[:,1][:,None]*cols[None]
+        strip=bilinear(img,X,Y)[::-1]          # row 0 = the tip
+        # the part of the rod still inside the drawn hand stays in the frame: erase and strip start 2 px above it
+        # frames whose rod sits in exactly the same place share one strip (the reel frames only move the cranking hand)
+        h=key+':'+hashlib.md5(np.round(pts).astype(np.int32).tobytes()).hexdigest()
+        if h not in seen: seen[h]=len(strips); strips.append(strip)
+        a0=math.atan2(*(Pr[min(len(Pr)-1,int(12*s))]-Pr[0])[::-1])
+        # the rod's own curve, as the turn of its direction along its length (relative to the base direction)
+        ang=np.unwrap(np.arctan2(tang[:,1],tang[:,0])); ang=ang-ang[min(len(ang)-1,int(12*s))]
+        curve=[round(float(np.interp(u*(len(ang)-1),np.arange(len(ang)),ang)),3) for u in np.linspace(0,1,11)]
+        er=[[round(float(Pr[i,0]),1),round(float(Pr[i,1]),1),round(float(min(hw,np.interp(i,np.linspace(0,len(Pr)-1,len(ws)),ws[::-1])/2+2.5)),1)] for i in range(0,len(Pr),6)]
+        er.append([round(float(Pr[-1,0]),1),round(float(Pr[-1,1]),1),er[-1][2]])
+        b=((Pr[0,0])/s+f[4], (Pr[0,1])/s+f[5])
+        out[str(n)]={'i':seen[h],'b':[round(b[0],2),round(b[1],2)],'a':round(a0,4),'L':round(Lpx/s,2),'c':curve,'e':er}
+        if n in (57,141) or ref is None: ref={'base':b,'ang':a0,'L':Lpx/s}
+    if out: rodmeta[key]={'s':m['meta']['ang'][key]['s'],'fr':out}
+# pack the strips in rows
+MAXW=2040; x=y=rowh=0; place=[]
+for st in strips:
+    h,w=st.shape[:2]
+    if x+w>MAXW: x=0; y+=rowh+2; rowh=0
+    place.append((x,y,w,h)); x+=w+2; rowh=max(rowh,h)
+W=MAXW; H=y+rowh
+sheet=np.zeros((H,W,4),np.uint8)
+for st,(x,y,w,h) in zip(strips,place): sheet[y:y+h,x:x+w]=st
+Image.fromarray(sheet).save(OUT+'img/rodstrips.webp','WEBP',quality=92,method=6)
+for key in rodmeta:
+    for n,v in rodmeta[key]['fr'].items(): v['st']=list(place[v.pop('i')])
+m['img']['rodstrips']={'f':'img/rodstrips.webp','w':W,'h':H,'s':1}
+m['meta']['rod']=rodmeta
+json.dump(m,open(OUT+'assets.json','w'),ensure_ascii=False,separators=(',',':'))
+print('rod strips',len(strips),'sheet',W,H,'frames',sum(len(v['fr']) for v in rodmeta.values()))

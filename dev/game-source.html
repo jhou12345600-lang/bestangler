@@ -197,6 +197,8 @@ const rodGroup = k => RODS[k].code === 'SR' ? 'SR' : RODS[k].kind === 'pole' ? '
 const lineFish = (lineK, rodK) => { const f = (LINES[lineK] || {}).fits || {}; return f[rodGroup(rodK)] || null; };
 // 裝備-浮標: sens 0 = only float/sink, 1 = medium, 2 = high (鯽魚吸食也看得清楚)
 const FLOATS = {
+  // 官方 2026-12-09：紅黃球型浮標是初學者用的，新玩家預設裝備，之後可以自己換成其他浮標（每位玩家都有，不販售、不能送禮）
+  'ball':     { name: '初學者浮標',   spr: 'fishing/float-ball',     sens: 0, kind: 'pole', price: [0, 's'], starter: true, wl: .71 },
   'short':    { name: '短浮標',       spr: 'fishing/float-short',    sens: 0, kind: 'pole', price: [0, 's'] },
   'long':     { name: '長浮標',       spr: 'fishing/float-long',     sens: 1, kind: 'pole', price: [1000, 's'] },
   'feeling':  { name: '高感度浮標',   spr: 'fishing/float-feeling',  sens: 2, kind: 'pole', price: [100, 'g'] },
@@ -255,9 +257,9 @@ const today = () => new Date().toISOString().slice(0, 10);
 function freshSave() {
   return {
     name: '神釣手', ep: 0, gold: 20, silver: 500, firstRun: true,
-    owned: { rod: ['12feet'], line: ['2'], float: ['short'], lure: [] },
+    owned: { rod: ['12feet'], line: ['2'], float: ['ball', 'short'], lure: [] },
     bait: { '萬能餌': 40, '蚯蚓': 10 },
-    equip: { rod: '12feet', line: '2', float: 'short', bait: '萬能餌' },
+    equip: { rod: '12feet', line: '2', float: 'ball', bait: '萬能餌' },
     lineLife: {}, stats: { kg: 0, pond: {}, day: { d: '', kg: 0 }, goldFish: 0 }, firsts: {}, done: {}, streak: { last: '', n: 0, weeks: 0 },
     epw: { k: '', v: 0 }, epm: { k: '', v: 0 },
     records: {}, today: { date: today(), list: [] }, lastLogin: '', bet: {}, totalCaught: 0, sound: true,
@@ -277,15 +279,16 @@ function migrateSave() {
   for (const k of ['lineLife', 'firsts', 'done']) if (!S[k] || typeof S[k] !== 'object') S[k] = {};
   if (!S.stats.pond || typeof S.stats.pond !== 'object') S.stats.pond = {};
   const own = S.owned;
-  own.line = own.line.map(k => k === '0.4' ? '2' : k); own.float = own.float.map(k => k === 'ball' ? 'short' : k);
-  if (S.equip.line === '0.4') S.equip.line = '2'; if (S.equip.float === 'ball') S.equip.float = 'short';
-  if (!own.line.includes('2')) own.line.unshift('2'); if (!own.float.includes('short')) own.float.unshift('short'); if (!own.rod.includes('12feet')) own.rod.unshift('12feet');
+  own.line = own.line.map(k => k === '0.4' ? '2' : k);
+  if (S.equip.line === '0.4') S.equip.line = '2';
+  // every angler keeps the free 初學者浮標 and 短浮標 (官方 2026-12-09)
+  if (!own.line.includes('2')) own.line.unshift('2'); if (!own.float.includes('short')) own.float.unshift('short'); if (!own.float.includes('ball')) own.float.unshift('ball'); if (!own.rod.includes('12feet')) own.rod.unshift('12feet');
   own.rod = [...new Set(own.rod.filter(k => RODS[k]))]; own.line = [...new Set(own.line.filter(k => LINES[k]))];
   own.float = [...new Set(own.float.filter(k => FLOATS[k]))]; own.lure = [...new Set(own.lure.filter(k => BAITS[k] && BAITS[k].lure))];
   for (const k of Object.keys(S.bait)) if (!BAITS[k] || BAITS[k].lure) delete S.bait[k];
   if (!own.rod.includes(S.equip.rod)) S.equip.rod = '12feet';
   if (!own.line.includes(S.equip.line)) S.equip.line = '2';
-  if (!own.float.includes(S.equip.float)) S.equip.float = 'short';
+  if (!own.float.includes(S.equip.float)) S.equip.float = 'ball';
   if (!BAITS[S.equip.bait]) S.equip.bait = '萬能餌';
 }
 // A cloud save is a JSON string. A save edited by hand in the Firebase console can come back as an object
@@ -1051,13 +1054,19 @@ void main(){
   float gust = .55 + .75*smoothstep(-.35, .75, sn(g*.0016 + vec2(t*.035, -t*.06)));
   vec2 n = waves(g)*.55
          + vec2(sn(g*.031+vec2(t*.17,t*.05)+3.1), sn(g*.029+vec2(-t*.12,-t*.15)+11.7))*.30
-         + vec2(sn(g*.083+vec2(t*.40,-t*.30)+5.), sn(g*.079+vec2(-t*.35,t*.41)+9.))*.13
+         + vec2(sn(g*.083+vec2(t*.40,-t*.30)+5.), sn(g*.079+vec2(-t*.35,t*.41)+9.))*.09
          // fine wind chop in two crossing directions (catches the light, keeps the surface alive up close)
-         + vec2(sn(g*.19+vec2(t*.95,-t*.55)+1.7), sn(g*.21+vec2(-t*.75,t*.8)+4.4))*.055
-         + vec2(sn(g*.43+vec2(t*1.7,t*.45)+8.2), sn(g*.41+vec2(-t*1.35,-t*1.1)+2.9))*.022*(1.-d*.6);
+         + vec2(sn(g*.19+vec2(t*.95,-t*.55)+1.7), sn(g*.21+vec2(-t*.75,t*.8)+4.4))*.035
+         + vec2(sn(g*.43+vec2(t*1.7,t*.45)+8.2), sn(g*.41+vec2(-t*1.35,-t*1.1)+2.9))*.012*(1.-d*.6);
   // sharpen the swell crests a little (trochoidal waves are pointy on top, broad in the troughs)
   float crest = sn(g*.045 + vec2(t*.6, -t*.25));
   n *= calm * gust * (1. + .35*max(0., crest));
+  // flowing water (official reference video): broad, horizontally stretched swells drift slowly across the pond and
+  // a second, finer set of ripples rides on them, so the whole picture of the bottom sways and flows the way real water does
+  vec2 fl = vec2(t*.06, t*.15);
+  vec2 sw = vec2(sn(vec2(g.x*.010, g.y*.030) + fl + 2.3), sn(vec2(g.x*.012, g.y*.026) - fl.yx*.8 + 7.9));
+  vec2 rp = vec2(sn(vec2(g.x*.028, g.y*.075) + vec2(t*.24, t*.40) + 1.1), sn(vec2(g.x*.024, g.y*.081) + vec2(-t*.19, t*.35) + 5.4));
+  vec2 fo = (sw*.62 + rp*.34) * calm * (.75 + .6*d);   // moves the picture (refraction); only a little of it tilts the light
   float ringLight = 0.;
   for(int i=0;i<16;i++){
     vec4 r = rip[i];
@@ -1073,7 +1082,8 @@ void main(){
     n += normalize(q+.0001) * w * 1.25;
     ringLight += max(0., cos((dist-front)*.23)) * env;
   }
-  vec2 off = n * sc * vec2(7., 9.) / res;
+  vec2 off = (n + fo*1.5) * sc * vec2(7., 9.) / res;
+  n += fo*.18;
   vec3 col = texture2D(tex, vec2(clamp(mir(wx/720. + off.x), .001, .999), clamp(v.y + off.y, .001, .999))).rgb;
   // farther water scatters more light: a soft blue-green veil over the bottom
   col = mix(col, vec3(.13,.33,.34), (1.-d)*(1.-d)*.3*mix(.35, 1., rstr));   // (a painted, already lit river keeps its colour)
@@ -1100,7 +1110,10 @@ void main(){
   float spec = pow(max(0., .55 + .45*dot(N, normalize(vec3(.25,-.75,.6)))), 46.);
   float band = exp(-pow((px.x - sun.x)/(70.+280.*d), 2.)) * (1.-d*.55);
   float glit = smoothstep(.72, .98, sn(g*.19 + vec2(t*.9, -t*.7))) * smoothstep(.2, .9, dot(N, normalize(vec3(.1,-.4,.9))));
-  col += vec3(1.,.96,.86) * (spec * (band*1.6 + .2) + glit * band * 1.4) * sun.z;
+  col += vec3(1.,.96,.86) * (spec * (band*1.1 + .1) + glit * band * .55) * sun.z;
+  // soft light lines along the moving wave crests (the bright wavy streaks of the reference)
+  float crl = sn(vec2(g.x*.020, g.y*.11) + vec2(t*.26, t*.47)) * .6 + sn(vec2(g.x*.033, g.y*.17) + vec2(-t*.2, t*.6) + 3.3) * .4;
+  col += vec3(.84,.98,1.) * smoothstep(.42, .9, crl) * .075 * (.35 + .65*d);
   col += vec3(.9,1.,1.) * ringLight * .06;
   float shade = .5 + .5*sn(g*.006 + vec2(t*.02, 0.));
   col *= mix(1., .9 + .2*shade, d*.5);
@@ -1861,15 +1874,73 @@ function angFrameNo(key, n) {
   return best;
 }
 // draws frame n with the feet centre at (x, feet); returns the rod tip and net points on screen
+// Fight frames with a bending rod (官方 2026-12-09 reference video): the rod drawn in the frame is erased and its
+// straightened strip (tools/rod_bend_assets.py) is laid back along a curve that arcs over toward the fish
+const ROD_OC = document.createElement('canvas'), ROD_X = ROD_OC.getContext('2d');
+function rodFrameOf(key, fn) { const R = A.man.meta.rod && A.man.meta.rod[key]; return R && A.tex['img:rodstrips'] ? R.fr[fn] : null; }
 function drawAngFrame(key, n, x, feet, o = {}) {
-  const m = A.man.meta.ang[key], f = m.fr[angFrameNo(key, n)], t = A.tex['img:' + key];
+  const m = A.man.meta.ang[key], fn = angFrameNo(key, n), f = m.fr[fn], t = A.tex['img:' + key];
   const s = m.s, k = o.sc ?? 1, out = { tip: [x + f[6] * k, feet + f[7] * k], net: f[10] ? [x + f[8] * k, feet + f[9] * k] : null, netKind: f[10] };
+  const rb = o.bend && !o.rot ? rodFrameOf(key, fn) : null;
   if (t && !o.measure) {
     if (o.dy) { feet += o.dy; out.tip[1] += o.dy; if (out.net) out.net[1] += o.dy; }
-    ctx.save(); if (o.rot) { ctx.translate(x, feet); ctx.rotate(o.rot); ctx.translate(-x, -feet); }
-    ctx.drawImage(t, f[0], f[1], f[2], f[3], x + f[4] * k, feet + f[5] * k, f[2] / s * k, f[3] / s * k); ctx.restore();
+    if (rb) {
+      // the rod points away from the camera: lay it down first, the angler (head, hat, arms) goes over it
+      out.tip = drawBentRod(rb, s, x, feet, k, o.bend);
+      if (ROD_OC.width !== f[2] || ROD_OC.height !== f[3]) { ROD_OC.width = f[2]; ROD_OC.height = f[3]; } else ROD_X.clearRect(0, 0, f[2], f[3]);
+      ROD_X.globalCompositeOperation = 'source-over'; ROD_X.drawImage(t, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]);
+      ROD_X.globalCompositeOperation = 'destination-out'; ROD_X.lineJoin = 'round'; ROD_X.strokeStyle = '#000';
+      const e = rb.e;
+      for (let i = 0; i < e.length - 1; i++) {
+        ROD_X.lineCap = i < e.length - 2 ? 'round' : 'butt';   // square at the hand so the fingers stay
+        ROD_X.lineWidth = Math.max(e[i][2], e[i + 1][2]) * 2;
+        ROD_X.beginPath(); ROD_X.moveTo(e[i][0], e[i][1]); ROD_X.lineTo(e[i + 1][0], e[i + 1][1]); ROD_X.stroke();
+      }
+      ROD_X.globalCompositeOperation = 'source-over';
+      ctx.drawImage(ROD_OC, 0, 0, f[2], f[3], x + f[4] * k, feet + f[5] * k, f[2] / s * k, f[3] / s * k);
+    } else {
+      ctx.save(); if (o.rot) { ctx.translate(x, feet); ctx.rotate(o.rot); ctx.translate(-x, -feet); }
+      ctx.drawImage(t, f[0], f[1], f[2], f[3], x + f[4] * k, feet + f[5] * k, f[2] / s * k, f[3] / s * k); ctx.restore();
+    }
   }
   return out;
+}
+// The rod as a flexible beam from the hand: its own drawn curve (relaxed as the load grows) plus a bend that grows toward
+// the tip and turns the tip toward the line, like a loaded rod. B = { tgt: {x,y} where the line goes, ten: 0..1 load }.
+function drawBentRod(R, s, x, feet, k, B) {
+  const tex = A.tex['img:rodstrips'], [sx, sy, sw, sh] = R.st, L = R.L * k, c = R.c;
+  const ten = clamp(B.ten, 0, 1), keep = 1 - ten * .55;
+  const cv = u => { const q = u * 10, i = Math.min(9, Math.floor(q)); return lerp(c[i], c[i + 1], q - i); };
+  const N = Math.max(12, Math.ceil(sh / 9));
+  const walk = (D, emit) => {
+    let px = x + R.b[0] * k, py = feet + R.b[1] * k;
+    for (let j = 0; j < N; j++) {
+      const u0 = j / N, u1 = (j + 1) / N, um = (u0 + u1) / 2;
+      const th = R.a + cv(um) * keep + D * Math.pow(um, 1.8);
+      const dx = Math.cos(th) * L / N, dy = Math.sin(th) * L / N;
+      if (emit) emit(px + dx / 2, py + dy / 2, th, u0, u1);
+      px += dx; py += dy;
+    }
+    return [px, py];
+  };
+  // aim: where the unloaded tip would be, and the turn that brings the tip round toward the line
+  const rest = walk(0), tipA = R.a + c[10] * keep;
+  let D = 0;
+  if (B.tgt) {
+    // the fish pulls out into the water and down: on screen the tip is dragged toward the line and downward
+    const lx = B.tgt.x - rest[0], ly = B.tgt.y - rest[1], ln = Math.hypot(lx, ly) || 1;
+    let d = Math.atan2(ly / ln + .75, lx / ln) - tipA;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    D = clamp(d * clamp(ten * 1.05, 0, .95), -2.7, 2.7) + (B.wob || 0);
+  }
+  const segL = L / N, w = sw / s * k;
+  const tip = walk(D, (mx, my, th, u0, u1) => {
+    const r0 = (1 - u1) * sh, r1 = (1 - u0) * sh;
+    ctx.save(); ctx.translate(mx, my); ctx.rotate(th + Math.PI / 2);
+    ctx.drawImage(tex, sx, sy + r0, sw, r1 - r0, -w / 2, -segL / 2 - .5, w, segL + 1);
+    ctx.restore();
+  });
+  return tip;
 }
 // portrait in a circle (HUD)
 function drawHead(c, x, y, r) {
@@ -1911,11 +1982,12 @@ const pond = {
     ensure(sp.flatMap(k => ['anim:fight-' + k, 'anim:land-' + k, 'anim:under-' + k]).concat(['anim:splash', 'anim:underwave', 'img:uw-bg', 'img:fight-bed', 'img:fight-surface', 'anim:angry', 'img:victory', 'img:victory-light']));
     ensure(charAssets(S.char).concat(['img:boy-catch', 'img:boy-head']));
     ensure(sp.flatMap(k => ['anim:hang-' + k]).concat(['anim:catchgirl', 'anim:catchwater', 'anim:fireworks', 'img:catch-BG-sky', 'img:catch-BG-water', 'img:catch-BG-shore', 'img:catch-BG-boat', 'img:catch-BG-cloud1', 'img:catch-BG-cloud2', 'img:catch-UI-right-board', 'img:catch-UI-down-board', 'img:win-lightwheel', 'img:catch-win']));
-    const nk = this.newP1() ? 'p1' : this.newP3() ? 'p3' : this.newP2() ? 'p2' : null;
+    const nk = this.newP1() ? 'p1' : this.newP3() ? 'p3' : this.newP2() ? 'p2' : this.newP4() ? 'p4' : null;
     if (nk) {
-      const top = A.tex['img:' + nk + '-top'], rc = document.createElement('canvas'); rc.width = 1500; rc.height = 240;
-      rc.getContext('2d').drawImage(top, 0, 0, 1500, 240, 0, 0, 1500, 240);
-      water.setScene(A.tex['img:' + nk + '-water'] || A.tex['img:' + p.bgKey + '-bg-water'], rc, { rw: 1500, mir: 0, refl: nk === 'p2' ? .38 : 1 });
+      const top = A.tex['img:' + nk + '-top'], tw = A.man.img[nk + '-top'].w, rc = document.createElement('canvas'); rc.width = tw; rc.height = 240;
+      rc.getContext('2d').drawImage(top, 0, 0, tw, 240, 0, 0, tw, 240);
+      // the painted rivers (競技池, 戰鬥池) keep their colour: only a faint mirror image of the far bank
+      water.setScene(A.tex['img:' + nk + '-water'] || A.tex['img:' + p.bgKey + '-bg-water'], rc, { rw: tw, mir: 0, refl: nk === 'p2' ? .38 : nk === 'p4' ? .42 : 1 });
     } else water.setScene(A.tex['img:' + p.bgKey + '-bg-water'], A.tex['img:' + p.bgKey + '-bg-top']);
     water.rip = [];
     glc.style.visibility = 'visible';
@@ -1984,6 +2056,46 @@ const pond = {
   // 路亞池 (官方 2026-11-25 新版美術：沼澤、枯木、石岸)
   newP3() { return this.p && this.p.id === 3 && !!A.tex['img:p3-top'] && !!A.tex['img:p3-floor']; },
   // 競技池 (官方 2026-12-04 新版美術，12-09 改放競技池：河岸、浪花石岸、岸邊石頭、水下石頭與沉木)
+  // 戰鬥池 (官方 2026-12-09 新版美術 pond4.rar)：小鎮河堤、清澈河水、堤邊浪花、水泥堤岸上的救生圈木樁與爬梯扶手
+  newP4() { return this.p && this.p.id === 4 && !!A.tex['img:p4-top'] && !!A.tex['img:p4-path']; },
+  // the quay front laid out like the official sample (which is exactly one 3600 px repeat): [key, x in px, bottom y, scale, flip]
+  P4_QUAY: {
+    back: [['p4-leaf', 91, 1236, .84, 0], ['p4-leaf', 685, 1238, .8, 1], ['p4-leaf', 1006, 1242, .62, 0], ['p4-leaf', 1104, 1236, .8, 1],
+      ['p4-leaf', 1411, 1236, .86, 0], ['p4-leaf', 1732, 1238, .78, 1], ['p4-leaf', 2158, 1236, .84, 0], ['p4-leaf', 2515, 1240, .7, 1],
+      ['p4-leaf', 2738, 1236, .82, 0], ['p4-leaf', 3094, 1238, .8, 1], ['p4-leaf', 3507, 1236, .84, 0],
+      ['p4-buoy', 603, 1182, .82, 0], ['p4-buoy', 1802, 1182, .82, 0], ['p4-buoy', 3235, 1182, .82, 0]],
+    front: [['p4-pipe2', 474, 1283, 1, 0], ['p4-pipe1', 500, 1283, 1, 0], ['p4-pipe1', 1041, 1283, 1, 0], ['p4-pipe2', 1886, 1283, 1, 0],
+      ['p4-pipe1', 1912, 1283, 1, 0], ['p4-pipe1', 2815, 1283, 1, 0], ['p4-pipe2', 3199, 1283, 1, 0], ['p4-pipe1', 3276, 1283, 1, 0]],
+  },
+  drawP4Items(list, camPx) {
+    const P = 3600, x0 = camPx - LW / 2;
+    for (const [k, wx, bottom, sc, flip] of list) {
+      const m = A.man.img[k]; if (!m) continue;
+      const w = m.w * sc, h = m.h * sc;
+      // the leaves stir a little in the spray off the wall
+      const sway = k === 'p4-leaf' ? Math.sin(this.t * 1.3 + wx * .01) * .025 : 0;
+      for (let j = Math.ceil((x0 - wx - w) / P); ; j++) {
+        const x = wx + j * P - x0 - w / 2;
+        if (x > LW) break;
+        if (sway) { ctx.save(); ctx.translate(x + w / 2, bottom); ctx.rotate(sway); img(k, -w / 2, -h, { w, h, flip: !!flip }); ctx.restore(); }
+        else img(k, Math.round(x), Math.round(bottom - h), { w, h, flip: !!flip });
+      }
+    }
+  },
+  drawP4Quay(camPx) {
+    this.drawP4Items(this.P4_QUAY.back, camPx);
+    const m = A.man.img['p4-path'];
+    this.strip('p4-path', LH - m.h, camPx);
+    this.drawP4Items(this.P4_QUAY.front, camPx);
+  },
+  updateP4(dt) {
+    // white water slapping the foot of the wall, now and then
+    if ((this._lapT = (this._lapT || 0) - dt) <= 0) {
+      this._lapT = rnd(.25, .6);
+      water.ripple(rnd(30, LW - 30), rnd(1060, 1150), rnd(.05, .1));
+    }
+    if ((this._lapT2 = (this._lapT2 || 0) - dt) <= 0) { this._lapT2 = rnd(.8, 1.8); water.ripple(rnd(60, LW - 60), proj(0, rnd(2, 9)).y, rnd(.04, .07)); }
+  },
   newP2() { return this.p && this.p.id === 2 && !!A.tex['img:p2-top'] && !!A.tex['img:p2-shore']; },
   // Everything sits in pond coordinates [key, X along the dock, z, scale, flip] so it stays put when you walk, covering the
   // whole walkway (DOCK ±5.6) and what a wide screen sees beyond its ends. Laid out like the official sample:
@@ -2587,6 +2699,7 @@ const pond = {
     if (Math.random() < dt * .18) { const z = rnd(4, 18), x = rnd(-5, 5), pt = proj(x, z); water.ripple(pt.x, pt.y, rnd(.12, .28)); }
     if (this.newP3()) this.updateP3(dt);
     if (this.newP2()) this.updateP2(dt);
+    if (this.newP4()) this.updateP4(dt);
     this.friendRipples(dt);
     // room fee ran out (路亞池 / 戰鬥池): ask once the line is in
     if (this.p.fee.per === 'room' && this.st === 'idle' && !roomValid(this.p) && !modals.length && !this._roomAsked) { this._roomAsked = true; openModal(roomModal(this.p, true)); }
@@ -2647,11 +2760,11 @@ const pond = {
     const wrote = water.render(this.t, DTF, { sunX: LW / 2 + 110 + Math.sin(this.t * .05) * 30, sun: .7, calm: this.st === 'fight' ? 1.15 : 1 });
     const camPx = this.camW * 300;
     if (!wrote) this.tiled(p.bgKey + '-bg-water', WATER_Y, LH - WATER_Y, camPx * .6);
-    const p1 = this.newP1(), p3 = this.newP3(), p2 = this.newP2();
+    const p1 = this.newP1(), p3 = this.newP3(), p2 = this.newP2(), p4 = this.newP4();
     // sky & far shore (far away: they slide only a little as the camera pans)
-    if (p1) this.strip('p1-top', 0, camPx * .1); else if (p3) this.strip('p3-top', 0, camPx * .1); else if (p2) this.strip('p2-top', 0, camPx * .1); else this.tiled(p.bgKey + '-bg-top', 0, 240, camPx * .1);
+    if (p1) this.strip('p1-top', 0, camPx * .1); else if (p3) this.strip('p3-top', 0, camPx * .1); else if (p2) this.strip('p2-top', 0, camPx * .1); else if (p4) this.strip('p4-top', 0, camPx * .1); else this.tiled(p.bgKey + '-bg-top', 0, 240, camPx * .1);
     if (p.id === 1) ['pond-cloud1', 'pond-cloud2', 'pond-cloud3'].forEach((k, i) => { const W2 = LW + 260, x = ((((this.t * (4 + i * 2) + i * 260 - camPx * .05) % W2) + W2) % W2) - 200; img(k, x, 8 + i * 22, { a: .9, s: .8 }); });
-    const fogM = !p2 && A.man.img[p.bgKey + '-fog'];   // the new 競技池 is a clear sunny river
+    const fogM = !p2 && !p4 && A.man.img[p.bgKey + '-fog'];   // the new 競技池 is a clear sunny river
     if (fogM) this.tiled(p.bgKey + '-fog', 120 + Math.sin(this.t * .2) * 6, fogM.h * LW / fogM.w, camPx * .1, (p3 ? .16 : .35) + (p3 ? .05 : .1) * Math.sin(this.t * .3));   // a light mist over the swamp
     // atmospheric haze on the far water
     const hz = ctx.createLinearGradient(0, WATER_Y, 0, 460);
@@ -2685,6 +2798,7 @@ const pond = {
     if (p1) this.drawP1Dock(camPx);
     else if (p3) this.drawP3Shore(camPx);
     else if (p2) { this.drawP2Shore(camPx); this.drawP2Above(); }
+    else if (p4) this.drawP4Quay(camPx);
     else if (wg) this.tiled(p.bgKey + '-wood-grass', LH - wg.h * LW / wg.w, wg.h * LW / wg.w, camPx);
     // landing fish swings in from the water behind the angler's shoulder
     if (this.st === 'land') this.drawLandingFish();
@@ -2796,7 +2910,7 @@ const pond = {
     const f = this.float; const fs = this.floatScreen();
     const spr = FLOATS[S.equip.float].spr; const sz = uiSize(spr);
     const s = fs.f * 1.5; const h = sz.h * s;
-    const show = clamp(.62 - f.sink * .7, 0, .62); // fraction of the float above the water
+    const wl = FLOATS[S.equip.float].wl ?? .62, show = clamp(wl - f.sink * .7, 0, wl); // fraction of the float above the water
     if (show <= 0) return;
     ctx.save();
     ctx.beginPath(); ctx.rect(fs.x - 40, fs.base - h * 2, 80, h * 2 + 1.5 * s); ctx.clip();
@@ -2880,7 +2994,12 @@ const pond = {
       // switching between the normal and the reel-cranking sets: a short cross-fade (the new pose under the old one fading out)
       if (this._angLast && this._angLast.key !== an.key) this._xf = { key: this._angLast.key, n: this._angLast.n, t: 0 };
       this._angLast = an;
-      const r = drawAngFrame(an.key, an.n, meX(), BODY[1]);
+      // the rod's load: it arcs over hard while a fish pulls, eases as line is given, shivers as the fish shakes its head
+      const fighting = this.st === 'fight' || this.st === 'hookset';
+      const want = !fighting ? 0 : this.st === 'hookset' ? .85 : .42 + .58 * clamp(this.line.Td, 0, 1);
+      this._rodTen = lerp(this._rodTen || 0, want, clamp(DTF * 5, 0, 1));
+      const bend = fighting && tgt && !tgt.flying ? { tgt, ten: this._rodTen, wob: Math.sin(this.t * 17) * .025 * this._rodTen + Math.sin(this.t * 3.1) * .04 * this._rodTen } : null;
+      const r = drawAngFrame(an.key, an.n, meX(), BODY[1], { bend });
       if (this._xf) {
         const X = this._xf; X.t += DTF;
         if (X.t > .2) this._xf = null;
@@ -3751,6 +3870,8 @@ async function enterPond(p, paid) {
   const rkey = ak && RODS[S.equip.rod].kind !== 'pole' && A.man.meta.ang[ak + 'R'] ? ak + 'R' : null;
   await ensureProgress(['img:tackle-bg-lure', ...(ak ? ['img:' + ak] : []), ...(rkey ? ['img:' + rkey] : []), `img:${p.bgKey}-bg-water`, `img:${p.bgKey}-bg-top`, `img:${p.bgKey}-wood-grass`, ...charAssets(S.char), 'img:girl-idle', 'img:girl-fight', 'img:girl-shadow', 'anim:splash',
     ...(p.id === 1 ? ['img:pond-cloud1', 'img:pond-cloud2', 'img:pond-cloud3', 'img:p1-top', 'img:p1-water', 'img:p1-floor', 'img:p1-rail', 'img:p1-rail-broken', 'img:p1-wood', 'img:p1-grass', 'img:p1-grass2'] : [`img:${p.bgKey}-fog`]),
+    'img:rodstrips',
+    ...(p.id === 4 ? ['img:p4-top', 'img:p4-water', 'img:p4-path', 'img:p4-buoy', 'img:p4-leaf', 'img:p4-pipe1', 'img:p4-pipe2'] : []),
     ...(p.id === 2 ? ['img:p2-top', 'img:p2-water', 'img:p2-shore', 'img:p2-stone1', 'img:p2-stone2', 'img:p2-stone3', 'img:p2-uwrock1', 'img:p2-uwrock2', 'img:p2-uwwood'] : []),
     ...(p.id === 3 ? ['img:p3-top', 'img:p3-water', 'img:p3-floor', 'img:p3-grass', 'img:p3-wood1', 'img:p3-wood2', 'img:p3-wood3', 'img:p3-wood4'] : []), ...sp.map(k => 'anim:fight-' + k)], v => loading.p = v);
   loading.hide();
@@ -3860,7 +3981,7 @@ function shopModal() {
     list() {
       if (m.tab === 'rod') return Object.entries(RODS).map(([k, v]) => ({ k, icon: 'tackle-icons/rods/' + k, name: v.name, price: v.price, owned: S.owned.rod.includes(k), desc: `${v.code}・拋投距離 ${v.cast}・釣線長 ${v.line}m・魚體 ${v.maxCm}cm 以下` }));
       if (m.tab === 'line') return Object.entries(LINES).sort((a, b) => parseFloat(a[0]) - parseFloat(b[0])).map(([k, v]) => ({ k, icon: lineIcon(k), name: v.name, price: v.price, owned: S.owned.line.includes(k), desc: `承受力 ${v.S}・生命值 ${v.life || '無限'}・適用 ${Object.keys(v.fits).map(rodLabel).join('、')}` }));
-      if (m.tab === 'float') return Object.entries(FLOATS).map(([k, v]) => ({ k, icon: 'tackle-icons/floats/' + k, name: v.name, price: v.price, owned: S.owned.float.includes(k), desc: (v.kind === 'cast' ? '投竿專用・' : '手竿用・') + ['敏感度低，只有浮與下沉', '敏感度中等，適合各種草食魚', '敏感度高，鯽魚吸食也看得清楚'][v.sens] }));
+      if (m.tab === 'float') return Object.entries(FLOATS).filter(([k, v]) => !v.starter).map(([k, v]) => ({ k, icon: 'tackle-icons/floats/' + k, name: v.name, price: v.price, owned: S.owned.float.includes(k), desc: (v.kind === 'cast' ? '投竿專用・' : '手竿用・') + ['敏感度低，只有浮與下沉', '敏感度中等，適合各種草食魚', '敏感度高，鯽魚吸食也看得清楚'][v.sens] }));
       return Object.entries(BAITS).map(([k, v]) => ({ k, icon: 'tackle-icons/baits/' + k, name: baitName(k), price: v.price, lure: !!v.lure, owned: v.lure ? S.owned.lure.includes(k) : false, count: S.bait[k] || 0,
         // 釣獲率: only the fish this bait's rods can meet (a pond that allows that rod kind)
         desc: (v.lure ? '假餌，可重複使用・' : '一包 10 份・') + '適用 ' + v.rods.map(rodLabel).join('、') + '・' + Object.entries(v.rates).filter(([sp]) => PONDS.some(p => p.fish.includes(sp) && v.rods.some(r => p.rods.includes(RODS[RODS_BY_CODE[r]] ? RODS[RODS_BY_CODE[r]].kind : 'pole')))).sort((a, b) => b[1] - a[1]).map(([sp, r]) => FISH[sp].name + r + '%').join(' ') }));
@@ -4331,7 +4452,7 @@ function giftModal(uid, name) {
       const out = [];
       for (const k of S.owned.rod) if (S.equip.rod !== k) out.push({ k: 'rod', id: k, icon: 'tackle-icons/rods/' + k, label: RODS[k].name });
       for (const k of S.owned.line) if (S.equip.line !== k) out.push({ k: 'line', id: k, icon: lineIcon(k), label: LINES[k].name });
-      for (const k of S.owned.float) if (S.equip.float !== k) out.push({ k: 'float', id: k, icon: 'tackle-icons/floats/' + k, label: FLOATS[k].name });
+      for (const k of S.owned.float) if (S.equip.float !== k && !FLOATS[k].starter) out.push({ k: 'float', id: k, icon: 'tackle-icons/floats/' + k, label: FLOATS[k].name });
       for (const k of S.owned.lure) if (S.equip.bait !== k) out.push({ k: 'lure', id: k, icon: 'tackle-icons/baits/' + k, label: k + '（假餌）' });
       return out.map(o => ({ ...o, have: 1, step: 1, max: 1 }));
     },
