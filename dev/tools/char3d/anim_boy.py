@@ -56,15 +56,19 @@ KEY = {
     77: (P(FIGHT, L_UpperArm=[0, 50, -18], L_Forearm=[0, 0, -62], Spine1=[0, 2, 0]), {'dir': [-.15, 1, .05], 'bend': [.7, -.2, .6], 'k': .2}, {'dir': [1, -.3, .2], 'len': 26, 'normal': [0, 1, 0], 'kind': 2}),
     82: (P(FIGHT, L_UpperArm=[0, 50, -18], L_Forearm=[0, 0, -62], Spine1=[0, 2, 0]), {'dir': [-.15, 1, .05], 'bend': [.7, -.2, .6], 'k': .2}, {'dir': [1, -.3, .2], 'len': 26, 'normal': [0, 1, 0], 'kind': 2}),
     85: (P(FIGHT, L_UpperArm=[0, 18, -45], L_Forearm=[0, 0, -8], Spine1=[0, 5, 4]), {'dir': [-.25, 1, .1], 'bend': [.7, -.2, .6], 'k': .25}, {'dir': [1, -.55, .75], 'len': 85, 'normal': [0, 1, 0], 'kind': 1}),
-    # 拋竿 throw
+    # 拋竿 throw — 官方 2026-12-09：照女角的拋竿：舉竿到胸前、竿子甩到肩後、向前甩出，手舉過頭、竿子直立，再慢慢放回腰邊
     86: (IDLE, ROD_IDLE, None),
-    89: (P(IDLE, R_UpperArm=[0, 10, -25], R_Forearm=[0, 70, -10]), {'dir': [-.15, 1, .35], 'bend': [0, -1, .2], 'k': .05}, None),
-    92: (P(IDLE, R_UpperArm=[0, 40, -10], R_Forearm=[0, 80, 0], Spine1=[0, 0, -4]), {'dir': [-.05, 1, 0], 'bend': [0, 0, 1], 'k': .02}, None),
-    95: (P(IDLE, R_UpperArm=[0, 45, 5], R_Forearm=[0, 85, 0], Spine1=[0, 0, -7]), {'dir': [0, 1, -.45], 'bend': [0, -.3, -1], 'k': .12}, None),
-    98: (P(IDLE, R_UpperArm=[0, 30, -50], R_Forearm=[0, 40, -20], Spine1=[0, 0, 8]), {'dir': [-.05, .75, 1], 'bend': [0, -.3, 1], 'k': .25}, None),
-    101: (P(IDLE, R_UpperArm=[0, -5, -60], R_Forearm=[0, 15, -20], Spine1=[0, 0, 10]), {'dir': [-.05, .35, 1], 'bend': [0, -1, .2], 'k': .1}, None),
-    113: (P(IDLE, R_UpperArm=[0, -8, -58], R_Forearm=[0, 12, -20], Spine1=[0, 0, 9]), {'dir': [-.05, .32, 1], 'bend': [0, -1, .2], 'k': .08}, None),
-    116: (P(IDLE, R_UpperArm=[0, -20, -30], R_Forearm=[0, 0, -25], Spine1=[0, 0, 4]), {'dir': [-.1, .45, .9], 'bend': [0, -1, .3], 'k': .07}, None),
+    88: (P(IDLE, R_UpperArm=[0, -25, -2], R_Forearm=[0, 10, -22]), {'dir': [-.05, .72, .7], 'bend': [0, -1, .3], 'k': .05}, None),
+    90: (P(IDLE, R_UpperArm=[0, 8, -22], R_Forearm=[0, 68, -10]), {'dir': [-.05, 1, .08], 'bend': [0, -1, .2], 'k': .04}, None),
+    92: (P(IDLE, R_UpperArm=[0, 38, -12], R_Forearm=[0, 82, 0], Spine1=[0, 0, -4]), {'dir': [-.02, 1, -.38], 'bend': [-1, .2, -.3], 'k': .1}, None),
+    94: (P(IDLE, R_UpperArm=[0, 46, 2], R_Forearm=[0, 88, 0], Spine1=[0, 0, -7]), {'dir': [0, .8, -.6], 'bend': [-1, .3, -.3], 'k': .26}, None),
+    96: (P(IDLE, R_UpperArm=[0, 55, -18], R_Forearm=[0, 62, -8], Spine1=[0, 0, 4]), {'dir': [-.28, .78, .55], 'bend': [0, -.4, -1], 'k': .2}, None),
+    99: (P(IDLE, R_UpperArm=[0, 62, -24], R_Forearm=[0, 38, -14], Spine1=[0, 0, 3]), {'dir': [-.04, .75, .66], 'bend': [0, -.5, -1], 'k': .08}, None),
+    102: (P(IDLE, R_UpperArm=[0, 60, -24], R_Forearm=[0, 40, -14], Spine1=[0, 0, 2]), {'dir': [-.02, .58, .82], 'bend': [0, -1, .2], 'k': .05}, None),
+    106: (P(IDLE, R_UpperArm=[0, 34, -24], R_Forearm=[0, 74, -8]), {'dir': [-.03, .66, .75], 'bend': [0, -1, .3], 'k': .05}, None),
+    110: (P(IDLE, R_UpperArm=[0, 10, -20], R_Forearm=[0, 66, -12]), {'dir': [.06, .66, .74], 'bend': [0, -1, .3], 'k': .05}, None),
+    114: (P(IDLE, R_UpperArm=[0, -14, -10], R_Forearm=[0, 34, -18]), {'dir': [.1, .6, .79], 'bend': [0, -1, .3], 'k': .06}, None),
+    118: (P(IDLE, R_UpperArm=[0, -30, 2], R_Forearm=[0, 0, -22]), {'dir': [.04, .57, .82], 'bend': [0, -1, .3], 'k': .06}, None),
     124: (IDLE, ROD_IDLE, None),
 }
 FAMILY = {'H': {'len': 165, 'style': 'pole'}, 'C': {'len': 185, 'style': 'cast'}, 'L': {'len': 145, 'style': 'lure'}}

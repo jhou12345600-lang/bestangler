@@ -1931,7 +1931,17 @@ function drawBentRod(R, s, x, feet, k, B) {
     const lx = B.tgt.x - rest[0], ly = B.tgt.y - rest[1], ln = Math.hypot(lx, ly) || 1;
     let d = Math.atan2(ly / ln + .75, lx / ln) - tipA;
     d = Math.atan2(Math.sin(d), Math.cos(d));
-    D = clamp(d * clamp(ten * 1.05, 0, .95), -2.7, 2.7) + (B.wob || 0);
+    // when the line hangs almost straight back from the tip (fish close in, under the rod) the turn is near ±180° and
+    // its sign would flip from frame to frame: keep bending the way it already was
+    const st = B.state;
+    if (st) {
+      if (Math.abs(d) > 2.3 && st._rodSide) d = st._rodSide * Math.abs(d);
+      else if (Math.abs(d) < 2.0 && Math.abs(d) > .05) st._rodSide = Math.sign(d);
+    }
+    D = clamp(d * clamp(ten * 1.05, 0, .95), -2.7, 2.7);
+    // the rod is a spring: it follows the fish smoothly, never snaps
+    if (st) { st._rodD = st._rodD == null ? D : lerp(st._rodD, D, clamp(DTF * 6, 0, 1)); D = st._rodD; }
+    D += B.wob || 0;
   }
   const segL = L / N, w = sw / s * k;
   const tip = walk(D, (mx, my, th, u0, u1) => {
@@ -2995,10 +3005,12 @@ const pond = {
       if (this._angLast && this._angLast.key !== an.key) this._xf = { key: this._angLast.key, n: this._angLast.n, t: 0 };
       this._angLast = an;
       // the rod's load: it arcs over hard while a fish pulls, eases as line is given, shivers as the fish shakes its head
-      const fighting = this.st === 'fight' || this.st === 'hookset';
-      const want = !fighting ? 0 : this.st === 'hookset' ? .85 : .42 + .58 * clamp(this.line.Td, 0, 1);
-      this._rodTen = lerp(this._rodTen || 0, want, clamp(DTF * 5, 0, 1));
-      const bend = fighting && tgt && !tgt.flying ? { tgt, ten: this._rodTen, wob: Math.sin(this.t * 17) * .025 * this._rodTen + Math.sin(this.t * 3.1) * .04 * this._rodTen } : null;
+      const fighting = this.st === 'fight' || this.st === 'hookset', landing = this.st === 'land';
+      // 起魚: the fish is at the net and the rod eases off smoothly instead of snapping straight
+      const want = landing ? .22 : !fighting ? 0 : this.st === 'hookset' ? .85 : .42 + .58 * clamp(this.line.Td, 0, 1);
+      this._rodTen = lerp(this._rodTen || 0, want, clamp(DTF * (landing ? 3 : 5), 0, 1));
+      if (!fighting && !landing) { this._rodD = null; this._rodSide = 0; }
+      const bend = (fighting || landing) && tgt && !tgt.flying ? { tgt, ten: this._rodTen, state: this, wob: landing ? 0 : Math.sin(this.t * 17) * .025 * this._rodTen + Math.sin(this.t * 3.1) * .04 * this._rodTen } : null;
       const r = drawAngFrame(an.key, an.n, meX(), BODY[1], { bend });
       if (this._xf) {
         const X = this._xf; X.t += DTF;

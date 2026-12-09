@@ -129,7 +129,7 @@ def resample(P, step=1.0):
 m=json.load(open(OUT+'assets.json'))
 rodmeta={}; strips=[]; seen={}
 for key in m['meta']['ang']:
-    R=key.endswith('R'); ns=range(141,157) if R else range(57,64)
+    R=key.endswith('R'); ns=range(141,157) if R else list(range(57,64))+list(range(71,86))
     ref=None; out={}
     for n in ns:
         if str(n) not in m['meta']['ang'][key]['fr']: continue

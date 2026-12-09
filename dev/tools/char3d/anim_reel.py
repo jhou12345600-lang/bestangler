@@ -27,9 +27,9 @@ POSES = {
     # like the girl's original frames: the rod raised on the right with the reel up beside/above the head,
     # the right elbow out to the side and the left hand reaching over to the handle
     'retrieve': {'body': {'Spine': [TW * .4, 0, 0], 'Spine1': [TW * .6, 0, -2], 'Neck': [-TW * .5, 0, 5]}, 'rh': [RX, RY, RZ], 'rinit': [0, 30, -30, 0, 95, -5],
-                 'rod': {'dir': [-.5, 1, .38], 'bend': [.2, -.4, 1], 'k': .12}},
+                 'rod': {'dir': [-.72, 1, .38], 'bend': [.2, -.4, 1], 'k': .12}},
     'fight': {'body': {'Spine': [TW * .4, 0, 0], 'Spine1': [TW * .6, 0, -7], 'Neck': [-TW * .5, 0, 8]}, 'rh': [RX - 1, RY + 3, RZ - 3], 'rinit': [0, 30, -30, 0, 95, -5],
-              'rod': {'dir': [-.5, 1, .3], 'bend': [.3, -.35, 1], 'k': .42}},
+              'rod': {'dir': [-.68, 1, .3], 'bend': [.3, -.35, 1], 'k': .42}},
 }
 BOB = {'retrieve': 1.0, 'fight': 2.2}
 
