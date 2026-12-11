@@ -1599,6 +1599,12 @@ const LOBBY_W = 1920, LOBBY_H = 1080;
 const lobbyScene = {
   camX: 0, camY: 0, vx: 0, vy: 0, drag: null, t: 0, birds: [], clouds: [], camInit: false,
   ms() { return Math.max(LH / LOBBY_H, LW / LOBBY_W); },          // map scale (cover)
+  // On a tall screen the button group covers the top of the map: the map is let down so the highest pond pin
+  // (競技池, its top at y 248) always sits just below the buttons, never under them (the top bar covers the gap above)
+  PIN_TOP: 248,
+  narrow() { return LW < LH; },
+  uiBottom() { return 466 * this.us(); },
+  camYMin() { return this.narrow() ? Math.min(0, this.PIN_TOP * this.ms() - this.uiBottom()) : 0; },
   us() { return Math.min(LH / LOBBY_H, (LW - 16) / 712); },       // UI scale: the 712-px-wide UI group always fits
   newCloud(x) {
     const k = rint(1, 3);
@@ -1607,7 +1613,7 @@ const lobbyScene = {
   enter() {
     this.t = 0; audio.ambience(.05); audio.bgm('lobby');
     if (!this.camInit) {   // start centred on the map
-      const ms = this.ms(); this.camX = Math.max(0, (LOBBY_W * ms - LW) / 2); this.camY = Math.max(0, (LOBBY_H * ms - LH) / 2); this.camInit = true;
+      const ms = this.ms(); this.camX = Math.max(0, (LOBBY_W * ms - LW) / 2); this.camY = this.narrow() ? this.camYMin() : Math.max(0, (LOBBY_H * ms - LH) / 2); this.camInit = true;
     }
     this.birds = Array.from({ length: 3 }, () => ({ x: rnd(0, LOBBY_W), y: rnd(220, 520), v: rnd(30, 60), f: rnd(8), s: rnd(.35, .6) }));
     if (!this.clouds.length) this.clouds = Array.from({ length: 5 }, (_, i) => this.newCloud(rnd(-200, LOBBY_W) + i * 80));
@@ -1638,7 +1644,7 @@ const lobbyScene = {
     if (keys.ArrowLeft) this.camX -= 600 * dt; if (keys.ArrowRight) this.camX += 600 * dt;
     if (keys.ArrowUp) this.camY -= 600 * dt; if (keys.ArrowDown) this.camY += 600 * dt;
     if (WHEEL.dy || WHEEL.dx) { if (mapW > LW + 1) this.camX += WHEEL.dy + WHEEL.dx; else this.camY += WHEEL.dy; WHEEL.dx = WHEEL.dy = 0; }
-    this.camX = clamp(this.camX, 0, Math.max(0, mapW - LW)); this.camY = clamp(this.camY, 0, Math.max(0, mapH - LH));
+    this.camX = clamp(this.camX, 0, Math.max(0, mapW - LW)); this.camY = clamp(this.camY, this.camYMin(), Math.max(this.camYMin(), mapH - LH));
     if (this.camX <= 0 || this.camX >= mapW - LW) this.vx = 0;
     for (const b of this.birds) { b.x += b.v * dt; b.f += dt * 10; if (b.x > LOBBY_W + 100) { b.x = -100; b.y = rnd(220, 520); } }
     // clouds drift right → left, each at its own slowly changing pace, and leave the map before a new one comes in
@@ -1650,6 +1656,7 @@ const lobbyScene = {
   },
   draw() {
     const ms = this.ms();
+    if (this.camY < 0) { const g = ctx.createLinearGradient(0, 0, 0, -this.camY + 40); g.addColorStop(0, '#173a5c'); g.addColorStop(1, '#2d6a6a'); ctx.fillStyle = g; ctx.fillRect(0, 0, LW, -this.camY + 40); }
     withView(-Math.round(this.camX), -Math.round(this.camY), ms, () => this.drawMap());
     this.drawUI();
   },
@@ -1664,6 +1671,12 @@ const lobbyScene = {
     img('lobby2-locky', lx, ly, { s: lp, ax: .5, ay: .5 });
     if (lh.click && P.moved < 24) { audio.play('park', .8); openModal(lotteryModal()); }
     ui('lobby/button-pond-locked', lx + 48, ly - 62, { s: .72, ax: .5, ay: .5 });
+    // 小物池 (官方 2026-12-11 地圖按鈕；釣池內容等官方數值與美術)
+    { const x = 1240, y = 555 + Math.sin(this.t * 2 + 4) * 5;
+      if (A.man.ui['lobby/button-pond5']) {
+        const b = btn('pond5', 'lobby/button-pond5', x, y, { ay: .5, s: 1 });
+        if (b.click && P.moved < 24) { audio.play('pond', .8); openModal(pondBoard(POND5_SOON)); }
+      } }
     // pond pins
     const lv = LV();
     PONDS.forEach((p, i) => {
@@ -1702,7 +1715,8 @@ const lobbyScene = {
         openModal(id === 'invite' && NET.mode === 'fire' && FB.user ? friendsModal('add') : id === 'invite' ? messageModal(NET.mode === 'fire' ? '邀請朋友一起釣：\n把遊戲網址傳給朋友，註冊帳號登入後，進到同一個池就會站在你旁邊！' : '邀請朋友一起釣：\n1. 點頁面右上角的「分享」\n2. 加入朋友，權限選「協作者」\n3. 朋友打開同一個連結，進到同一個池就會站在你旁邊！', '邀請好友') : messageModal('目前沒有廣告活動。', '廣告'));
       });
       // 任務
-      const mx = 1216, my = 410;   // 官方設計稿位置：遊樂場右上、競技池左邊，不會蓋到遊樂場
+      // 官方 2026-12-11：小物池加在地圖上任務原本的位置下方，兩個會疊在一起，所以任務排進上方按鈕區（廣告右邊）
+      const mx = 692 + 2 * 126, my = 390;
       frame('missionfx', this.t * 15, mx, my, { s: .82 });
       if (tap(btn('mmission', 'lobby/up-button-missions', mx, my, { s: 1 }))) { audio.play('top', .8); openModal(missionsModal()); }
       const nOk = missionList().filter(x => x.ok).length;
@@ -1716,20 +1730,23 @@ const lobbyScene = {
     drawSpeaker(sr.x + 35, sr.y + 27, S.sound);
     if (sh.click) audio.setSound(!S.sound);
     // online / chat / friends / character, down the left edge
-    const n = NET.others().length, top = Math.max(470 * u, 200);
-    const oc = { x: 20, y: top, w: 230, h: 56 };
+    // portrait: they go up beside 任務 in the second row of buttons, so they never sit over a pond pin while the map
+    // is swiped (競技池 slid under them); landscape keeps them down the left edge
+    const n = NET.others().length, nar = this.narrow();
+    const top = nar ? Math.round(390 * u - 58) : Math.max(470 * u, 200), PX = nar ? Math.round(LW / 2 + (1012 - 960) * u) : 20;
+    const oc = { x: PX, y: top, w: nar ? Math.min(230, LW - PX - 12) : 230, h: 56 };
     ctx.save(); roundRect(oc.x, oc.y, oc.w, oc.h, 28); ctx.fillStyle = 'rgba(4,40,56,.72)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = NET.connected ? '#7dffb0' : 'rgba(255,255,255,.35)'; ctx.stroke(); ctx.restore();
     ctx.save(); ctx.fillStyle = NET.connected ? '#45e08a' : '#9aa7ad'; ctx.beginPath(); ctx.arc(oc.x + 28, oc.y + 28, 8, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     text(NET.room ? (NET.connected ? `線上釣友 ${n}` : '連線中…') : '單機模式', oc.x + 46, oc.y + 29, { size: 22, weight: 900, color: '#fff' });
     if (hit('online', oc).click) openModal(onlineModal());
     const pill = (id, label, y, badge, fn) => {
-      const r = { x: 20, y, w: 170, h: 52 }; const h = hit(id, r);
+      const r = { x: PX, y, w: 170, h: 52 }; const h = hit(id, r);
       ctx.save(); roundRect(r.x, r.y + (h.held ? 2 : 0), r.w, r.h, 26); ctx.fillStyle = 'rgba(4,40,56,.72)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.stroke(); ctx.restore();
       text(label, r.x + 24, r.y + 27, { size: 22, weight: 900, color: '#fff' });
       if (badge) { ctx.save(); ctx.fillStyle = '#ff4a3a'; ctx.beginPath(); ctx.arc(r.x + r.w - 6, r.y + 6, 14, 0, Math.PI * 2); ctx.fill(); ctx.restore(); text(String(Math.min(99, badge)), r.x + r.w - 6, r.y + 7, { size: 16, weight: 900, align: 'center', color: '#fff' }); }
       if (h.click) fn();
     };
-    let py = top + 68;
+    let py = top + (nar ? 62 : 68);
     if (NET.canChat()) { pill('lchat', '💬 聊天', py, NET.unread, () => openModal(chatModal('world'))); py += 62; }
     if (NET.mode === 'fire') { pill('lfr', '👥 好友', py, Object.keys(NET.requests).length, () => { if (socialOk()) openModal(friendsModal(Object.keys(NET.requests).length ? 'req' : 'list')); }); py += 62; }
     pill('lchar', '🧑 換角色', py, 0, () => openModal(charModal()));
@@ -3874,6 +3891,8 @@ function messageModal(msg, head = '提示') {
   };
   return m;
 }
+// 小物池 (官方 2026-12-11 地圖按鈕): only what the official equipment sheets say so far
+const POND5_SOON = { id: 5, name: '小物池', soon: true, rules: ['限用 5 尺手竿 SR 及 0.2 號線。', '魚種：台灣石鮒、高體鰟鮍、史尼氏小䰾、蝦虎、沼蝦。', '萬能餌、青餌、福壽餌、地瓜等魚餌可釣小物。', '釣池場景與收費公布後開放。'] };
 function pondBoard(p) {
   const m = {
     draw() {
@@ -3902,6 +3921,13 @@ function pondBoard(p) {
           if (n) text(n, BX, y, { size: sz, color: '#ffeccc', weight: 700, baseline: 'middle' });
           text(l, BX + L.numW, y, { size: sz, color: '#ffeccc', weight: 700, baseline: 'middle' });
           y += lh;
+        }
+        if (p.soon) {
+          // 小物池: the board shows what the official sheets already say; it opens once its scene, fish and fee are in
+          text('?', 186, 840, { size: 54, align: 'center', weight: 900, color: '#fff', stroke: '#1c4a8a', sw: 6, baseline: 'middle' });
+          text('即將開放', 400, 852, { size: 40, align: 'center', weight: 900, color: '#ffe36a', stroke: '#2f4d0c', sw: 8, baseline: 'middle' });
+          text('敬請期待', 400, 900, { size: 22, align: 'center', weight: 700, color: '#ffeccc', baseline: 'middle' });
+          return;
         }
         const lvKey = 'lobby/pond-board/level' + p.lv;
         ui(lvKey, 176, 866, { ax: .5, ay: .5 });
@@ -4771,7 +4797,7 @@ function loop(now) {
 }
 
 /* ---------------- boot ---------------- */
-const BUILD = 'e73074d4f8';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
+const BUILD = '66ec285c8a';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
 (async function boot() {
   // a browser may keep an old copy of this page for a few minutes after an update: if the live build differs,
   // reload once from a fresh address so the newest version is what runs
