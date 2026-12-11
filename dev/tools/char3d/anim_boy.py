@@ -24,7 +24,7 @@ for f in '1234':
 # ---------------- keyframes (frame numbers follow the original girl animation) ----------------
 IDLE = {'R_UpperArm': [0, -38, 8], 'R_Forearm': [0, -25, -25], 'L_UpperArm': [0, 38, 4], 'L_Forearm': [0, 10, -10]}
 FIGHT = {'R_UpperArm': [0, 20, -20], 'R_Forearm': [0, 85, 0], 'L_UpperArm': [0, 22, -12], 'L_Forearm': [0, 20, -20], 'Spine1': [0, 0, -3]}
-ROD_IDLE = {'dir': [-.1, .55, .85], 'bend': [0, -1, .3], 'k': .06}
+ROD_IDLE = {'dir': [-.08, 1, .35], 'bend': [0, -1, .3], 'k': .06}   # 官方 2026-12-11：站立時竿子直立在身側看得到（同女角）
 ROD_FIGHT = {'dir': [-.4, 1, .2], 'bend': [.9, -.25, .6], 'k': .5}
 def P(base, **kw):
     out = {k: list(v) for k, v in base.items()}

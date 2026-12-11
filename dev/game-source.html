@@ -1894,6 +1894,12 @@ function angFrameNo(key, n) {
 // Fight frames with a bending rod (官方 2026-12-09 reference video): the rod drawn in the frame is erased and its
 // straightened strip (tools/rod_bend_assets.py) is laid back along a curve that arcs over toward the fish
 const ROD_OC = document.createElement('canvas'), ROD_X = ROD_OC.getContext('2d');
+function rodNear(key, n) {
+  const m = A.man.meta.ang[key], fn = angFrameNo(key, n);
+  if (rodFrameOf(key, fn)) return true;
+  for (let d = 1; d <= 4; d++) for (const c of [fn - d, fn + d]) if (m.fr[c] && rodFrameOf(key, c)) return true;
+  return false;
+}
 function rodFrameOf(key, fn) { const R = A.man.meta.rod && A.man.meta.rod[key]; return R && A.tex['img:rodstrips'] ? R.fr[fn] : null; }
 function drawAngFrame(key, n, x, feet, o = {}) {
   const m = A.man.meta.ang[key], t = A.tex['img:' + key];
@@ -1943,7 +1949,7 @@ function drawBentRod(R, s, x, feet, k, B) {
   if (B.tgt) {
     const bx = x + R.b[0] * k, want = B.land ? 0 : clamp((B.tgt.x - bx) / 320, -1, 1) * .42 * (.4 + .6 * ten);   // 起魚: the rod stays up on the right as in the original, clear of the badge
     let swg = want;
-    if (B.state) { const st = B.state; st._rodSw = st._rodSw == null ? want : lerp(st._rodSw, want, clamp(DTF * 4, 0, 1)); swg = st._rodSw; }
+    if (B.state) { const st = B.state; if (!B.peek || st._rodSw == null) st._rodSw = st._rodSw == null ? want : B.peek ? st._rodSw : lerp(st._rodSw, want, clamp(DTF * 4, 0, 1)); swg = st._rodSw; }
     A0 = clamp(R.a + swg, -Math.PI + .25, -.25);
   }
   const walk = (D, emit) => {
@@ -1963,23 +1969,20 @@ function drawBentRod(R, s, x, feet, k, B) {
   if (B.tgt) {
     // the fish pulls out into the water and down: on screen the tip is dragged toward the line and downward
     const lx = B.tgt.x - rest[0], ly = B.tgt.y - rest[1], ln = Math.hypot(lx, ly) || 1;
-    let d = Math.atan2(ly / ln + .75, lx / ln) - tipA;
+    let d = Math.atan2(ly, lx) - tipA;   // toward the line itself: the tip never turns past it
     d = Math.atan2(Math.sin(d), Math.cos(d));
-    // when the line hangs almost straight back from the tip (fish close in, under the rod) the turn is near ±180° and
-    // its sign would flip from frame to frame: keep bending the way it already was
-    // which way it bends is decided by which side of the rod the fish is on (with a dead band so it never flickers),
-    // so the tip always leans over toward the fish and the line runs out in front, never back across the angler
-    const st = B.state, base = [x + R.b[0] * k, feet + R.b[1] * k];
-    const side = B.tgt.x < base[0] - 30 ? -1 : B.tgt.x > base[0] + 30 ? 1 : 0;
-    const leftSign = Math.sin(tipA) < 0 ? -1 : 1;   // (screen y is down) the sign of turn that leans this tip to the left
-    let want = side ? (side < 0 ? leftSign : -leftSign) : 0;
-    if (st) { if (want) st._rodSide = want; else want = st._rodSide || Math.sign(d) || 1; }
-    else if (!want) want = Math.sign(d) || 1;
-    if (Math.sign(d) !== want && Math.abs(d) > 1.2) d = want * (2 * Math.PI - Math.abs(d)) * .55;   // go the near way round, bending over toward the fish
-    else if (Math.sign(d) !== want) d = -d * .4;
-    D = clamp(d * clamp(ten * 1.05, 0, .95), -2.7, 2.7);
+    // the tip turns toward the line the short way round. Only with the line almost straight back from the tip (where
+    // that way flips from one frame to the next) does it keep the way it was already bending
+    const st = B.state;
+    if (st) {
+      if (Math.abs(d) > 2.5 && st._rodSide) d = st._rodSide * Math.abs(d);
+      else if (!B.peek && Math.abs(d) > .08) st._rodSide = Math.sign(d);
+    }
+    // a loaded rod arcs over but never curls back on itself: the turn is limited to about 75 degrees
+    d = clamp(d, -1.3, 1.3);
+    D = d * clamp(ten * 1.05, 0, .95);
     // the rod is a spring: it follows the fish smoothly, never snaps
-    if (st) { st._rodD = st._rodD == null ? D : lerp(st._rodD, D, clamp(DTF * 6, 0, 1)); D = st._rodD; }
+    if (st) { if (st._rodD == null) st._rodD = D; else if (!B.peek) st._rodD = lerp(st._rodD, D, clamp(DTF * 6, 0, 1)); D = st._rodD; }
     D += B.wob || 0;
   }
   const segL = L / N, w = sw / s * k;
@@ -2285,6 +2288,8 @@ const pond = {
     const w = LW; for (let i = Math.floor(shift / w); i * w - shift < LW; i++) img(key, Math.floor(i * w - shift), y, { w: w + 1, h, flip: (i & 1) !== 0, a });
   },
   setState(s) {
+    if (this.st === 'land' && s !== 'land') this.act = { seq: 'landEnd', t: 0 };
+    if (s === 'idle' || s === 'wait') this._idle0 = this.t;
     this.st = s; this.stT = 0;
     if (s === 'hookset' || s === 'fight') audio.bgm('fight');
     else if (s !== 'land') { audio.bgm('fish'); audio.reelSet(false); }
@@ -2574,7 +2579,10 @@ const pond = {
     this.line.L = Math.max(4, Math.hypot(pos.x, pos.z) * 1.6); this.line.T = .2; this.line.Td = .2; this.line.brk = 0;
     this.N = 0; this.lastPress = T; this.pressT0 = null;
     this.float = null; this.approach = null; this.lure = null; this.lureStrike = null;
-    this.setState('hookset'); this.act = { seq: 'strike', t: 0 };   // 揚竿 → 搏魚
+    // 揚竿 → 搏魚. Retrieving a lure the hands are already on the reel: the strike is the rod loading up, not a switch
+    // to the pole's lift
+    const fromLure = this.st === 'lure' && !!reelKey(angKey(S.char, this.rod().code), this.rod().code);
+    this.setState('hookset'); this.act = fromLure ? null : { seq: 'strike', t: 0 };
     this.view = 'surface'; this.cine = 1.6; this.uv = null; this.sand = []; // thrashes on top first; >40 cm fights continue under water
     if (golden) { this.banner = { k: 'gold', t: 0 }; audio.coin(); }
     audio.splash(1);
@@ -3017,7 +3025,7 @@ const pond = {
     if (this.walk.dir) return null;
     const key = angKey(S.char, this.rod().code); if (!key) return null;
     if (!A.tex['img:' + key]) { ensure(['img:' + key]); return null; }
-    const ACT = { pull: [33, 56, 24], strike: [33, 41, 30], throw: [86, 124, 24], big: [64, 70, 24] };
+    const ACT = { pull: [33, 56, 24], strike: [33, 41, 30], throw: [86, 124, 24], big: [64, 70, 24], landEnd: [78, 85, 14] };
     if (this.st === 'land') return { key, n: Math.min(77, 71 + Math.floor(this.stT * 9)) };   // hold the net out beside her
     const a = this.act;
     const rk0 = reelKey(key, this.rod().code);
@@ -3030,35 +3038,43 @@ const pond = {
     } else if (a) {
       const q = ACT[a.seq], n = q[0] + Math.floor(a.t * q[2]);
       if (n <= q[1]) return { key, n };
-      this.act = null;
+      this.act = null; this._idle0 = this.t;   // the standing loop picks up from its first frame
     }
     // rods with a reel: turn the handle while retrieving the lure and while fighting (官方：路亞竿不能用手竿的動作)
     const rk = reelKey(key, this.rod().code), cn = Math.floor((this.crank || 0) * 16) % 16;
     if (rk && this.st === 'lure') return { key: rk, n: 125 + cn };
     if (rk && (this.st === 'hookset' || this.st === 'fight')) return { key: rk, n: 141 + cn };
     if (this.st === 'hookset' || this.st === 'fight') return { key, n: 57 + Math.floor(this.t * 14) % 7 };
-    return { key, n: 1 + Math.floor(this.t * 12) % 32 };
+    return { key, n: 1 + Math.floor((this.t - (this._idle0 || 0)) * 12) % 32 };
   },
   drawAngler() {
     const an = this.angNow();
     if (an) {
       const tgt = this.lineTarget();
       // switching between the normal and the reel-cranking sets: a short cross-fade (the new pose under the old one fading out)
-      if (this._angLast && this._angLast.key !== an.key) this._xf = { key: this._angLast.key, n: this._angLast.n, t: 0 };
+      const L0 = this._angLast;
+      if (L0 && (L0.key !== an.key || (Math.abs(L0.n - an.n) > 3 && !(L0.n >= 1 && L0.n <= 32 && an.n >= 1 && an.n <= 32) && !(L0.n >= 57 && L0.n <= 63 && an.n >= 57 && an.n <= 63) && !(L0.n >= 125 && an.n >= 125 && L0.n <= 156 && an.n <= 156 && Math.floor((L0.n - 125) / 16) === Math.floor((an.n - 125) / 16)) && !(L0.n >= 86 && L0.n <= 124 && an.n >= 86 && an.n <= 124))))
+        this._xf = { key: L0.key, n: L0.n, t: 0 };
       this._angLast = an;
       // the rod's load: it arcs over hard while a fish pulls, eases as line is given, shivers as the fish shakes its head
       const fighting = this.st === 'fight' || this.st === 'hookset', landing = this.st === 'land';
       // 起魚: the fish is at the net and the rod eases off smoothly instead of snapping straight
       const want = landing ? .2 : !fighting ? 0 : this.st === 'hookset' ? .85 : .42 + .58 * clamp(this.line.Td, 0, 1);
-      this._rodTen = lerp(this._rodTen || 0, want, clamp(DTF * (landing ? 3 : 5), 0, 1));
-      if (!fighting && !landing) { this._rodD = null; this._rodSide = 0; this._rodSw = null; }
+      const bendable = (fighting || landing) && rodNear(an.key, an.n);
+      // the bent rod gives way to the painted one (after the landing): fade the last bent frame out over it
+      if (this._bentLast && !bendable && !this._xf) this._xf = { key: this._bentLast.key, n: this._bentLast.n, t: 0, bend: this._bentLast.bend };
+      this._bentLast = null;
+      // a frame drawn as painted (the strike) has an unloaded rod: the bend always grows from there, never pops in
+      if (!bendable) { this._rodTen = 0; this._rodD = null; this._rodSw = null; if (!fighting && !landing) this._rodSide = 0; }
+      else this._rodTen = lerp(this._rodTen || 0, want, clamp(DTF * (landing ? 3 : 5), 0, 1));
       const bend = (fighting || landing) && tgt && !tgt.flying ? { tgt, ten: this._rodTen, state: this, land: landing, wob: landing ? 0 : Math.sin(this.t * 17) * .025 * this._rodTen + Math.sin(this.t * 3.1) * .04 * this._rodTen } : null;
       let lineDone = false;
       const r = drawAngFrame(an.key, an.n, meX(), BODY[1], { bend, lineBehind: bend ? tip => { this.drawLine(tip, tgt); lineDone = true; } : null });
+      if (bend && bendable) this._bentLast = { key: an.key, n: an.n, bend: { ...bend, peek: true } };
       if (this._xf) {
         const X = this._xf; X.t += DTF;
         if (X.t > .2) this._xf = null;
-        else { ctx.save(); ctx.globalAlpha = 1 - X.t / .2; drawAngFrame(X.key, X.n, meX(), BODY[1]); ctx.restore(); }
+        else { ctx.save(); ctx.globalAlpha = 1 - X.t / .2; drawAngFrame(X.key, X.n, meX(), BODY[1], { bend: X.bend || (bend && rodNear(X.key, X.n) ? { ...bend, peek: true } : null) }); ctx.restore(); }
       }
       this.tipPos = r.tip;
       if (tgt && !lineDone) this.drawLine(r.tip, tgt);

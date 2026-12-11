@@ -198,8 +198,32 @@ for key in m['meta']['ang']:
         # A frame that fails is left out; the game then shows the nearest frame that passed
         if leftover(img, er, Pr[0], 45*s): dropped.append((key,n)); continue
         out[str(n)]={'i':seen[h],'b':[round(b[0],2),round(b[1],2)],'a':round(a0,4),'L':round(Lpx/s,2),'c':curve,'e':er}
+        q=Pr[min(len(Pr)-1,int(len(Pr)*.25))]-Pr[0]; out[str(n)]['_aR']=math.atan2(q[1],q[0])
         if ref is None or Lpx/s > ref['L']*.85: ref={'base':b,'ang':a0,'L':Lpx/s}
+    # one rod per loop: the fight sway (57-63), the landing (71-85) and the reel loop (141-156) each use the same strip,
+    # length and curve in every frame (the representative frame closest to the group's median), so the bent rod never
+    # changes length or shape from frame to frame; only where the hand holds it (b) follows the drawn hand
+    for lo,hi in ((57,63),(71,85),(141,156)):
+        g=[(int(k),v) for k,v in out.items() if lo<=int(k)<=hi]
+        # a trace that found the hand somewhere else (base far from both neighbours) is a bad measurement: drop it
+        bad=[]
+        for i,(n,v) in enumerate(g):
+            nb=[g[j][1]['b'] for j in (i-1,i+1) if 0<=j<len(g)]
+            if nb and all(math.hypot(v['b'][0]-q[0],v['b'][1]-q[1])>80 for q in nb): bad.append(n)
+        for n in bad: out.pop(str(n),None); dropped.append((key,n,'base'))
+        g=[t for t in g if t[0] not in bad]
+        if len(g)<2: continue
+        mL=float(np.median([v['L'] for _,v in g])); mA=float(np.median([v['_aR'] for _,v in g]))
+        rep=min(g,key=lambda t:abs(t[1]['L']-mL)/mL+abs(t[1]['_aR']-mA))[1]
+        for _,v in g:
+            v['i']=rep['i']; v['L']=rep['L']; v['c']=rep['c']
+            v['a']=round(rep['a']+max(-.1,min(.1,v['_aR']-rep['_aR'])),4)   # a little of the hand's own sway
+    for v in out.values(): v.pop('_aR',None)
     if out: rodmeta[key]={'s':m['meta']['ang'][key]['s'],'fr':out}
+used=sorted({v['i'] for k in rodmeta for v in rodmeta[k]['fr'].values()}); remap={o:i for i,o in enumerate(used)}
+strips=[strips[o] for o in used]
+for k in rodmeta:
+    for v in rodmeta[k]['fr'].values(): v['i']=remap[v['i']]
 # pack the strips in rows
 MAXW=2040; x=y=rowh=0; place=[]
 for st in strips:
