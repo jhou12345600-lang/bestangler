@@ -83,25 +83,38 @@ def trace(img, tip, dbg=False, start_dir=None, snap=True):
     if hand is not None: pts=pts[:hand]; ws=ws[:hand]
     return np.array(pts), np.array(ws)
 
+def _plen(P): return float(np.sum(np.linalg.norm(np.diff(P,axis=0),axis=1))) if len(P)>1 else 0.
+
+def _up(img, base, d, s):
+    """walk from the hand up the rod to its very end (round the hook of a hard-bent tip); returns tip→hand points"""
+    d=np.array(d,float); d/=np.linalg.norm(d)+1e-9
+    st=np.array(base,float)+d*6*s
+    up,uw=trace(img,st,start_dir=d,snap=False)
+    if len(up)<10: return None
+    seg=np.array([[base[0]+d[0]*k, base[1]+d[1]*k] for k in np.arange(0,6*s,2)])
+    P=np.vstack([seg,up]); Wd=np.concatenate([np.full(len(seg),np.median(uw[:10])),uw])
+    return P[::-1],Wd[::-1]
+
 def trace_frame(key, n, ref=None):
-    """centreline from tip to hand for one frame; falls back to tracing up from the hand of a reference frame"""
+    """centreline from the tip to the hand for one frame. Three tries, the longest believable one wins: down from the
+    tip mark, up from the hand that walk found, and up from the hand of the last good frame (the girl's hard-bent rods
+    hook back down at the tip, and some tips are only a few faint pixels)"""
     img,f,s=frame(key,n); tip=((f[6]-f[4])*s,(f[7]-f[5])*s)
     pts,ws=trace(img,tip)
-    L=np.sum(np.linalg.norm(np.diff(pts,axis=0),axis=1)) if len(pts)>1 else 0
-    if ref is not None and L < ref['L']*s*.75:
-        # start 24 px above the reference hand, heading up the rod, and walk to the tip
-        hx,hy=(ref['base'][0]-f[4])*s,(ref['base'][1]-f[5])*s; a=ref['ang']
-        d=np.array([math.cos(a),math.sin(a)])
-        st=np.array([hx,hy])+d*24*s
-        up,uw=trace(img,st,start_dir=d,snap=False)
-        if len(up)>10:
-            pts=np.vstack([np.array([hx,hy])+d*k*3 for k in range(int(24*s/3),0,-1)][::-1]) if False else None
-            # prepend the stretch between the hand and the start of the walk
-            seg=np.array([[hx+d[0]*k, hy+d[1]*k] for k in np.arange(0,24*s,3)])
-            P=np.vstack([seg, up]); Wd=np.concatenate([np.full(len(seg), np.median(uw[:10])), uw])
-            pts,ws=P[::-1],Wd[::-1]
-    return img,f,s,pts,ws
-
+    cands=[]
+    if len(pts)>12: cands.append((pts,ws))
+    if len(pts)>12:
+        v=pts[-9]-pts[-1]; r=_up(img,pts[-1],v,s)
+        if r: cands.append(r)
+    if ref is not None:
+        hx,hy=(ref['base'][0]-f[4])*s,(ref['base'][1]-f[5])*s
+        r=_up(img,(hx,hy),(math.cos(ref['ang']),math.sin(ref['ang'])),s)
+        if r: cands.append(r)
+    if not cands: return img,f,s,pts,ws
+    w0=np.median(ws) if len(ws) else 6*s
+    ok=[c for c in cands if np.median(c[1])<=max(w0*1.6, 12*s)]
+    best=max(ok or cands, key=lambda c:_plen(c[0]))
+    return img,f,s,best[0],best[1]
 
 def bilinear(img, xs, ys):
     H,W=img.shape[:2]
@@ -127,7 +140,21 @@ def resample(P, step=1.0):
     return np.stack([np.interp(t,d,P[:,0]),np.interp(t,d,P[:,1])],1), d[-1]
 
 m=json.load(open(OUT+'assets.json'))
-rodmeta={}; strips=[]; seen={}
+rodmeta={}; strips=[]; seen={}; dropped=[]
+from scipy import ndimage
+from PIL import ImageDraw
+def leftover(img, er, hand, near):
+    mask=Image.new('L',(img.shape[1],img.shape[0]),0); d=ImageDraw.Draw(mask)
+    for i in range(len(er)-1): d.line([(er[i][0],er[i][1]),(er[i+1][0],er[i+1][1])],fill=255,width=int(max(er[i][2],er[i+1][2])*2)+1)
+    al=img[:,:,3].copy(); al[np.array(mask)>0]=0
+    lab,k=ndimage.label(al>40)
+    if k<2: return False
+    sizes=ndimage.sum(np.ones_like(al),lab,range(1,k+1)); main=int(np.argmax(sizes))+1
+    for i,sz in enumerate(sizes):
+        if i+1==main or sz<12: continue
+        ys,xs=np.nonzero(lab==i+1)
+        if np.min(np.hypot(xs-hand[0],ys-hand[1]))>near: return True
+    return False
 for key in m['meta']['ang']:
     R=key.endswith('R'); ns=range(141,157) if R else list(range(57,64))+list(range(71,86))
     ref=None; out={}
@@ -140,10 +167,18 @@ for key in m['meta']['ang']:
         if Lpx<120*s: continue
         tang=np.gradient(Pr,axis=0); tang/=np.linalg.norm(tang,axis=1,keepdims=True)+1e-9
         nrm=np.stack([-tang[:,1],tang[:,0]],1)
-        hw=int(np.ceil(np.percentile(ws,90)/2))+3
-        cols=np.arange(-hw,hw+1)
+        tight=int(np.ceil(np.percentile(ws,90)/2))+3
+        # beyond the hand the strip (and the erase) is wide enough to take the line guides, their wraps and the line
+        # running along them on the boy's rod, so none of them is left floating in the frame; near the hand it stays
+        # tight so the fingers and the arm are never cut into
+        G=max(tight, int(round(18*s)))
+        dist=np.arange(len(Pr),dtype=float)
+        half=np.where(dist<30*s, tight, np.where(dist>45*s, G, tight+(G-tight)*(dist-30*s)/(15*s)))
+        hw=G; cols=np.arange(-hw,hw+1)
         X=Pr[:,0][:,None]+nrm[:,0][:,None]*cols[None]; Y=Pr[:,1][:,None]+nrm[:,1][:,None]*cols[None]
-        strip=bilinear(img,X,Y)[::-1]          # row 0 = the tip
+        strip=bilinear(img,X,Y)
+        strip[np.abs(cols)[None,:]>half[:,None]+.5,3]=0
+        strip=strip[::-1]          # row 0 = the tip
         # the part of the rod still inside the drawn hand stays in the frame: erase and strip start 2 px above it
         # frames whose rod sits in exactly the same place share one strip (the reel frames only move the cranking hand)
         h=key+':'+hashlib.md5(np.round(pts).astype(np.int32).tobytes()).hexdigest()
@@ -152,11 +187,18 @@ for key in m['meta']['ang']:
         # the rod's own curve, as the turn of its direction along its length (relative to the base direction)
         ang=np.unwrap(np.arctan2(tang[:,1],tang[:,0])); ang=ang-ang[min(len(ang)-1,int(12*s))]
         curve=[round(float(np.interp(u*(len(ang)-1),np.arange(len(ang)),ang)),3) for u in np.linspace(0,1,11)]
-        er=[[round(float(Pr[i,0]),1),round(float(Pr[i,1]),1),round(float(min(hw,np.interp(i,np.linspace(0,len(Pr)-1,len(ws)),ws[::-1])/2+2.5)),1)] for i in range(0,len(Pr),6)]
+        er=[[round(float(Pr[i,0]),1),round(float(Pr[i,1]),1),round(float(half[i] if dist[i]>=30*s else min(tight,np.interp(i,np.linspace(0,len(Pr)-1,len(ws)),ws[::-1])/2+2.5)),1)] for i in range(0,len(Pr),6)]
         er.append([round(float(Pr[-1,0]),1),round(float(Pr[-1,1]),1),er[-1][2]])
+        # run the erase a little past the traced tip (the very tip is a few faint pixels the trace stops short of),
+        # so no stub of the drawn rod is left floating where the tip was
+        tv=Pr[-1]-Pr[max(0,len(Pr)-12)]; tv=tv/(np.linalg.norm(tv)+1e-9)
+        for ext in (8,16,24): er.append([round(float(Pr[-1,0]+tv[0]*ext),1),round(float(Pr[-1,1]+tv[1]*ext),1),max(3.5,er[-1][2])])
         b=((Pr[0,0])/s+f[4], (Pr[0,1])/s+f[5])
+        # check: with the rod erased, nothing of it may be left in the frame (a floating stub of a hooked tip, a guide).
+        # A frame that fails is left out; the game then shows the nearest frame that passed
+        if leftover(img, er, Pr[0], 45*s): dropped.append((key,n)); continue
         out[str(n)]={'i':seen[h],'b':[round(b[0],2),round(b[1],2)],'a':round(a0,4),'L':round(Lpx/s,2),'c':curve,'e':er}
-        if n in (57,141) or ref is None: ref={'base':b,'ang':a0,'L':Lpx/s}
+        if ref is None or Lpx/s > ref['L']*.85: ref={'base':b,'ang':a0,'L':Lpx/s}
     if out: rodmeta[key]={'s':m['meta']['ang'][key]['s'],'fr':out}
 # pack the strips in rows
 MAXW=2040; x=y=rowh=0; place=[]
@@ -173,4 +215,4 @@ for key in rodmeta:
 m['img']['rodstrips']={'f':'img/rodstrips.webp','w':W,'h':H,'s':1}
 m['meta']['rod']=rodmeta
 json.dump(m,open(OUT+'assets.json','w'),ensure_ascii=False,separators=(',',':'))
-print('rod strips',len(strips),'sheet',W,H,'frames',sum(len(v['fr']) for v in rodmeta.values()))
+print('dropped',dropped); print('rod strips',len(strips),'sheet',W,H,'frames',sum(len(v['fr']) for v in rodmeta.values()))

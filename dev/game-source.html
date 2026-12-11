@@ -1879,9 +1879,16 @@ function angFrameNo(key, n) {
 const ROD_OC = document.createElement('canvas'), ROD_X = ROD_OC.getContext('2d');
 function rodFrameOf(key, fn) { const R = A.man.meta.rod && A.man.meta.rod[key]; return R && A.tex['img:rodstrips'] ? R.fr[fn] : null; }
 function drawAngFrame(key, n, x, feet, o = {}) {
-  const m = A.man.meta.ang[key], fn = angFrameNo(key, n), f = m.fr[fn], t = A.tex['img:' + key];
+  const m = A.man.meta.ang[key], t = A.tex['img:' + key];
+  let fn = angFrameNo(key, n), rb = null;
+  if (o.bend && !o.rot) {
+    rb = rodFrameOf(key, fn);
+    // a frame whose rod could not be measured: show the nearest measured frame instead (never a straight rod popping in
+    // between bent ones)
+    for (let d = 1; !rb && d <= 4; d++) for (const c of [fn - d, fn + d]) if (!rb && m.fr[c] && rodFrameOf(key, c)) { fn = c; rb = rodFrameOf(key, c); }
+  }
+  const f = m.fr[fn];
   const s = m.s, k = o.sc ?? 1, out = { tip: [x + f[6] * k, feet + f[7] * k], net: f[10] ? [x + f[8] * k, feet + f[9] * k] : null, netKind: f[10] };
-  const rb = o.bend && !o.rot ? rodFrameOf(key, fn) : null;
   if (t && !o.measure) {
     if (o.dy) { feet += o.dy; out.tip[1] += o.dy; if (out.net) out.net[1] += o.dy; }
     if (rb) {
@@ -1893,7 +1900,7 @@ function drawAngFrame(key, n, x, feet, o = {}) {
       ROD_X.globalCompositeOperation = 'destination-out'; ROD_X.lineJoin = 'round'; ROD_X.strokeStyle = '#000';
       const e = rb.e;
       for (let i = 0; i < e.length - 1; i++) {
-        ROD_X.lineCap = i < e.length - 2 ? 'round' : 'butt';   // square at the hand so the fingers stay
+        ROD_X.lineCap = i > 0 ? 'round' : 'butt';   // e[0] is at the hand: square there so the fingers stay
         ROD_X.lineWidth = Math.max(e[i][2], e[i + 1][2]) * 2;
         ROD_X.beginPath(); ROD_X.moveTo(e[i][0], e[i][1]); ROD_X.lineTo(e[i + 1][0], e[i + 1][1]); ROD_X.stroke();
       }
@@ -1912,12 +1919,12 @@ function drawBentRod(R, s, x, feet, k, B) {
   const tex = A.tex['img:rodstrips'], [sx, sy, sw, sh] = R.st, L = R.L * k, c = R.c;
   const ten = clamp(B.ten, 0, 1), keep = 1 - ten * .55;
   const cv = u => { const q = u * 10, i = Math.min(9, Math.floor(q)); return lerp(c[i], c[i + 1], q - i); };
-  const N = Math.max(12, Math.ceil(sh / 9));
+  const N = Math.max(16, Math.ceil(sh / 5));
   // the wrist swings the rod toward the side the fish is on (side pressure), so the line runs out from the tip on the
   // fish's side instead of back across the angler
   let A0 = R.a;
   if (B.tgt) {
-    const bx = x + R.b[0] * k, want = clamp((B.tgt.x - bx) / 320, -1, 1) * (B.land ? .62 : .42 * (.4 + .6 * ten));   // 起魚: rod swung well over toward the net
+    const bx = x + R.b[0] * k, want = B.land ? 0 : clamp((B.tgt.x - bx) / 320, -1, 1) * .42 * (.4 + .6 * ten);   // 起魚: the rod stays up on the right as in the original, clear of the badge
     let swg = want;
     if (B.state) { const st = B.state; st._rodSw = st._rodSw == null ? want : lerp(st._rodSw, want, clamp(DTF * 4, 0, 1)); swg = st._rodSw; }
     A0 = clamp(R.a + swg, -Math.PI + .25, -.25);
@@ -1962,7 +1969,7 @@ function drawBentRod(R, s, x, feet, k, B) {
   const tip = walk(D, (mx, my, th, u0, u1) => {
     const r0 = (1 - u1) * sh, r1 = (1 - u0) * sh;
     ctx.save(); ctx.translate(mx, my); ctx.rotate(th + Math.PI / 2);
-    ctx.drawImage(tex, sx, sy + r0, sw, r1 - r0, -w / 2, -segL / 2 - .5, w, segL + 1);
+    ctx.drawImage(tex, sx, sy + r0, sw, r1 - r0, -w / 2, -segL / 2 - .8, w, segL + 1.6);
     ctx.restore();
   });
   return tip;
@@ -3025,7 +3032,7 @@ const pond = {
       // the rod's load: it arcs over hard while a fish pulls, eases as line is given, shivers as the fish shakes its head
       const fighting = this.st === 'fight' || this.st === 'hookset', landing = this.st === 'land';
       // 起魚: the fish is at the net and the rod eases off smoothly instead of snapping straight
-      const want = landing ? .34 : !fighting ? 0 : this.st === 'hookset' ? .85 : .42 + .58 * clamp(this.line.Td, 0, 1);
+      const want = landing ? .2 : !fighting ? 0 : this.st === 'hookset' ? .85 : .42 + .58 * clamp(this.line.Td, 0, 1);
       this._rodTen = lerp(this._rodTen || 0, want, clamp(DTF * (landing ? 3 : 5), 0, 1));
       if (!fighting && !landing) { this._rodD = null; this._rodSide = 0; this._rodSw = null; }
       const bend = (fighting || landing) && tgt && !tgt.flying ? { tgt, ten: this._rodTen, state: this, land: landing, wob: landing ? 0 : Math.sin(this.t * 17) * .025 * this._rodTen + Math.sin(this.t * 3.1) * .04 * this._rodTen } : null;
@@ -3183,8 +3190,10 @@ const pond = {
     // victory badge
     if (t > .9) {
       const k = easeBack(clamp((t - .9) / .45, 0, 1));
-      img('victory-light', LW / 2, 560, { ax: .5, ay: .5, s: .9 + Math.sin(T * 2) * .05, a: .8 });
-      img('victory', LW / 2, 560, { ax: .5, ay: .5, s: k * 1.15 });
+      // the badge sits up to the angler's left, over the net, so it never hides the raised rod (官方 2026-12-11)
+      const vx = clamp(meX() - 190, 140, LW - 140);
+      img('victory-light', vx, 560, { ax: .5, ay: .5, s: .9 + Math.sin(T * 2) * .05, a: .8 });
+      img('victory', vx, 560, { ax: .5, ay: .5, s: k * 1.15 });
       if (!this._won) { this._won = true; audio.win(); }
     } else this._won = false;
   },
