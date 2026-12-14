@@ -3633,14 +3633,22 @@ const pond = {
   /* ----- HUD & controls ----- */
   // 透視鏡 (官方 2026-12-14)：while waiting for a bite, a window shows the float close up — every nibble, dip and the
   // bite's sink is easy to read. Tap it to fold it away (a small 透視鏡 tab brings it back); the choice is remembered.
+  // where the 透視鏡 sits. Wide screens: the official size (630 on the 720 page), centred. Phones: a little smaller and
+  // to the left, so the tackle column on the right stays fully in view beside it (2026-12-15)
+  lensBox() {
+    const fr = A.man.ui['lens/frame'], y0 = 290;
+    if (!fr) return { sc: 0, FW: 0, FH: 0, x0: 0, y0, right: 0 };
+    const sc = Math.min(.965, (LW - 120 - 10) / fr.w), FW = fr.w * sc, FH = fr.h * sc;
+    const x0 = LW - 120 - FW > 10 + 40 ? (LW - FW) / 2 : 10;
+    return { sc, FW, FH, x0, y0, right: x0 + FW };
+  },
   drawLens() {
     const f = this.float, on = this.view === 'surface' && f && (this.st === 'wait' || (this.st === 'hookset' && this.stT < .25));
     this._lensA = clamp((this._lensA || 0) + (on ? DTF * 4 : -DTF * 6), 0, 1);
     const A0 = easeOut(this._lensA); if (A0 <= 0 || !f) return;
     const fr = A.man.ui['lens/frame'], wv = A.tex['img:lens-wave']; if (!fr || !wv) return;
     // 官方 2026-12-15 參考圖: the lens is 630 px wide on the 720 page, centred, its top at y 293
-    const sc = .965, FW = fr.w * sc, FH = fr.h * sc;
-    const x0 = (LW - FW) / 2, y0 = 290;
+    const { sc, FW, FH, x0, y0 } = this.lensBox();
     if (S.lensOff) {
       const r = { x: 14, y: y0, w: 132, h: 52 }, h = hit('lens', r);
       ctx.save(); ctx.globalAlpha = A0; roundRect(r.x, r.y, r.w, r.h, 16); ctx.fillStyle = 'rgba(10,40,50,.7)'; ctx.fill();
@@ -3798,8 +3806,8 @@ const pond = {
     if (this.p.fee.per === 'room' && S.room && S.room.p === this.p.id && !fighting) {
       const left = Math.max(0, S.room.until - Date.now()), mm = Math.floor(left / 60000), ss = Math.floor(left / 1000) % 60;
       // (while the 透視鏡 is up it reaches over this corner: the time moves just under the lens)
-      const lf = A.man.ui['lens/frame'], lensUp = !S.lensOff && (this._lensA || 0) > .5 && lf && (LW + lf.w * .965) / 2 > LW - 110;
-      text(`剩餘 ${mm}:${String(ss).padStart(2, '0')}`, LW - 16, lensUp ? 290 + lf.h * .965 + 30 : 304, { size: 20, weight: 900, align: 'right', color: left < 60000 ? '#ff8a7a' : '#e9fffb', stroke: '#063247', sw: 4 });
+      const lb = this.lensBox(), lensUp = !S.lensOff && (this._lensA || 0) > .5 && lb.right > LW - 110;
+      text(`剩餘 ${mm}:${String(ss).padStart(2, '0')}`, LW - 16, lensUp ? lb.y0 + lb.FH + 30 : 304, { size: 20, weight: 900, align: 'right', color: left < 60000 ? '#ff8a7a' : '#e9fffb', stroke: '#063247', sw: 4 });
     }
   },
   // 數值光條：收線 10 格（上）、放線 5 格（下）
@@ -3826,8 +3834,7 @@ const pond = {
     if (!this.isLure()) items.push(['tackle-icons/floats/' + fl, null]);
     items.push(['tackle-icons/baits/' + bt, BAITS[bt] && BAITS[bt].lure ? null : (S.bait[bt] || 0)]);
     // while the 透視鏡 is up and reaches over the column, the slots fade out under it (as in the official screen)
-    const lensW = A.man.ui['lens/frame'] ? A.man.ui['lens/frame'].w * .965 : 0;
-    const cover = !S.lensOff && (LW + lensW) / 2 > x ? easeOut(this._lensA || 0) : 0, sa = 1 - cover;
+    const cover = !S.lensOff && this.lensBox().right > x ? easeOut(this._lensA || 0) : 0, sa = 1 - cover;   // (never on phones now: the lens stops short of the column)
     if (sa > .02) items.forEach(([icon, count], i) => {
       const yy = y0 + i * 118;
       const r = ui(i === items.length - 1 ? 'fishing/right_UI-bait' : 'fishing/right_UI', x, yy, { s: .85, a: sa });
