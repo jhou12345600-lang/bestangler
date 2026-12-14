@@ -24,7 +24,7 @@ for f in '1234':
 # ---------------- keyframes (frame numbers follow the original girl animation) ----------------
 IDLE = {'R_UpperArm': [0, -38, 8], 'R_Forearm': [0, -25, -25], 'L_UpperArm': [0, 38, 4], 'L_Forearm': [0, 10, -10]}
 FIGHT = {'R_UpperArm': [0, 20, -20], 'R_Forearm': [0, 85, 0], 'L_UpperArm': [0, 22, -12], 'L_Forearm': [0, 20, -20], 'Spine1': [0, 0, -3]}
-ROD_IDLE = {'dir': [-.08, 1, .35], 'bend': [0, -1, .3], 'k': .06}   # 官方 2026-12-11：站立時竿子直立在身側看得到（同女角）
+ROD_IDLE = {'dir': [-.08, 1, .35], 'bend': [0, -1, .3], 'k': .06, 'butt': .03}   # butt: 2026-12-15 竿尾不從腿後面穿出來   # 官方 2026-12-11：站立時竿子直立在身側看得到（同女角）
 ROD_FIGHT = {'dir': [-.4, 1, .2], 'bend': [.9, -.25, .6], 'k': .5}
 def P(base, **kw):
     out = {k: list(v) for k, v in base.items()}
@@ -32,7 +32,7 @@ def P(base, **kw):
     return out
 KEY = {
     1: (IDLE, ROD_IDLE, None),
-    17: (P(IDLE, Spine1=[0, 1.5, 0], R_UpperArm=[0, -37, 7]), {'dir': [-.11, .57, .84], 'bend': [0, -1, .3], 'k': .07}, None),
+    17: (P(IDLE, Spine1=[0, 1.5, 0], R_UpperArm=[0, -37, 7]), {'dir': [-.11, .57, .84], 'bend': [0, -1, .3], 'k': .07, 'butt': .03}, None),
     32: (IDLE, ROD_IDLE, None),
     # 揚竿 pull
     33: (IDLE, ROD_IDLE, None),
@@ -71,6 +71,7 @@ KEY = {
     118: (P(IDLE, R_UpperArm=[0, -30, 2], R_Forearm=[0, 0, -22]), {'dir': [.04, .57, .82], 'bend': [0, -1, .3], 'k': .06}, None),
     124: (IDLE, ROD_IDLE, None),
 }
+BUTT = {'pole': .06, 'cast': .14, 'lure': .14}
 FAMILY = {'H': {'len': 165, 'style': 'pole'}, 'C': {'len': 185, 'style': 'cast'}, 'L': {'len': 145, 'style': 'lure'}}
 SEQ = {'idle': (1, 32, 4), 'pull': (33, 56, 2), 'fight': (57, 63, 1), 'big': (64, 70, 2), 'get': (71, 85, 1), 'throw': (86, 124, 2)}
 PICK = sorted({n for a, b, s in SEQ.values() for n in list(range(a, b + 1, s)) + [b]})
@@ -90,6 +91,9 @@ def state_at(n, fam):
     pose.update(GRIP); pose.update(LGRIP if (A[2] or B[2]) else LREL)
     rod = {'dir': [lerp(A[1]['dir'][i], B[1]['dir'][i], t) for i in range(3)], 'bend': [lerp(A[1]['bend'][i], B[1]['bend'][i], t) for i in range(3)],
            'k': lerp(A[1]['k'], B[1]['k'], t), **FAMILY[fam]}
+    # 2026-12-15: the butt below the fist is short on the pole (no black stub hanging under the forearm while fighting)
+    bd = BUTT[FAMILY[fam]['style']] if (a, b) != SEQ['throw'][:2] else .03   # the throw: the butt stays in the fist (none sticking out at the hip as it ends)
+    rod['butt'] = lerp(A[1].get('butt', bd), B[1].get('butt', bd), t)
     net = None
     if A[2] and B[2]:
         net = {'dir': [lerp(A[2]['dir'][i], B[2]['dir'][i], t) for i in range(3)], 'len': lerp(A[2]['len'], B[2]['len'], t), 'normal': [0, 1, 0],

@@ -2002,13 +2002,20 @@ function drawAngFrame(key, n, x, feet, o = {}) {
       if (ROD_OC.width !== f[2] || ROD_OC.height !== f[3]) { ROD_OC.width = f[2]; ROD_OC.height = f[3]; } else ROD_X.clearRect(0, 0, f[2], f[3]);
       ROD_X.globalCompositeOperation = 'source-over'; ROD_X.drawImage(t, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]);
       ROD_X.globalCompositeOperation = 'destination-out'; ROD_X.lineJoin = 'round'; ROD_X.strokeStyle = '#000';
-      const e = rb.e;
-      for (let i = 0; i < e.length - 1; i++) {
-        ROD_X.lineCap = i > 0 ? 'round' : 'butt';   // e[0] is at the hand: square there so the fingers stay
+      const e = rb.e, S0 = rodStart(rb);
+      for (let i = S0.j; i < e.length - 1; i++) {
+        const p0 = i === S0.j ? S0.P : e[i];
+        ROD_X.lineCap = i > S0.j ? 'round' : 'butt';   // square where the strip starts, right above the fingers
         ROD_X.lineWidth = Math.max(e[i][2], e[i + 1][2]) * 2;
-        ROD_X.beginPath(); ROD_X.moveTo(e[i][0], e[i][1]); ROD_X.lineTo(e[i + 1][0], e[i + 1][1]); ROD_X.stroke();
+        ROD_X.beginPath(); ROD_X.moveTo(p0[0], p0[1]); ROD_X.lineTo(e[i + 1][0], e[i + 1][1]); ROD_X.stroke();
       }
       ROD_X.globalCompositeOperation = 'source-over';
+      // everything on the hand's side of the start line is the drawn frame, untouched (no sliver cut by a stroke end)
+      { const ca = Math.cos(S0.ang), sa = Math.sin(S0.ang), [px, py] = S0.P, BIG = 4000;
+        ROD_X.save(); ROD_X.beginPath();
+        ROD_X.moveTo(px - sa * BIG, py + ca * BIG); ROD_X.lineTo(px + sa * BIG, py - ca * BIG);
+        ROD_X.lineTo(px + sa * BIG - ca * BIG, py - ca * BIG - sa * BIG); ROD_X.lineTo(px - sa * BIG - ca * BIG, py + ca * BIG - sa * BIG); ROD_X.closePath(); ROD_X.clip();
+        ROD_X.drawImage(t, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]); ROD_X.restore(); }
       ctx.drawImage(ROD_OC, 0, 0, f[2], f[3], x + f[4] * k, feet + f[5] * k, f[2] / s * k, f[3] / s * k);
     } else {
       ctx.save(); if (o.rot) { ctx.translate(x, feet); ctx.rotate(o.rot); ctx.translate(-x, -feet); }
@@ -2019,37 +2026,50 @@ function drawAngFrame(key, n, x, feet, o = {}) {
 }
 // The rod as a flexible beam from the hand: its own drawn curve (relaxed as the load grows) plus a bend that grows toward
 // the tip and turns the tip toward the line, like a loaded rod. B = { tgt: {x,y} where the line goes, ten: 0..1 load }.
+// where the bent strip takes over from the drawn rod: R.x texture px up the rod from the hand (just past the fingers)
+function rodStart(R) {
+  const e = R.e, s0 = R.x || 0, q = s0 / 6, j = Math.min(e.length - 2, Math.floor(q)), f = q - j;
+  const P = [lerp(e[j][0], e[j + 1][0], f), lerp(e[j][1], e[j + 1][1], f)];
+  const a = e[Math.max(0, j - 1)], b = e[Math.min(e.length - 1, j + 2)];
+  return { j, P, ang: Math.atan2(b[1] - a[1], b[0] - a[0]) };
+}
 function drawBentRod(R, s, x, feet, k, B) {
   const tex = A.tex['img:rodstrips'], [sx, sy, sw, sh] = R.st, L = R.L * k, c = R.c;
   const ten = clamp(B.ten, 0, 1), keep = 1 - ten * .55;
   const cv = u => { const q = u * 10, i = Math.min(9, Math.floor(q)); return lerp(c[i], c[i + 1], q - i); };
-  const N = Math.max(16, Math.ceil(sh / 5));
+  // 2026-12-15: the hand, the ferrule above it and the butt below stay exactly as drawn; the strip starts where the rod
+  // comes out of the fist, along the drawn rod's own direction there, so the rod runs straight through the fist
+  const S = rodStart(R), us = clamp((R.x || 0) / sh, 0, .5);
+  const N = Math.max(14, Math.ceil(sh * (1 - us) / 5));
   // the wrist swings the rod toward the side the fish is on (side pressure), so the line runs out from the tip on the
   // fish's side instead of back across the angler
-  let A0 = R.a;
+  let A0 = 0;
   if (B.tgt) {
     const bx = x + R.b[0] * k, want = B.land ? 0 : clamp((B.tgt.x - bx) / 320, -1, 1) * .42 * (.4 + .6 * ten);   // 起魚: the rod stays up on the right as in the original, clear of the badge
     let swg = want;
     if (B.state) { const st = B.state; if (!B.peek || st._rodSw == null) st._rodSw = st._rodSw == null ? want : B.peek ? st._rodSw : lerp(st._rodSw, want, clamp(DTF * 4, 0, 1)); swg = st._rodSw; }
-    A0 = clamp(R.a + swg, -Math.PI + .25, -.25);
+    A0 = clamp(S.ang + swg, -Math.PI + .25, -.25) - S.ang;
   }
+  // v: 0 where the strip starts, 1 at the tip. The wrist turn comes in over the first third, the load toward the tip
+  const ramp = v => { const q = clamp(v / .3, 0, 1); return q * q * (3 - 2 * q); };
+  const cs = cv(us);
   const walk = (D, emit) => {
-    let px = x + R.b[0] * k, py = feet + R.b[1] * k;
+    let px = x + (R.b[0] + (S.P[0] - R.e[0][0]) / s) * k, py = feet + (R.b[1] + (S.P[1] - R.e[0][1]) / s) * k;
     for (let j = 0; j < N; j++) {
-      const u0 = j / N, u1 = (j + 1) / N, um = (u0 + u1) / 2;
-      const th = A0 + cv(um) * keep + D * Math.pow(um, 1.8);
-      const dx = Math.cos(th) * L / N, dy = Math.sin(th) * L / N;
+      const v0 = j / N, v1 = (j + 1) / N, vm = (v0 + v1) / 2, u0 = us + (1 - us) * v0, u1 = us + (1 - us) * v1, um = (u0 + u1) / 2;
+      const th = S.ang + (cv(um) - cs) * keep + A0 * ramp(vm) + D * Math.pow(vm, 1.8);
+      const dx = Math.cos(th) * L * (1 - us) / N, dy = Math.sin(th) * L * (1 - us) / N;
       if (emit) emit(px + dx / 2, py + dy / 2, th, u0, u1);
       px += dx; py += dy;
     }
     return [px, py];
   };
   // aim: where the unloaded tip would be, and the turn that brings the tip round toward the line
-  const rest = walk(0), tipA = A0 + c[10] * keep;
+  const rest = walk(0), tipA = S.ang + (c[10] - cs) * keep + A0;
   let D = 0;
   if (B.tgt) {
     // the fish pulls out into the water and down: on screen the tip is dragged toward the line and downward
-    const lx = B.tgt.x - rest[0], ly = B.tgt.y - rest[1], ln = Math.hypot(lx, ly) || 1;
+    const lx = B.tgt.x - rest[0], ly = B.tgt.y - rest[1];
     let d = Math.atan2(ly, lx) - tipA;   // toward the line itself: the tip never turns past it
     d = Math.atan2(Math.sin(d), Math.cos(d));
     // the tip turns toward the line the short way round. Only with the line almost straight back from the tip (where
@@ -2066,11 +2086,11 @@ function drawBentRod(R, s, x, feet, k, B) {
     if (st) { if (st._rodD == null) st._rodD = D; else if (!B.peek) st._rodD = lerp(st._rodD, D, clamp(DTF * 6, 0, 1)); D = st._rodD; }
     D += B.wob || 0;
   }
-  const segL = L / N, w = sw / s * k;
+  const segL = L * (1 - us) / N, w = sw / s * k;
   const tip = walk(D, (mx, my, th, u0, u1) => {
-    const r0 = (1 - u1) * sh, r1 = (1 - u0) * sh;
+    const r0 = (1 - u1) * sh, r1 = Math.min(sh, (1 - u0) * sh + (u0 === us ? 1.5 : 0));
     ctx.save(); ctx.translate(mx, my); ctx.rotate(th + Math.PI / 2);
-    ctx.drawImage(tex, sx, sy + r0, sw, r1 - r0, -w / 2, -segL / 2 - .8, w, segL + 1.6);
+    ctx.drawImage(tex, sx, sy + r0, sw, r1 - r0, -w / 2, -segL / 2 - .8, w, segL + 1.6 + (u0 === us ? 1.5 * k / s : 0));
     ctx.restore();
   });
   return tip;
@@ -5047,7 +5067,7 @@ function loop(now) {
 }
 
 /* ---------------- boot ---------------- */
-const BUILD = '6769e4e0f6';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
+const BUILD = 'e2f291f17a';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
 (async function boot() {
   // a browser may keep an old copy of this page for a few minutes after an update: if the live build differs,
   // reload once from a fresh address so the newest version is what runs

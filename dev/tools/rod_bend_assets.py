@@ -198,7 +198,23 @@ for key in m['meta']['ang']:
         # A frame that fails is left out; the game then shows the nearest frame that passed
         if leftover(img, er, Pr[0], 45*s): dropped.append((key,n)); continue
         out[str(n)]={'i':seen[h],'b':[round(b[0],2),round(b[1],2)],'a':round(a0,4),'L':round(Lpx/s,2),'c':curve,'e':er}
-        q=Pr[min(len(Pr)-1,int(len(Pr)*.25))]-Pr[0]; out[str(n)]['_aR']=math.atan2(q[1],q[0])
+        # 2026-12-15: where the rod comes out of the fist (texture px from the base). The drawn rod is kept up to there
+        # (the hand, the ferrule and the butt stay exactly as drawn) and the bent strip takes over from that point
+        rgb=img[:,:,:3].astype(int); al=img[:,:,3]
+        r_,g_,b_=rgb[:,:,0],rgb[:,:,1],rgb[:,:,2]
+        skin=(al>160)&(r_>120)&(g_>80)&(b_>70)&(b_*100>g_*68)&(r_>=g_)&(g_+6>=b_)&(r_-b_>18)&(r_-g_<95)
+        Hh,Ww=skin.shape; ex=0; gap=0
+        for i in range(0,min(len(Pr),int(90*s))):
+            rr=int(np.ceil(tight))+3; x0_,y0_=int(round(Pr[i,0])),int(round(Pr[i,1]))
+            win=skin[max(0,y0_-rr):min(Hh,y0_+rr+1), max(0,x0_-rr):min(Ww,x0_+rr+1)]
+            if win.size and win.sum()>=3: ex=i; gap=0
+            else:
+                gap+=1
+                if gap>int(10*s): break
+        out[str(n)]['x']=round(float(min(max(ex+4, 10*s), 70*s)),1)
+        q=Pr[min(len(Pr)-1,int(len(Pr)*.25))]-Pr[0]; out[str(n)]['_aR']=math.atan2(q[1],q[0]); seg=Pr[int(6*s):max(int(6*s)+4,int(40*s))]; seg=seg-seg.mean(0); ev=np.linalg.svd(seg,full_matrices=False)[2][0]
+        if ev[0]*(Pr[int(40*s)][0]-Pr[int(6*s)][0])+ev[1]*(Pr[int(40*s)][1]-Pr[int(6*s)][1])<0: ev=-ev
+        out[str(n)]['_a0']=math.atan2(ev[1],ev[0])   # the rod's direction just above the fist (a fit over 6..40 px)
         if ref is None or Lpx/s > ref['L']*.85: ref={'base':b,'ang':a0,'L':Lpx/s}
     # one rod per loop: the fight sway (57-63), the landing (71-85) and the reel loop (141-156) each use the same strip,
     # length and curve in every frame (the representative frame closest to the group's median), so the bent rod never
@@ -217,8 +233,11 @@ for key in m['meta']['ang']:
         rep=min(g,key=lambda t:abs(t[1]['L']-mL)/mL+abs(t[1]['_aR']-mA))[1]
         for _,v in g:
             v['i']=rep['i']; v['L']=rep['L']; v['c']=rep['c']
-            v['a']=round(rep['a']+max(-.1,min(.1,v['_aR']-rep['_aR'])),4)   # a little of the hand's own sway
-    for v in out.values(): v.pop('_aR',None)
+            v['x']=max(t[1]['x'] for t in g)   # the shared strip starts past every frame's fingers (none of them carried along)
+            # 2026-12-15: the rod leaves the fist along this frame's own drawn rod (the butt below the hand stays drawn, so a
+            # different angle showed as a kink at the fist and a second ferrule beside the strip)
+            v['a']=round(rep['a']+max(-.45,min(.45,math.atan2(math.sin(v['_a0']-rep['_a0']),math.cos(v['_a0']-rep['_a0'])))),4)
+    for v in out.values(): v.pop('_aR',None); v.pop('_a0',None)
     if out: rodmeta[key]={'s':m['meta']['ang'][key]['s'],'fr':out}
 used=sorted({v['i'] for k in rodmeta for v in rodmeta[k]['fr'].values()}); remap={o:i for i,o in enumerate(used)}
 strips=[strips[o] for o in used]
