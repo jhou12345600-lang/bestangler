@@ -482,6 +482,7 @@ stage.addEventListener('wheel', e => {
 }, { passive: false });
 stage.addEventListener('pointercancel', endPtr);
 addEventListener('keydown', e => {
+  if (e.code === 'Escape' && typeof pond !== 'undefined' && scene === pond && pond.talkOpen && !(modals && modals.length)) { pond.talkOpen = false; pond.talkPick = false; chatIn.blur(); return; }
   if (e.code === 'Escape' && typeof modals !== 'undefined' && modals.length) { const m = modals[modals.length - 1]; if (m.close) m.close(); else closeModal(m); return; }
   if (e.target === nickEl || (e.target && e.target.classList && e.target.classList.contains('field'))) return; keys[e.code] = true; if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); audio.unlock(); });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -658,7 +659,7 @@ const EMOTES = [['👍', '讚！'], ['💪', '加油！'], ['😮', '好大！']
    With neither, the game is a complete offline single-player game. */
 const NET = {
   mode: 'off', room: null, db: null, user: null, uid: null, connected: false, peers: [], board: [], feed: [], bubbles: {},
-  chat: { world: [], pond: [] }, says: {}, unread: 0, friends: {}, requests: {}, giftQ: [],
+  chat: { world: [], pond: [] }, dm: {}, dmUnread: {}, says: {}, unread: 0, friends: {}, requests: {}, giftQ: [],
   sentAt: 0, lastJson: '', writing: Promise.resolve(), canEmit: true, em: null,
   async init() {
     if (FB.available()) { this.mode = 'fire'; FB.init(); return; }   // goes online after login
@@ -750,6 +751,45 @@ const NET = {
     if (!fresh) return;
     if (room === 'pond' || (scene === pond && pond.p && this.pondPeers(pond.p.id).some(p => p.peer === msg.uid))) this.says[msg.me ? 'me' : msg.uid] = { m: msg.m, t: 0 };
     if (!msg.me && !modals.some(x => x.isChat)) { this.unread++; audio.tone(988, .06, 'sine', .06); }
+  },
+  // 好友對話 (官方 2026-12-14): private messages between friends. Shown in the chat window's 好友 tab; when the friend is
+  // on the same dock it also pops up in the bubble over their head
+  onDM(fuid, v, fresh) {
+    if (!v || typeof v.m !== 'string' || S.blocked[v.uid]) return;
+    const me = v.uid === this.uid || (this.mode === 'fire' && FB.user && v.uid === FB.user.uid);
+    const msg = { uid: v.uid, n: cleanName(v.n, '釣友'), m: censor(v.m).slice(0, 60), t: v.t || 0, me };
+    const list = this.dm[fuid] || (this.dm[fuid] = []);
+    if (list.some(x => x.uid === msg.uid && x.t === msg.t && x.m === msg.m)) return;
+    list.push(msg); list.sort((a, b) => a.t - b.t); if (list.length > 40) list.shift();
+    if (me) return;
+    // unread: anything newer than what this player last read (messages sent while they were away count too)
+    const seen = (S.dmSeen || {})[fuid] || 0, open = modals.some(x => x.isChat && x.room === 'dm:' + fuid);
+    if (open) this.markDMRead(fuid);
+    else if (msg.t > seen) this.dmUnread[fuid] = (this.dmUnread[fuid] || 0) + 1;
+    if (!fresh) return;
+    const here = scene === pond && pond.p && this.pondPeers(pond.p.id).some(p => p.peer === fuid);
+    if (here) this.says[fuid] = { m: msg.m, t: 0, dm: true };
+    else this.pushFeed(`💬 ${msg.n}：${msg.m}`);
+    if (!open) audio.tone(988, .06, 'sine', .06);
+  },
+  unreadAll() { let n = this.unread; for (const k in this.dmUnread) if (this.friends[k]) n += this.dmUnread[k] || 0; return n; },
+  markDMRead(fuid) {
+    const list = this.dm[fuid] || [], last = list.length ? list[list.length - 1].t : 0;
+    this.dmUnread[fuid] = 0;
+    if (!S.dmSeen) S.dmSeen = {};
+    if (last > (S.dmSeen[fuid] || 0)) { S.dmSeen[fuid] = last; save(); }
+  },
+  async sendDM(fuid, textIn) {
+    const m = censor(String(textIn || '').replace(/\s+/g, ' ').trim()).slice(0, 60);
+    if (!m) return false;
+    if (this.mode !== 'fire' || !FB.user) { say('登入後才能和好友對話'); return false; }
+    if (!this.friends[fuid]) { say('只能和好友對話'); return false; }
+    const now = performance.now();
+    if (now - (this.chatAt || 0) < 1600) { say('說話太快了，休息一下'); return false; }
+    this.chatAt = now;
+    const ok = await FB.sendDM(fuid, m);
+    if (ok) { const f = this.friends[fuid] || {}; this.says.me = { m, t: 0, to: cleanName((onlineOf(fuid) || {}).n || f.n, '好友') }; }
+    return ok;
   },
   async sendChat(textIn, room) {
     const m = censor(String(textIn || '').replace(/\s+/g, ' ').trim()).slice(0, 60);
@@ -889,9 +929,30 @@ const FB = {
     });
     this.db.ref('chat/world').orderByChild('t').limitToLast(30).on('child_added', s => { const v = s.val(); if (v) NET.onChat('world', v, v.t > this.joinT); });
     const me = this.user.uid;
-    this.db.ref('friends/' + me).on('value', s => { NET.friends = s.val() || {}; });
+    this.db.ref('friends/' + me).on('value', s => { NET.friends = s.val() || {}; this.listenDMs(); });
     this.db.ref('requests/' + me).on('value', s => { NET.requests = s.val() || {}; });
     this.db.ref('gifts/' + me).on('child_added', s => this.claimGift(s));
+  },
+  // ---------- 好友對話: dm/{smaller uid}_{larger uid}
+  pair(fuid) { const me = this.user.uid; return me < fuid ? me + '_' + fuid : fuid + '_' + me; },
+  dmRefs: {},
+  listenDMs() {
+    if (!this.user) return;
+    for (const fuid of Object.keys(NET.friends)) {
+      if (this.dmRefs[fuid]) continue;
+      const ref = this.db.ref('dm/' + this.pair(fuid)).orderByChild('t').limitToLast(30);
+      this.dmRefs[fuid] = ref;
+      ref.on('child_added', sn => { const v = sn.val(); if (v) NET.onDM(fuid, v, v.t > this.joinT); }, () => { delete this.dmRefs[fuid]; });
+    }
+    for (const fuid of Object.keys(this.dmRefs)) if (!NET.friends[fuid]) { this.dmRefs[fuid].off(); delete this.dmRefs[fuid]; }
+  },
+  async sendDM(fuid, m) {
+    if (!this.user) return false;
+    const TS = firebase.database.ServerValue.TIMESTAMP, path = 'dm/' + this.pair(fuid), key = this.db.ref(path).push().key;
+    try {
+      await this.db.ref().update({ [path + '/' + key]: { uid: this.user.uid, n: cleanName(S.name), m, t: TS }, ['chatT/' + this.user.uid]: TS });
+      return true;
+    } catch (e) { say('訊息送出失敗，請稍後再試'); return false; }
   },
   // ---------- chat
   async sendChat(m, room) {
@@ -1218,13 +1279,18 @@ function resize() {
   if (typeof UW !== 'undefined') { const w = Math.round(LW / 2); if (UW.width !== w) UW.width = w; }
   const sc = Math.min(wrap.width / LW, wrap.height / LH);
   DPR = Math.min(window.devicePixelRatio || 1, 2.5);
-  const cw = Math.max(1, Math.floor(LW * sc)), ch = Math.max(1, Math.floor(LH * sc));
+  // when the window's shape is inside the 720…16:9 range the stage fills it exactly (no sliver of page showing at
+  // the bottom or the sides); outside it the stage keeps its shape and sits on the bottom edge, so the dock and the
+  // bottom buttons always touch the bottom of the screen
+  const fits = Math.abs(wrap.width / wrap.height - LW / LH) < .02;
+  const cw = Math.max(1, fits ? wrap.width : Math.floor(LW * sc)), ch = Math.max(1, fits ? wrap.height : Math.floor(LH * sc));
   stage.style.width = cw + 'px'; stage.style.height = ch + 'px';
+  stage.style.alignSelf = !fits && ch < wrap.height - 1 ? 'end' : 'center';
   cv.width = Math.round(cw * DPR); cv.height = Math.round(ch * DPR);
   // the water pass runs at a slightly lower resolution on very dense screens
   const gd = Math.min(DPR, 1.6);
   glc.width = Math.round(cw * gd); glc.height = Math.round(ch * gd);
-  K = cv.width / LW; CSS = sc;
+  K = Math.max(cv.width / LW, cv.height / LH); CSS = sc;   // the larger scale: the logical page covers every pixel
 }
 addEventListener('resize', resize);
 
@@ -1736,7 +1802,7 @@ const lobbyScene = {
       if (h.click) fn();
     };
     let py = top + (nar ? 62 : 68);
-    if (NET.canChat()) { pill('lchat', '💬 聊天', py, NET.unread, () => openModal(chatModal('world'))); py += 62; }
+    if (NET.canChat()) { pill('lchat', '💬 聊天', py, NET.unreadAll(), () => openModal(chatModal(NET.unreadAll() > NET.unread ? 'friends' : 'world'))); py += 62; }
     if (NET.mode === 'fire') { pill('lfr', '👥 好友', py, Object.keys(NET.requests).length, () => { if (socialOk()) openModal(friendsModal(Object.keys(NET.requests).length ? 'req' : 'list')); }); py += 62; }
     pill('lchar', '🧑 換角色', py, 0, () => openModal(charModal()));
     // where you are on the map (portrait: swipe left / right)
@@ -2016,7 +2082,7 @@ const pond = {
   wx: 0, camW: 0, follow: true, walk: { dir: 0, ph: 0 }, walkHeld: 0, pan: null, peerX: {}, peerPh: {},
 
   enter(p) {
-    this.p = p; this.t = 0; this.setState('idle');
+    this.p = p; this.t = 0; this.setState('idle'); this.talkOpen = false; this.talkPick = false;
     this.bet = p.bet ? clamp(S.bet[p.id] ?? 1, 1, BET_MAX) : 1;
     this.gold = { casts: 0, set: goldCycle(), log: [] }; this.goldCast = false; this._roomAsked = false; this.lureStrike = null; this.N = 0;
     this.shadows = []; this.fish = null; this.float = null; this.lure = null; this.splashes = []; this.fx = [];
@@ -2864,13 +2930,15 @@ const pond = {
     else if (wg) this.tiled(p.bgKey + '-wood-grass', LH - wg.h * LW / wg.w, wg.h * LW / wg.w, camPx);
     // landing fish swings in from the water behind the angler's shoulder
     if (this.st === 'land') this.drawLandingFish();
-    // friends beside you, then you
+    // friends beside you, then you; the talk bubbles go over everyone (queued, drawn last)
+    this._sayQ = [];
     this.drawFriends();
     this.drawAngler();
     if (this.st === 'land' && this.fish) { const an = this.angNow(); if (an) this.drawNetFish(an, true); }
     { const mx = meX(), top = this.walk.dir ? 735 : 725;
       if (this.dockPeers().length) this.nameTag(S.name, LV(), mx, top + 22, '#ffd76a', true);
-      if (NET.says.me) this.drawSay(NET.says.me, mx, top - 30); else this.drawBubble(NET.bubbles.me, mx, top - 30); }
+      if (NET.says.me) this.drawSay(NET.says.me, mx, top + 22); else this.drawBubble(NET.bubbles.me, mx, top - 30);
+      const q = this._sayQ; this._sayQ = null; for (const a of q) this.drawSay(...a); }
     if (this.st === 'land') this.drawVictory();
     ctx.restore();
     // vignette for depth
@@ -3393,7 +3461,7 @@ const pond = {
         const ty = feet - 500 * sc - 6, friend = !!NET.friends[pe.peer];
         const r = this.nameTag(NET.nameOf(pe), pr.lv, cx, ty, Array.isArray(pr.h) ? '#ffd76a' : friend ? '#9dffb0' : '#e9fffb');
         this.tags.push({ r, pe });
-        if (NET.says[pe.peer]) this.drawSay(NET.says[pe.peer], cx, ty - 50); else this.drawBubble(NET.bubbles[pe.peer], cx, ty - 46);
+        if (NET.says[pe.peer]) this.drawSay(NET.says[pe.peer], cx, ty + 26); else this.drawBubble(NET.bubbles[pe.peer], cx, ty - 46);
         continue;
       }
       const hand = charHand(c, { x: cx, feet, sc, fight: fightPose, walk });
@@ -3418,10 +3486,10 @@ const pond = {
       const friend = !!NET.friends[pe.peer];
       const r = this.nameTag(NET.nameOf(pe), pr.lv, cx, ty, Array.isArray(pr.h) ? '#ffd76a' : friend ? '#9dffb0' : '#e9fffb');
       this.tags.push({ r, pe });
-      if (NET.says[pe.peer]) this.drawSay(NET.says[pe.peer], cx, ty - 50); else this.drawBubble(NET.bubbles[pe.peer], cx, ty - 46);
+      if (NET.says[pe.peer]) this.drawSay(NET.says[pe.peer], cx, ty + 26); else this.drawBubble(NET.bubbles[pe.peer], cx, ty - 46);
     }
     // tap a name tag (or the angler) to see the player card
-    if (ACTIVE_LAYER === 0 && P.justUp && P.moved < 14) {
+    if (ACTIVE_LAYER === 0 && P.justUp && P.moved < 14 && (!P.cap || P.cap === 'pan')) {   // not when a button took the tap
       for (const { r, pe } of this.tags) if (inR(P.ux, P.uy, { x: r.x - 20, y: r.y - 10, w: r.w + 40, h: 380 })) { openModal(playerCard(pe)); break; }
     }
   },
@@ -3432,21 +3500,34 @@ const pond = {
     text(label, cx, ty + 1, { size: 20, weight: 900, align: 'center', color });
     return { x: cx - w / 2, y: ty - 18, w, h: 36 };
   },
-  drawSay(b, x, y) {
+  // 對話泡泡 (官方 2026-12-14 talk-bubble): up and to the side of the speaker's head, its tail pointing at the head.
+  // (hx, hy) = the speaker's head, k = size. Flips to the other side when there is no room on the left.
+  drawSay(b, hx, hy, k = .85) {
     if (!b) return;
-    const a = clamp(Math.min(b.t / .2, (6 - b.t) / .5), 0, 1), k = easeBack(clamp(b.t / .3, 0, 1));
-    ctx.font = '700 22px "Noto Sans TC",sans-serif';
-    // up to two lines of about 11 characters
-    const lines = []; let line = '';
-    for (const ch of b.m) { if (ctx.measureText(line + ch).width > 250) { lines.push(line); line = ch; if (lines.length === 2) break; } else line += ch; }
-    if (lines.length < 2 && line) lines.push(line); else if (lines.length === 2 && line) lines[1] = lines[1].slice(0, -1) + '…';
-    const w = Math.max(80, ...lines.map(l => ctx.measureText(l).width)) + 34, h = lines.length * 28 + 20;
-    x = clamp(x, w / 2 + 6, LW - w / 2 - 6);
-    ctx.save(); ctx.globalAlpha = a; ctx.translate(x, y); ctx.scale(k, k);
-    roundRect(-w / 2, -h, w, h, 18); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#3c8fb0'; ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(-9, -1); ctx.lineTo(0, 14); ctx.lineTo(9, -1); ctx.fill();
+    if (this._sayQ) { this._sayQ.push([b, hx, hy, k]); return; }
+    const u = A.man.ui['talk/bubble']; if (!u) return;
+    const a = clamp(Math.min(b.t / .2, (6 - b.t) / .5), 0, 1), pop = easeBack(clamp(b.t / .3, 0, 1));
+    const W = u.w * k, H = u.h * k, TIPX = 273 * k, TIPY = 263 * k;
+    let flip = hx - 58 * k - TIPX < 6;
+    const tipX = flip ? hx + 58 * k : hx - 58 * k, tipY = hy + 26 * k;
+    const bx = flip ? tipX - (u.w - 273) * k : tipX - TIPX, by = Math.max(8, tipY - TIPY);
+    ctx.save(); ctx.globalAlpha = a; ctx.translate(tipX, tipY); ctx.scale(pop, pop); ctx.translate(-tipX, -tipY);
+    ui('talk/bubble', bx, by, { w: W, h: H, flip });
+    // the words, left-aligned in the body of the bubble: up to four lines
+    const fs = Math.round(31 * k), lh = Math.round(fs * 1.22), maxW = 262 * k, font = `700 ${fs}px "Noto Sans TC",sans-serif`;
+    const msg = (b.to ? `給 ${b.to}：` : '') + b.m;
+    let lines = wrapLines(msg, maxW, font);
+    if (lines.length > 4) { lines = lines.slice(0, 4); ctx.font = font; while (lines[3].length > 1 && ctx.measureText(lines[3] + '…').width > maxW) lines[3] = lines[3].slice(0, -1); lines[3] += '…'; }
+    const bodyY = by + 14 * k, bodyH = 192 * k, ty = bodyY + (bodyH - lines.length * lh) / 2 + lh / 2;
+    const tx = bx + (flip ? 28 : 24) * k;
+    if (b.dm || b.to) {   // 好友對話 is marked with a small pink tag on the bubble's top edge
+      const lab = '好友悄悄話', fz = Math.round(18 * k); ctx.font = `900 ${fz}px "Noto Sans TC",sans-serif`;
+      const tw = ctx.measureText(lab).width + 20 * k, tx0 = bx + 22 * k, ty0 = by - 8 * k;
+      ctx.save(); roundRect(tx0, ty0, tw, fz + 10 * k, 10 * k); ctx.fillStyle = '#d0408a'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke(); ctx.restore();
+      text(lab, tx0 + tw / 2, ty0 + (fz + 10 * k) / 2 + 1, { size: fz, weight: 900, align: 'center', color: '#fff', baseline: 'middle' });
+    }
+    lines.forEach((l, i) => text(l, tx, ty + i * lh, { size: fs, weight: 700, color: '#1b1b1b', baseline: 'middle' }));
     ctx.restore();
-    lines.forEach((l, i) => text(l, x, y - h + 24 + i * 28, { size: 22, weight: 700, align: 'center', color: '#123', a }));
   },
   drawBubble(b, x, y) {
     if (!b) return; const em = EMOTES[b.e]; if (!em) return;
@@ -3604,15 +3685,16 @@ const pond = {
     if (!fighting && st !== 'land') this.drawTackleColumn();
     if (this.view === 'surface' && st !== 'land') { this.drawEmoteBar(); this.drawDockUI(); }
     // bottom controls per state
-    const by = 1200;
+    const by = 1200, bb = LH - 52.2;   // bb: the 返回/漁獲/裝備 row (s .9 = 104.4 tall) sits flush on the bottom edge
+    const tk = this.talkOpen;          // the talk bar takes the bottom row while it is open
     if (st === 'idle') {
-      if (btn('back', 'fishing/button-back to lobby', 70, by, { s: .9 }).click) go(lobbyScene);
-      if (btn('catch', 'fishing/button-catch', 190, by, { s: .9 }).click) openModal(catchListModal());
+      if (!tk && btn('back', 'fishing/button-back to lobby', 70, bb, { s: .9 }).click) go(lobbyScene);
+      if (!tk && btn('catch', 'fishing/button-catch', 190, bb, { s: .9 }).click) openModal(catchListModal());
       const spaceNow = keys.Space && !this._spaceLatch; this._spaceLatch = keys.Space;
-      if (btn('throw', 'fishing/button-throw', C, by - 12, { s: 1, glow: true }).click || spaceNow) { const err = this.tackleOk(); if (err) openModal(messageModal(err, '提示')); else { this.setState('aim'); this.charge = 0; this.charging = false; } }
-      if (btn('tackle', 'fishing/button-tackle', 650 + RS, by, { s: .9 }).click) openModal(tackleModal());
+      if ((!tk && btn('throw', 'fishing/button-throw', C, LH - 69.5, { s: 1, glow: true }).click) || (spaceNow && !tk)) { const err = this.tackleOk(); if (err) openModal(messageModal(err, '提示')); else { this.setState('aim'); this.charge = 0; this.charging = false; } }
+      if (!tk && btn('tackle', 'fishing/button-tackle', 650 + RS, bb, { s: .9 }).click) openModal(tackleModal());
     } else if (st === 'aim') {
-      if (btn('back2', 'fishing/button-back to lobby', 70, by, { s: .9 }).click) this.setState('idle');
+      if (btn('back2', 'fishing/button-back to lobby', 70, bb, { s: .9 }).click) this.setState('idle');
       // 下注 (休閒池 only): fee per cast = bet; catches pay × bet
       ui('fishing/mid-reel-number-bar', C, by + 48, { ax: .5, ay: .5, s: 1 });
       if (this.p.bet) {
@@ -3634,17 +3716,17 @@ const pond = {
       } else hint('按住「拋」蓄力，放開出竿');
       if ((this.charging === 'ptr' && !P.down) || (this.charging === 'key' && !keys.Space)) { this.charging = false; this.startCast(this.charge); }
     } else if (st === 'wait' || st === 'lure') {
-      if (btn('back3', 'fishing/button-back to lobby', 70, by, { s: .9 }).click) this.retrieve();
-      if (btn('catch2', 'fishing/button-catch', 190, by, { s: .9 }).click) openModal(catchListModal());
+      if (!tk && btn('back3', 'fishing/button-back to lobby', 70, bb, { s: .9 }).click) this.retrieve();
+      if (!tk && btn('catch2', 'fishing/button-catch', 190, bb, { s: .9 }).click) openModal(catchListModal());
       if (st === 'wait') {
         const biting = this.approach && this.approach.phase === 'bite';
-        const pb = btn('pull', 'fishing/button-pull', 600 + RS, by - 12, { s: 1.05, glow: biting, glowColor: 'rgba(120,255,140,.95)' });
+        const pb = tk ? {} : btn('pull', 'fishing/button-pull', 600 + RS, LH - 73, { s: 1.05, glow: biting, glowColor: 'rgba(120,255,140,.95)' });
         if (pb.click || (keys.Space && !this._spaceLatch)) this.strike();
         this._spaceLatch = keys.Space;
       } else {
         this.drawReel(by - 70);
         if (this.lureStrike) {
-          const pb = btn('pull', 'fishing/button-pull', 600 + RS, by - 12, { s: 1.05, glow: true, glowColor: 'rgba(120,255,140,.95)' });
+          const pb = btn('pull', 'fishing/button-pull', 600 + RS, LH - 73, { s: 1.05, glow: true, glowColor: 'rgba(120,255,140,.95)' });
           if (pb.click || (keys.ArrowUp && !this._spaceLatch)) this.strike();
           this._spaceLatch = keys.ArrowUp;
         } else {
@@ -3655,7 +3737,7 @@ const pond = {
           else hint(L.v / 1.6 > ideal ? '收太快了，放慢一點' : '收太慢了，快一點', 335);
         }
       }
-      if (st === 'wait' && btn('tackle2', 'fishing/button-tackle', 450 + RS, by, { s: .9 }).click) openModal(tackleModal());
+      if (st === 'wait' && !tk && btn('tackle2', 'fishing/button-tackle', 450 + RS, bb, { s: .9 }).click) openModal(tackleModal());
     } else if (fighting) {
       this.drawReel(by - 70);
       this.drawNotches(by - 70);
@@ -3668,6 +3750,7 @@ const pond = {
       if (uh.click && st === 'fight') { this.view = this.view === 'under' ? 'surface' : 'under'; S.uw = this.view === 'under'; save(); }
       }
     }
+    this.drawTalkBar();
     // room time left
     if (this.p.fee.per === 'room' && S.room && S.room.p === this.p.id && !fighting) {
       const left = Math.max(0, S.room.until - Date.now()), mm = Math.floor(left / 60000), ss = Math.floor(left / 1000) % 60;
@@ -3692,7 +3775,7 @@ const pond = {
     text('放', x + 11, top + cell * 15 + 18, { size: 16, weight: 900, align: 'center', color: '#bfe6ff', stroke: '#063247', sw: 3 });
   },
   drawTackleColumn() {
-    const x = LW - 98, y0 = 330;
+    const x = LW - 90, y0 = 330;   // the slots (90 wide) sit flush with the right edge
     const rod = S.equip.rod, ln = S.equip.line, fl = S.equip.float, bt = S.equip.bait;
     const items = [['tackle-icons/rods/' + rod, null], [lineIcon(ln), null]];
     if (!this.isLure()) items.push(['tackle-icons/floats/' + fl, null]);
@@ -3705,6 +3788,51 @@ const pond = {
       if (count !== null) text(String(count), x + 82, yy + 103, { size: 20, align: 'right', weight: 900, color: '#fff', stroke: '#1a2b3a' });
       if (hit('slot' + i, r).click && this.st === 'idle') openModal(tackleModal());
     });
+    // 對話 (官方 2026-12-14): opens the talk bar at the bottom — 現場對話 to everyone on this dock, or 好友對話
+    const ty = y0 + items.length * 118 + 4, canTalk = ['idle', 'wait'].includes(this.st), tb = btn('talkbtn', 'talk/button', LW - 45, ty + 45, { s: .85, glow: this.talkOpen, glowColor: 'rgba(255,230,120,.9)', disabled: !canTalk });
+    const unr = NET.unreadAll();
+    if (unr) { ctx.save(); ctx.fillStyle = '#ff4a3a'; ctx.beginPath(); ctx.arc(LW - 16, ty + 8, 13, 0, Math.PI * 2); ctx.fill(); ctx.restore(); text(String(Math.min(99, unr)), LW - 16, ty + 9, { size: 15, weight: 900, align: 'center', color: '#fff', baseline: 'middle' }); }
+    if (tb.click) {
+      if (!NET.canChat()) say('登入並連線後才能對話');
+      else { this.talkOpen = !this.talkOpen; this.talkPick = false; if (this.talkOpen) setTimeout(() => { try { chatIn.value = ''; chatIn.focus(); } catch (e) {} }, 30); else chatIn.blur(); }
+    }
+  },
+  // the talk bar (官方 talk-inbox): who it goes to on the left, the field, the send key
+  drawTalkBar() {
+    if (!this.talkOpen) return;
+    if (!NET.canChat() || !['idle', 'wait'].includes(this.st) || (this.approach && this.approach.phase === 'bite')) { this.talkOpen = false; chatIn.blur(); return; }
+    const u = A.man.ui['talk/inbox'], s = Math.min(1.08, (LW - 24) / u.w), W = u.w * s, H = u.h * s;
+    const x0 = (LW - W) / 2, y0 = LH - H - 6;
+    ui('talk/inbox', x0, y0, { s });
+    if (this.talkTo && !NET.friends[this.talkTo]) this.talkTo = null;
+    // who: 現場 (everyone on this dock) or one friend
+    const toName = this.talkTo ? cleanName((onlineOf(this.talkTo) || {}).n || (NET.friends[this.talkTo] || {}).n, '好友') : '現場';
+    const chip = { x: x0, y: y0 - 50, w: 200, h: 42 }, ch = hit('talkto', chip);
+    ctx.save(); roundRect(chip.x, chip.y, chip.w, chip.h, 14); ctx.fillStyle = this.talkTo ? 'rgba(120,20,90,.82)' : 'rgba(6,40,58,.82)'; ctx.fill();
+    ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+    text((this.talkTo ? '好友：' : '對象：') + toName + ' ▾', chip.x + 14, chip.y + chip.h / 2 + 1, { size: 20, weight: 900, color: '#fff', baseline: 'middle', maxW: chip.w - 24 });
+    if (ch.click) this.talkPick = !this.talkPick;
+    if (this.talkPick) {
+      const opts = [[null, '現場對話（這個碼頭的所有人）'], ...Object.keys(NET.friends).sort((a, b) => (onlineOf(b) ? 1 : 0) - (onlineOf(a) ? 1 : 0)).slice(0, 7)
+        .map(f => [f, '好友：' + cleanName((onlineOf(f) || {}).n || (NET.friends[f] || {}).n, '好友') + (onlineOf(f) ? '' : '（離線）')])];
+      const oh = 50, oy = chip.y - opts.length * oh - 6;
+      ctx.save(); roundRect(x0, oy - 6, 420, opts.length * oh + 12, 16); ctx.fillStyle = 'rgba(8,30,44,.94)'; ctx.fill(); ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+      opts.forEach(([k, label], i) => {
+        const r = { x: x0 + 6, y: oy + i * oh, w: 408, h: oh - 4 }, hh = hit('topt' + i, r);
+        if (k === (this.talkTo || null)) { ctx.save(); roundRect(r.x, r.y, r.w, r.h, 10); ctx.fillStyle = 'rgba(255,214,90,.25)'; ctx.fill(); ctx.restore(); }
+        text(label, r.x + 14, r.y + r.h / 2 + 1, { size: 21, weight: 700, color: '#fff', baseline: 'middle', maxW: r.w - 24 });
+        if (hh.click) { this.talkTo = k; this.talkPick = false; if (k) NET.markDMRead(k); try { chatIn.focus(); } catch (e) {} }
+      });
+      if (!Object.keys(NET.friends).length) text('還沒有好友，可在「好友」加好友', x0 + 210, oy - 24, { size: 18, weight: 700, align: 'center', color: '#fff', stroke: '#063247', sw: 4 });
+    }
+    // the field over the white slot of the art, and the send key on the right of it
+    if (!modals.length) { placeField(chatIn, x0 + 52 * s, y0 + 22 * s, 368 * s, 40 * s); FIELD_USE.chatIn = true; chatIn.placeholder = this.talkTo ? '悄悄對好友說…' : '對碼頭上的釣友說…'; }
+    if (btn('talksend', 'talk/send', x0 + 466 * s, y0 + 42 * s, { s: s * 1.05 }).click) this.sendTalk();
+  },
+  async sendTalk() {
+    const v = chatIn.value; if (!v.trim()) return;
+    const ok = this.talkTo ? await NET.sendDM(this.talkTo, v) : await NET.sendChat(v, 'pond');
+    if (ok) chatIn.value = '';
   },
   drawReel(cy) {
     const cx = this.reelX();
@@ -4370,6 +4498,11 @@ function charModal() {
 
 /* ---------------- chat ---------------- */
 const chatIn = document.getElementById('chatIn'), fidIn = document.getElementById('fidIn');
+chatIn.onkeydown = e => {
+  const top = modals[modals.length - 1];
+  if (e.key === 'Enter') { e.preventDefault(); if (top && top.isChat) top.send(); else if (!top && scene === pond && pond.talkOpen) pond.sendTalk(); }
+  if (e.key === 'Escape') { if (top && top.isChat) top.close(); else if (scene === pond && pond.talkOpen) { pond.talkOpen = false; pond.talkPick = false; chatIn.blur(); } }
+};
 const FIELD_USE = { chatIn: false, fidIn: false };
 function chatButton(x, y, layer = 0) {
   if (!NET.canChat()) return;
@@ -4378,8 +4511,9 @@ function chatButton(x, y, layer = 0) {
   ctx.save(); roundRect(r.x, r.y, r.w, r.h, 20); ctx.fillStyle = 'rgba(4,40,60,.6)'; ctx.fill(); ctx.restore();
   text('💬', x, y + 30, { size: 30, align: 'center' });
   text('聊天', x, y + 56, { size: 14, weight: 900, align: 'center', color: '#fff' });
-  if (NET.unread) { ctx.save(); ctx.fillStyle = '#ff4a3a'; ctx.beginPath(); ctx.arc(x + 26, y + 6, 13, 0, Math.PI * 2); ctx.fill(); ctx.restore(); text(String(Math.min(99, NET.unread)), x + 26, y + 7, { size: 15, weight: 900, align: 'center', color: '#fff' }); }
-  if (h.click) openModal(chatModal());
+  const unr = NET.unreadAll();
+  if (unr) { ctx.save(); ctx.fillStyle = '#ff4a3a'; ctx.beginPath(); ctx.arc(x + 26, y + 6, 13, 0, Math.PI * 2); ctx.fill(); ctx.restore(); text(String(Math.min(99, unr)), x + 26, y + 7, { size: 15, weight: 900, align: 'center', color: '#fff' }); }
+  if (h.click) openModal(chatModal(NET.unreadAll() > NET.unread ? 'friends' : undefined));
 }
 function wrapLines(str, maxW, font) {
   ctx.font = font; const out = []; let line = '';
@@ -4393,19 +4527,48 @@ function chatModal(room) {
       NET.unread = 0;
       dim(.45);
       const inPond = scene === pond && pond.p;
-      if (!inPond) m.room = 'world';
+      if (!inPond && m.room === 'pond') m.room = 'world';
+      const dmUid = m.room.startsWith('dm:') ? m.room.slice(3) : null;
+      if (dmUid && !NET.friends[dmUid]) m.room = 'friends';
+      if (dmUid && NET.dmUnread[dmUid]) NET.markDMRead(dmUid);
       withPop(m, 360, 640, () => {
         plainBoard();
         text('聊天', 360, 190, { size: 36, align: 'center', weight: 900, color: '#ffe36a', stroke: '#2f3a06' });
-        const tabs = inPond ? [['pond', pond.p.name], ['world', '世界']] : [['world', '世界']];
+        const tabs = [...(inPond ? [['pond', '現場']] : []), ['world', '世界'], ['friends', '好友']];
+        const dmN = NET.unreadAll() - NET.unread;
         tabs.forEach(([k, label], i) => {
-          const x = 360 + (i - (tabs.length - 1) / 2) * 200;
-          if (textBtn('ct' + k, label, x, 262, 180, 52, { layer: 1, size: 24, colors: m.room === k ? ['#ffd76a', '#e09a1a'] : ['#8fa4b4', '#4c6070'], edge: m.room === k ? '#7a4a00' : '#26343f' }).click) m.room = k;
+          const x = 360 + (i - (tabs.length - 1) / 2) * 176, on = m.room === k || (k === 'friends' && m.room.startsWith('dm:'));
+          if (textBtn('ct' + k, label, x, 262, 160, 52, { layer: 1, size: 24, colors: on ? ['#ffd76a', '#e09a1a'] : ['#8fa4b4', '#4c6070'], edge: on ? '#7a4a00' : '#26343f' }).click) m.room = k;
+          if (k === 'friends' && dmN) { ctx.save(); ctx.fillStyle = '#ff4a3a'; ctx.beginPath(); ctx.arc(x + 72, 240, 13, 0, Math.PI * 2); ctx.fill(); ctx.restore(); text(String(Math.min(99, dmN)), x + 72, 241, { size: 15, weight: 900, align: 'center', color: '#fff', baseline: 'middle' }); }
         });
+        if (m.room === 'friends') {   // 好友對話: pick who to talk to
+          const ids = Object.keys(NET.friends).sort((a, b) => ((NET.dmUnread[b] || 0) - (NET.dmUnread[a] || 0)) || ((onlineOf(b) ? 1 : 0) - (onlineOf(a) ? 1 : 0)));
+          ctx.save(); roundRect(96, 298, 528, 590, 14); ctx.fillStyle = 'rgba(30,12,2,.28)'; ctx.fill(); ctx.restore();
+          if (NET.mode !== 'fire') text('好友對話只在網站版提供', 360, 560, { size: 22, weight: 700, align: 'center', color: 'rgba(255,240,220,.8)' });
+          else if (!ids.length) wrapText('還沒有好友。到大廳的「好友」加好友，或在碼頭上點釣友的名字加好友。', 360, 540, 440, 36, { size: 22, align: 'center', color: '#ffeccc', weight: 700 });
+          ids.slice(0, 7).forEach((uid, i) => {
+            const y = 340 + i * 80, f = NET.friends[uid] || {}, on = onlineOf(uid), name = cleanName(on ? on.n : f.n, '釣友');
+            const list = NET.dm[uid] || [], lastMsg = list[list.length - 1], r = { x: 106, y: y - 34, w: 508, h: 70 };
+            ctx.save(); roundRect(r.x, r.y, r.w, r.h, 12); ctx.fillStyle = 'rgba(255,240,210,.14)'; ctx.fill(); ctx.restore();
+            ctx.save(); ctx.fillStyle = on ? '#45e08a' : '#7d8a90'; ctx.beginPath(); ctx.arc(128, y, 8, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+            text(name, 146, y - 12, { size: 23, weight: 900, color: '#fff', maxW: 300 });
+            text(lastMsg ? (lastMsg.me ? '你：' : '') + lastMsg.m : (on ? '在線上' : '離線'), 146, y + 18, { size: 17, weight: 700, color: 'rgba(255,236,200,.8)', maxW: 380 });
+            const un = NET.dmUnread[uid] || 0;
+            if (un) { ctx.save(); ctx.fillStyle = '#ff4a3a'; ctx.beginPath(); ctx.arc(588, y, 15, 0, Math.PI * 2); ctx.fill(); ctx.restore(); text(String(Math.min(99, un)), 588, y + 1, { size: 16, weight: 900, align: 'center', color: '#fff', baseline: 'middle' }); }
+            else text('›', 590, y + 2, { size: 34, weight: 900, align: 'center', color: '#ffe0a8', baseline: 'middle' });
+            if (hit('cdm' + i, r, 1).click) m.room = 'dm:' + uid;
+          });
+          return;
+        }
+        if (dmUid) {
+          const f = NET.friends[dmUid] || {}, on = onlineOf(dmUid);
+          if (textBtn('cdmback', '‹ 好友', 156, 318, 104, 40, { layer: 1, size: 19, colors: ['#8fa4b4', '#4c6070'], edge: '#26343f' }).click) m.room = 'friends';
+          text('和 ' + cleanName(on ? on.n : f.n, '釣友') + ' 對話' + (on ? '' : '（離線，上線後會看到）'), 222, 318, { size: 19, weight: 900, color: '#ffe0a8', baseline: 'middle', maxW: 390 });
+        }
         // messages, newest at the bottom
-        const list = NET.chat[m.room] || [];
+        const list = (dmUid ? NET.dm[dmUid] : NET.chat[m.room]) || [];
         const font = '700 22px "Noto Sans TC",sans-serif';
-        let y = 868; const top = 304;
+        let y = 868; const top = dmUid ? 348 : 304;
         ctx.save(); roundRect(96, top - 6, 528, 590, 14); ctx.fillStyle = 'rgba(30,12,2,.28)'; ctx.fill(); ctx.clip();
         for (let i = list.length - 1; i >= 0 && y > top; i--) {
           const c = list[i]; const lines = wrapLines(c.m, 470, font);
@@ -4418,17 +4581,20 @@ function chatModal(room) {
           y -= 6;
         }
         ctx.restore();
-        if (!list.length) text(m.room === 'pond' ? '同一個池的釣友會看到這裡的訊息' : '全服的釣友都會看到這裡的訊息', 360, 560, { size: 22, weight: 700, align: 'center', color: 'rgba(255,240,220,.8)' });
+        if (!list.length) text(dmUid ? '只有你們兩個人看得到這裡的訊息' : m.room === 'pond' ? '同一個碼頭的釣友會看到這裡的訊息' : '全服的釣友都會看到這裡的訊息', 360, 560, { size: 22, weight: 700, align: 'center', color: 'rgba(255,240,220,.8)' });
         if (!NET.canChat()) text('目前沒有連線，無法聊天', 360, 960, { size: 22, weight: 900, align: 'center', color: '#fff' });
         else if (textBtn('csend', '送出', 568, 958, 110, 56, { layer: 1, size: 26 }).click) m.send();
       });
-      if (NET.canChat() && m.t > .2) { placeField(chatIn, 100, 932, 400, 54); FIELD_USE.chatIn = true; if (!m.opened) { m.opened = true; setTimeout(() => { try { chatIn.focus(); } catch (e) {} }, 30); } }
+      if (NET.canChat() && m.t > .2 && m.room !== 'friends') { placeField(chatIn, 100, 932, 400, 54); FIELD_USE.chatIn = true; chatIn.placeholder = dmUid ? '對好友說…（按 Enter 送出）' : '輸入訊息，按 Enter 送出'; if (!m.opened) { m.opened = true; setTimeout(() => { try { chatIn.focus(); } catch (e) {} }, 30); } }
       if (btn('cclose2', 'fishing/POP-catch/button-close', 672, 190, { s: .72, layer: 1 }).click) m.close();
     },
-    async send() { const v = chatIn.value; if (await NET.sendChat(v, m.room)) chatIn.value = ''; },
+    async send() {
+      if (m.room === 'friends') return;
+      const v = chatIn.value, ok = m.room.startsWith('dm:') ? await NET.sendDM(m.room.slice(3), v) : await NET.sendChat(v, m.room);
+      if (ok) chatIn.value = '';
+    },
     close() { chatIn.blur(); closeModal(m); },
   };
-  chatIn.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const top = modals[modals.length - 1]; if (top && top.isChat) top.send(); } if (e.key === 'Escape') { const top = modals[modals.length - 1]; if (top && top.isChat) top.close(); } };
   return m;
 }
 
@@ -4485,12 +4651,15 @@ function friendsModal(tab = 'list') {
             row(y);
             ctx.save(); ctx.fillStyle = on ? '#45e08a' : '#7d8a90'; ctx.beginPath(); ctx.arc(118, y, 8, 0, Math.PI * 2); ctx.fill(); ctx.restore();
             const name = cleanName(on ? on.n : f.n, '釣友');
-            text(name, 136, y - 12, { size: 24, weight: 900, color: '#fff' });
+            text(name, 136, y - 12, { size: 24, weight: 900, color: '#fff', maxW: 216 });
             const pd = on && PONDS.find(x => x.id === on.p);
+            const un = NET.dmUnread[uid] || 0;
             text(on ? `Lv.${on.lv | 0}・${pd ? pd.name : '大廳'}` : '離線', 136, y + 18, { size: 18, weight: 700, color: on ? '#ffe0a8' : 'rgba(255,255,255,.55)' });
-            if (hit('fr' + i, { x: 96, y: y - 36, w: 280, h: 72 }, 1).click) openModal(playerCard({ peer: uid, presence: { n: name, lv: on ? on.lv : 0, p: on ? on.p : 0 } }));
-            if (textBtn('fg' + i, '送禮', 470, y, 96, 50, { layer: 1, size: 22, colors: ['#ff9ad0', '#d0408a'], edge: '#6a1040' }).click) openModal(giftModal(uid, name));
-            if (pd && LV() >= pd.lv && textBtn('fgo' + i, '前往', 574, y, 90, 50, { layer: 1, size: 22 }).click) { closeModal(m); enterPond(pd); }
+            if (hit('fr' + i, { x: 96, y: y - 36, w: 256, h: 72 }, 1).click) openModal(playerCard({ peer: uid, presence: { n: name, lv: on ? on.lv : 0, p: on ? on.p : 0 } }));
+            if (textBtn('fc' + i, '對話', 402, y, 80, 50, { layer: 1, size: 21, colors: ['#8fe0ff', '#2a8ac0'], edge: '#0d3f60' }).click) openModal(chatModal('dm:' + uid));
+            if (un) { ctx.save(); ctx.fillStyle = '#ff4a3a'; ctx.beginPath(); ctx.arc(438, y - 24, 11, 0, Math.PI * 2); ctx.fill(); ctx.restore(); text(String(Math.min(99, un)), 438, y - 23, { size: 13, weight: 900, align: 'center', color: '#fff', baseline: 'middle' }); }
+            if (textBtn('fg' + i, '送禮', 490, y, 80, 50, { layer: 1, size: 21, colors: ['#ff9ad0', '#d0408a'], edge: '#6a1040' }).click) openModal(giftModal(uid, name));
+            if (pd && LV() >= pd.lv && textBtn('fgo' + i, '前往', 578, y, 80, 50, { layer: 1, size: 21 }).click) { closeModal(m); enterPond(pd); }
           });
           if (ids.length > 6) {
             if (textBtn('fpp', '上一頁', 270, 860, 140, 48, { layer: 1, size: 20 }).click) m.off = Math.max(0, m.off - 6);
@@ -4565,8 +4734,9 @@ function playerCard(pe) {
         let y = 700;
         if (NET.mode === 'fire') {
           if (friend) {
-            if (textBtn('pcg', '送禮', 260, y, 170, 60, { layer: 1, size: 26, colors: ['#ff9ad0', '#d0408a'], edge: '#6a1040' }).click) openModal(giftModal(uid, name));
-            if (textBtn('pcr', '刪除好友', 460, y, 170, 60, { layer: 1, size: 24, colors: ['#8fa4b4', '#4c6070'], edge: '#26343f' }).click) openModal(confirmModal(`確定要和 ${name} 解除好友嗎？`, () => FB.removeFriend(uid).catch(() => {})));
+            if (textBtn('pcc', '對話', 206, y, 140, 60, { layer: 1, size: 26, colors: ['#8fe0ff', '#2a8ac0'], edge: '#0d3f60' }).click) openModal(chatModal('dm:' + uid));
+            if (textBtn('pcg', '送禮', 360, y, 140, 60, { layer: 1, size: 26, colors: ['#ff9ad0', '#d0408a'], edge: '#6a1040' }).click) openModal(giftModal(uid, name));
+            if (textBtn('pcr', '刪除好友', 514, y, 140, 60, { layer: 1, size: 24, colors: ['#8fa4b4', '#4c6070'], edge: '#26343f' }).click) openModal(confirmModal(`確定要和 ${name} 解除好友嗎？`, () => FB.removeFriend(uid).catch(() => {})));
           } else {
             const sent = m.sent;
             if (textBtn('pca', sent ? '已送出邀請' : '加好友', 360, y, 240, 60, { layer: 1, size: 26, colors: sent ? ['#8fa4b4', '#4c6070'] : ['#7fe08a', '#2b9a3c'], edge: sent ? '#26343f' : '#145b20' }).click && !sent && !m.busy) {
@@ -4828,6 +4998,7 @@ function loop(now) {
   ACTIVE_LAYER = modals.length ? 1 : 0;
   if (toast.t > 0) toast.t -= dt;
   NET.update(dt);
+  FIELD_USE.chatIn = FIELD_USE.fidIn = false;
   if (scene) {
     LAYER = 0;
     if (!modals.length || scene !== pond) scene.update(dt);
@@ -4837,7 +5008,6 @@ function loop(now) {
   if (scene && scene !== titleScene) NET.drawFeed();
   LAYER = 1;
   for (const m of modals) { m.t += dt; }
-  FIELD_USE.chatIn = FIELD_USE.fidIn = false;
   if (modals.length) withView(PX, 0, 1, () => modals[modals.length - 1].draw());   // popups sit in the centre panel
   COINFX.update(dt); if (COINFX.coins.length) { ctx.save(); ctx.setTransform(K, 0, 0, K, 0, 0); COINFX.draw(); ctx.restore(); }
   if (!FIELD_USE.chatIn && chatIn.style.display !== 'none') { chatIn.style.display = 'none'; chatIn.blur(); }

@@ -65,6 +65,18 @@
         ".validate": "newData.val() === now"
       }
     },
+    "dm": {
+      "$pair": {
+        ".read": "(auth != null && ($pair.beginsWith(auth.uid + '_') || $pair.endsWith('_' + auth.uid)))",
+        ".indexOn": [
+          "t"
+        ],
+        "$id": {
+          ".write": "(auth != null && ($pair.beginsWith(auth.uid + '_') || $pair.endsWith('_' + auth.uid))) && !data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['uid','n','m','t']) && newData.child('uid').val() === auth.uid && newData.child('n').isString() && newData.child('n').val().length <= 16 && newData.child('m').isString() && newData.child('m').val().length >= 1 && newData.child('m').val().length <= 60 && newData.child('t').val() === now && $pair.replace(auth.uid + '_', '').replace('_' + auth.uid, '') !== auth.uid && root.child('friends/' + auth.uid + '/' + $pair.replace(auth.uid + '_', '').replace('_' + auth.uid, '')).exists() && (!root.child('chatT/' + auth.uid).exists() || now - root.child('chatT/' + auth.uid).val() >= 1500) && newData.parent().parent().parent().child('chatT/' + auth.uid).val() === now"
+        }
+      }
+    },
     "ids": {
       "$id": {
         ".read": "auth != null",
