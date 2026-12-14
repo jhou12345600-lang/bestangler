@@ -25,8 +25,19 @@ if name in man['atlas']: ai = man['atlas'].index(name)
 else: man['atlas'].append(name); ai = len(man['atlas']) - 1
 for k, (im, s) in items.items(): man['ui'][k] = {'a': ai, 'x': place[k][0], 'y': place[k][1], 'w': im.width, 'h': im.height, 's': s}
 page.save(OUT + name, 'WEBP', quality=95, method=6)
-wv = Image.open(R + 'Perspective_Lens_wave.png').convert('RGB')
-wv.save(OUT + 'img/lens-wave.webp', 'WEBP', quality=88, method=6)
-man['img']['lens-wave'] = {'f': 'img/lens-wave.webp', 'w': wv.width, 'h': wv.height, 's': 1}
+# 2026-12-15: the water drifts sideways in the lens, so the picture must join with itself. The last B px are blended
+# into the first B px (a smooth cross-fade inside that band only, the rest is untouched), giving a tile T = W - B wide
+# that repeats without a line; the file holds the tile plus a copy of its start, so the game draws one piece per frame.
+import numpy as np
+src = np.asarray(Image.open(R + 'Perspective_Lens_wave.png').convert('RGB')).astype(np.float32)
+Hh, Ww = src.shape[:2]; B = 140; T = Ww - B
+tile = src[:, :T].copy()
+t = np.linspace(0, 1, B, dtype=np.float32); t = t * t * (3 - 2 * t)          # smoothstep
+tile[:, :B] = src[:, T:T + B] * (1 - t)[None, :, None] + src[:, :B] * t[None, :, None]
+PAD = 640
+ext = np.concatenate([tile] + [tile] * (PAD // T + 1), axis=1)[:, :T + PAD]
+wv = Image.fromarray(np.clip(ext + .5, 0, 255).astype(np.uint8))
+wv.save(OUT + 'img/lens-wave.webp', 'WEBP', quality=90, method=6)
+man['img']['lens-wave'] = {'f': 'img/lens-wave.webp', 'w': wv.width, 'h': wv.height, 's': 1, 'tile': T}
 json.dump(man, open(OUT + 'assets.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 print('ok', len(items), page.size)

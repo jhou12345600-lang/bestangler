@@ -3653,8 +3653,10 @@ const pond = {
     const ix = x0 + 26 * sc, iy = y0 + 25 * sc, IW = 601 * sc, IH = 399 * sc;
     ctx.save(); ctx.globalAlpha = A0;
     ctx.beginPath(); ctx.rect(ix, iy, IW, IH); ctx.clip();
-    const ox = (this.t * 9) % 600, oy = Math.sin(this.t * .5) * 8;
-    for (const dx of [0, 600]) ctx.drawImage(wv, 0, 0, 600, 400, ix - ox * sc + dx * sc, iy + oy * sc - 8 * sc, 600 * sc, 416 * sc);
+    // lens-wave.webp is a seamless tile (meta 'tile' px wide) followed by a copy of its start: one piece, never a join line
+    const wm = A.man.img['lens-wave'], TW = wm.tile || 600, sw = Math.min(IW / sc + 2, wm.w - TW);
+    const ox = (this.t * 9) % TW, oy = Math.sin(this.t * .5) * 8;
+    ctx.drawImage(wv, ox, 0, sw, 400, ix - sc, iy + oy * sc - 8 * sc, sw * sc, 416 * sc);
     // the float, moving exactly as the one out on the water (bob, settle, nibble dips, the bite's sink)
     const key = 'lens/float-' + S.equip.float, u = A.man.ui[key] || A.man.ui['lens/float-short'];
     const fd = FLOATS[S.equip.float], wl = fd.wl ?? .62;
@@ -5072,7 +5074,7 @@ function loop(now) {
 }
 
 /* ---------------- boot ---------------- */
-const BUILD = 'ac5bd97ab8';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
+const BUILD = '9ae611805d';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
 (async function boot() {
   // a browser may keep an old copy of this page for a few minutes after an update: if the live build differs,
   // reload once from a fresh address so the newest version is what runs
