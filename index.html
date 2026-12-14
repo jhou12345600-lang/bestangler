@@ -1295,7 +1295,8 @@ function resize() {
   // when the window's shape is inside the 720…16:9 range the stage fills it exactly (no sliver of page showing at
   // the bottom or the sides); outside it the stage keeps its shape and sits on the bottom edge, so the dock and the
   // bottom buttons always touch the bottom of the screen
-  const fits = Math.abs(wrap.width / wrap.height - LW / LH) < .02;
+  // (only when the width was not clamped: a phone a little narrower than 720:1280 must not have its right edge cut off)
+  const raw = LH * wrap.width / Math.max(1, wrap.height), fits = raw >= 719.5 && raw <= LH * 16 / 9 + .5;
   const cw = Math.max(1, fits ? wrap.width : Math.floor(LW * sc)), ch = Math.max(1, fits ? wrap.height : Math.floor(LH * sc));
   stage.style.width = cw + 'px'; stage.style.height = ch + 'px';
   stage.style.alignSelf = !fits && ch < wrap.height - 1 ? 'end' : 'center';
@@ -1304,7 +1305,15 @@ function resize() {
   const gd = Math.min(DPR, 1.6);
   glc.width = Math.round(cw * gd); glc.height = Math.round(ch * gd);
   K = Math.max(cv.width / LW, cv.height / LH); CSS = sc;   // the larger scale: the logical page covers every pixel
+  // a phone narrower than 720:1280 leaves a band above the stage: it continues the top edge of the picture (sky)
+  const band = !fits && ch < wrap.height - 1 && cw >= wrap.width - 2 ? wrap.height - ch : 0;
+  TOPF.style.display = band > 0 ? 'block' : 'none';
+  if (band > 0) { TOPF.style.left = (wrap.width - cw) / 2 + 'px'; TOPF.style.width = cw + 'px'; TOPF.style.height = (band + 1) + 'px'; TOPF.width = Math.max(1, cv.width); TOPF.height = 2; }
 }
+const TOPF = document.createElement('canvas');
+TOPF.style.cssText = 'position:absolute;top:0;left:0;pointer-events:none;display:none';
+document.getElementById('wrap').appendChild(TOPF);
+const TOPX = TOPF.getContext('2d');
 addEventListener('resize', resize);
 
 /* ---------------- scene manager ---------------- */
@@ -2971,7 +2980,7 @@ const pond = {
     { const mx = meX(), top = this.walk.dir ? 735 : 725;
       if (this.dockPeers().length) this.nameTag(S.name, LV(), mx, top + 22, '#ffd76a', true);
       if (NET.says.me) this.drawSay(NET.says.me, mx, top + 22); else this.drawBubble(NET.bubbles.me, mx, top - 30);
-      const q = this._sayQ; this._sayQ = null; for (const a of q) this.drawSay(...a); }
+      this._sayDraw = this._sayQ; this._sayQ = null; }   // drawn over the HUD's 透視鏡 (drawHUD), never hidden under it
     if (this.st === 'land') this.drawVictory();
     ctx.restore();
     // vignette for depth
@@ -3637,10 +3646,11 @@ const pond = {
     this._lensA = clamp((this._lensA || 0) + (on ? DTF * 4 : -DTF * 6), 0, 1);
     const A0 = easeOut(this._lensA); if (A0 <= 0 || !f) return;
     const fr = A.man.ui['lens/frame'], wv = A.tex['img:lens-wave']; if (!fr || !wv) return;
-    const sc = LW > 900 ? .64 : .52, FW = fr.w * sc, FH = fr.h * sc;
-    const x0 = 14, y0 = 286;   // under the dock slider and its hint, clear of the tackle column
+    // 官方 2026-12-15 參考圖: the lens is 630 px wide on the 720 page, centred, its top at y 293
+    const sc = .965, FW = fr.w * sc, FH = fr.h * sc;
+    const x0 = (LW - FW) / 2, y0 = 290;
     if (S.lensOff) {
-      const r = { x: x0, y: y0, w: 132, h: 52 }, h = hit('lens', r);
+      const r = { x: 14, y: y0, w: 132, h: 52 }, h = hit('lens', r);
       ctx.save(); ctx.globalAlpha = A0; roundRect(r.x, r.y, r.w, r.h, 16); ctx.fillStyle = 'rgba(10,40,50,.7)'; ctx.fill();
       ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2.5; ctx.stroke(); ctx.restore();
       text('透視鏡', r.x + r.w / 2, r.y + r.h / 2 + 1, { size: 24, align: 'center', weight: 900, color: '#ffe27a', stroke: '#3a2400', baseline: 'middle', a: A0 });
@@ -3660,8 +3670,8 @@ const pond = {
     // the float, moving exactly as the one out on the water (bob, settle, nibble dips, the bite's sink)
     const key = 'lens/float-' + S.equip.float, u = A.man.ui[key] || A.man.ui['lens/float-short'];
     const fd = FLOATS[S.equip.float], wl = fd.wl ?? .62;
-    const k = Math.min(1.6, 300 / u.h) * sc, w = u.w * k, hh = u.h * k;
-    const WLy = iy + IH * .6;
+    const k = sc, w = u.w * k, hh = u.h * k;   // the official float art at its own size, as in the reference
+    const WLy = iy + Math.min(IH * .7, Math.max(IH * .57, hh * wl + 40 * sc));
     const bob = Math.sin(this.t * 2.2) * 3 + Math.sin(this.t * 3.7) * 1.5;
     const drop = f.settle > 0 ? -Math.sin(f.settle * Math.PI) * 30 : 0;
     const show = clamp(wl - f.sink * .7 - f.dip * .12, 0, wl);
@@ -3699,6 +3709,7 @@ const pond = {
     const fighting = st === 'fight' || st === 'hookset';
     if (fighting || st === 'land') this.drawFightTop(); else hudTop();
     this.drawLens();
+    if (this._sayDraw) { const q = this._sayDraw; this._sayDraw = null; for (const a of q) this.drawSay(...a); }
     // banners
     if (this.banner && this.banner.k === 'get' && this.view === 'surface' && (st !== 'hookset' || this.banner.hooked)) {
       const k = easeBack(clamp(this.banner.t / .3, 0, 1)); ui('fishing/get-fish', C, 520, { ax: .5, ay: .5, s: k, a: 1 - clamp((this.banner.t - 1.1) / .3, 0, 1) });
@@ -3794,7 +3805,9 @@ const pond = {
     // room time left
     if (this.p.fee.per === 'room' && S.room && S.room.p === this.p.id && !fighting) {
       const left = Math.max(0, S.room.until - Date.now()), mm = Math.floor(left / 60000), ss = Math.floor(left / 1000) % 60;
-      text(`剩餘 ${mm}:${String(ss).padStart(2, '0')}`, LW - 16, 304, { size: 20, weight: 900, align: 'right', color: left < 60000 ? '#ff8a7a' : '#e9fffb', stroke: '#063247', sw: 4 });
+      // (while the 透視鏡 is up it reaches over this corner: the time moves just under the lens)
+      const lf = A.man.ui['lens/frame'], lensUp = !S.lensOff && (this._lensA || 0) > .5 && lf && (LW + lf.w * .965) / 2 > LW - 110;
+      text(`剩餘 ${mm}:${String(ss).padStart(2, '0')}`, LW - 16, lensUp ? 290 + lf.h * .965 + 30 : 304, { size: 20, weight: 900, align: 'right', color: left < 60000 ? '#ff8a7a' : '#e9fffb', stroke: '#063247', sw: 4 });
     }
   },
   // 數值光條：收線 10 格（上）、放線 5 格（下）
@@ -3820,12 +3833,15 @@ const pond = {
     const items = [['tackle-icons/rods/' + rod, null], [lineIcon(ln), null]];
     if (!this.isLure()) items.push(['tackle-icons/floats/' + fl, null]);
     items.push(['tackle-icons/baits/' + bt, BAITS[bt] && BAITS[bt].lure ? null : (S.bait[bt] || 0)]);
-    items.forEach(([icon, count], i) => {
+    // while the 透視鏡 is up and reaches over the column, the slots fade out under it (as in the official screen)
+    const lensW = A.man.ui['lens/frame'] ? A.man.ui['lens/frame'].w * .965 : 0;
+    const cover = !S.lensOff && (LW + lensW) / 2 > x ? easeOut(this._lensA || 0) : 0, sa = 1 - cover;
+    if (sa > .02) items.forEach(([icon, count], i) => {
       const yy = y0 + i * 118;
-      const r = ui(i === items.length - 1 ? 'fishing/right_UI-bait' : 'fishing/right_UI', x, yy, { s: .85 });
-      ui(icon, x + 46, yy + 46, { s: .78, ax: .5, ay: .5 });
-      ui('fishing/right_UI-blood', x + 8, yy + 86, { s: .85 });
-      if (count !== null) text(String(count), x + 82, yy + 103, { size: 20, align: 'right', weight: 900, color: '#fff', stroke: '#1a2b3a' });
+      const r = ui(i === items.length - 1 ? 'fishing/right_UI-bait' : 'fishing/right_UI', x, yy, { s: .85, a: sa });
+      ui(icon, x + 46, yy + 46, { s: .78, ax: .5, ay: .5, a: sa });
+      ui('fishing/right_UI-blood', x + 8, yy + 86, { s: .85, a: sa });
+      if (count !== null) text(String(count), x + 82, yy + 103, { size: 20, align: 'right', weight: 900, color: '#fff', stroke: '#1a2b3a', a: sa });
       if (hit('slot' + i, r).click && this.st === 'idle') openModal(tackleModal());
     });
     // 對話 (官方 2026-12-14): opens the talk bar at the bottom — 現場對話 to everyone on this dock, or 好友對話
@@ -5068,13 +5084,14 @@ function loop(now) {
     if (fade <= 0 && fadeDir === -1) fadeDir = 0;
   }
   if (fade > 0) { ctx.fillStyle = `rgba(3,14,16,${fade})`; ctx.fillRect(0, 0, LW, LH); }
+  if (TOPF.style.display === 'block') TOPX.drawImage(cv, 0, 0, cv.width, 1, 0, 0, TOPF.width, 2);
   P.justDown = false; P.justUp = false;
   if (!P.down && P.cap && !P.justUp) P.cap = null;
   requestAnimationFrame(loop);
 }
 
 /* ---------------- boot ---------------- */
-const BUILD = '9ae611805d';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
+const BUILD = 'e66a5787b2';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
 (async function boot() {
   // a browser may keep an old copy of this page for a few minutes after an update: if the live build differs,
   // reload once from a fresh address so the newest version is what runs
