@@ -2979,6 +2979,14 @@ const pond = {
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,20,25,.32)');
     ctx.fillStyle = vg; ctx.fillRect(0, 0, LW, LH);
     this.drawHUD();
+    this.tapPeers();
+  },
+  // tap a name tag (or the angler) to see the player card. Checked after every button on screen has been drawn, so a
+  // tap that a button took (the 對話 button, a tackle slot, the reel) never also opens the card of someone behind it,
+  // even when the press and the release come in the same frame
+  tapPeers() {
+    if (ACTIVE_LAYER !== 0 || !P.justUp || P.moved >= 14 || (P.cap && P.cap !== 'pan') || !this.tags) return;
+    for (const { r, pe } of this.tags) if (inR(P.ux, P.uy, { x: r.x - 20, y: r.y - 10, w: r.w + 40, h: 380 })) { openModal(playerCard(pe)); break; }
   },
   drawUW() {
     const c = uwx;
@@ -3521,10 +3529,7 @@ const pond = {
       this.tags.push({ r, pe });
       if (NET.says[pe.peer]) this.drawSay(NET.says[pe.peer], cx, ty + 26); else this.drawBubble(NET.bubbles[pe.peer], cx, ty - 46);
     }
-    // tap a name tag (or the angler) to see the player card
-    if (ACTIVE_LAYER === 0 && P.justUp && P.moved < 14 && (!P.cap || P.cap === 'pan')) {   // not when a button took the tap
-      for (const { r, pe } of this.tags) if (inR(P.ux, P.uy, { x: r.x - 20, y: r.y - 10, w: r.w + 40, h: 380 })) { openModal(playerCard(pe)); break; }
-    }
+    // (a tap on a name tag is checked after the HUD: see tapPeers)
   },
   nameTag(nm, lv, cx, ty, color, me) {
     const label = `${me ? '★ ' : ''}${nm} Lv.${lv | 0}`;
@@ -5067,7 +5072,7 @@ function loop(now) {
 }
 
 /* ---------------- boot ---------------- */
-const BUILD = 'e2f291f17a';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
+const BUILD = 'ac5bd97ab8';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
 (async function boot() {
   // a browser may keep an old copy of this page for a few minutes after an update: if the live build differs,
   // reload once from a fresh address so the newest version is what runs
