@@ -2125,6 +2125,11 @@ const pond = {
 
   enter(p) {
     this.p = p; this.t = 0; this.setState('idle'); this.talkOpen = false; this.talkPick = false;
+    // coming back from the catch card (售出 / 保留) or from the lobby: nothing of the last pose carries over, so no
+    // ghost of the landing rod fades out over the angler as the dock fades in
+    this.act = null;   // the end of the landing (paused while the catch card was up) does not play on after it
+    this._angLast = null; this._bentLast = null; this._xf = null;
+    this._rodTen = 0; this._rodD = null; this._rodSw = null; this._rodSide = 0; this._idle0 = 0;
     this.bet = p.bet ? clamp(S.bet[p.id] ?? 1, 1, BET_MAX) : 1;
     this.gold = { casts: 0, set: goldCycle(), log: [] }; this.goldCast = false; this._roomAsked = false; this.lureStrike = null; this.N = 0;
     this.shadows = []; this.fish = null; this.float = null; this.lure = null; this.splashes = []; this.fx = [];
@@ -5091,7 +5096,7 @@ function loop(now) {
 }
 
 /* ---------------- boot ---------------- */
-const BUILD = 'e66a5787b2';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
+const BUILD = '064719c965';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
 (async function boot() {
   // a browser may keep an old copy of this page for a few minutes after an update: if the live build differs,
   // reload once from a fresh address so the newest version is what runs
