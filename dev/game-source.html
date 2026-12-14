@@ -199,6 +199,8 @@ const lineFish = (lineK, rodK) => { const f = (LINES[lineK] || {}).fits || {}; r
 const FLOATS = {
   // 官方 2026-12-09：紅黃球型浮標是初學者用的，新玩家預設裝備，之後可以自己換成其他浮標（每位玩家都有，不販售、不能送禮）
   'ball':     { name: '初學者浮標',   spr: 'fishing/float-ball',     sens: 0, kind: 'pole', price: [0, 's'], starter: true, wl: .71 },
+  // 官方 2026-12-14 補圖：小物浮標（小物池用的小型浮標；每位玩家都有，不販售、不能送禮。數值表尚無此浮標，敏感度先比照高感度）
+  'small':    { name: '小物浮標',     spr: 'fishing/float-small',    sens: 2, kind: 'pole', price: [0, 's'], starter: true, wl: .5 },
   'short':    { name: '短浮標',       spr: 'fishing/float-short',    sens: 0, kind: 'pole', price: [0, 's'] },
   'long':     { name: '長浮標',       spr: 'fishing/float-long',     sens: 1, kind: 'pole', price: [1000, 's'] },
   'feeling':  { name: '高感度浮標',   spr: 'fishing/float-feeling',  sens: 2, kind: 'pole', price: [100, 'g'] },
@@ -257,7 +259,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 function freshSave() {
   return {
     name: '神釣手', ep: 0, gold: 20, silver: 500, firstRun: true,
-    owned: { rod: ['12feet'], line: ['2'], float: ['ball', 'short'], lure: [] },
+    owned: { rod: ['12feet'], line: ['2'], float: ['ball', 'short', 'small'], lure: [] },
     bait: { '萬能餌': 40, '蚯蚓': 10 },
     equip: { rod: '12feet', line: '2', float: 'ball', bait: '萬能餌' },
     lineLife: {}, stats: { kg: 0, pond: {}, day: { d: '', kg: 0 }, goldFish: 0 }, firsts: {}, done: {}, streak: { last: '', n: 0, weeks: 0 },
@@ -282,7 +284,7 @@ function migrateSave() {
   own.line = own.line.map(k => k === '0.4' ? '2' : k);
   if (S.equip.line === '0.4') S.equip.line = '2';
   // every angler keeps the free 初學者浮標 and 短浮標 (官方 2026-12-09)
-  if (!own.line.includes('2')) own.line.unshift('2'); if (!own.float.includes('short')) own.float.unshift('short'); if (!own.float.includes('ball')) own.float.unshift('ball'); if (!own.rod.includes('12feet')) own.rod.unshift('12feet');
+  if (!own.line.includes('2')) own.line.unshift('2'); if (!own.float.includes('short')) own.float.unshift('short'); if (!own.float.includes('ball')) own.float.unshift('ball'); if (!own.float.includes('small')) own.float.push('small'); if (!own.rod.includes('12feet')) own.rod.unshift('12feet');
   own.rod = [...new Set(own.rod.filter(k => RODS[k]))]; own.line = [...new Set(own.line.filter(k => LINES[k]))];
   own.float = [...new Set(own.float.filter(k => FLOATS[k]))]; own.lure = [...new Set(own.lure.filter(k => BAITS[k] && BAITS[k].lure))];
   for (const k of Object.keys(S.bait)) if (!BAITS[k] || BAITS[k].lure) delete S.bait[k];
@@ -3509,11 +3511,73 @@ const pond = {
     });
   },
   /* ----- HUD & controls ----- */
+  // 透視鏡 (官方 2026-12-14)：while waiting for a bite, a window shows the float close up — every nibble, dip and the
+  // bite's sink is easy to read. Tap it to fold it away (a small 透視鏡 tab brings it back); the choice is remembered.
+  drawLens() {
+    const f = this.float, on = this.view === 'surface' && f && (this.st === 'wait' || (this.st === 'hookset' && this.stT < .25));
+    this._lensA = clamp((this._lensA || 0) + (on ? DTF * 4 : -DTF * 6), 0, 1);
+    const A0 = easeOut(this._lensA); if (A0 <= 0 || !f) return;
+    const fr = A.man.ui['lens/frame'], wv = A.tex['img:lens-wave']; if (!fr || !wv) return;
+    const sc = LW > 900 ? .64 : .52, FW = fr.w * sc, FH = fr.h * sc;
+    const x0 = 14, y0 = 286;   // under the dock slider and its hint, clear of the tackle column
+    if (S.lensOff) {
+      const r = { x: x0, y: y0, w: 132, h: 52 }, h = hit('lens', r);
+      ctx.save(); ctx.globalAlpha = A0; roundRect(r.x, r.y, r.w, r.h, 16); ctx.fillStyle = 'rgba(10,40,50,.7)'; ctx.fill();
+      ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2.5; ctx.stroke(); ctx.restore();
+      text('透視鏡', r.x + r.w / 2, r.y + r.h / 2 + 1, { size: 24, align: 'center', weight: 900, color: '#ffe27a', stroke: '#3a2400', baseline: 'middle', a: A0 });
+      if (h.click) { S.lensOff = false; save(); }
+      return;
+    }
+    const h = hit('lens', { x: x0, y: y0, w: FW, h: FH });
+    if (h.click) { S.lensOff = true; save(); return; }
+    // the window: water seen close up, drifting slowly
+    const ix = x0 + 26 * sc, iy = y0 + 25 * sc, IW = 601 * sc, IH = 399 * sc;
+    ctx.save(); ctx.globalAlpha = A0;
+    ctx.beginPath(); ctx.rect(ix, iy, IW, IH); ctx.clip();
+    const ox = (this.t * 9) % 600, oy = Math.sin(this.t * .5) * 8;
+    for (const dx of [0, 600]) ctx.drawImage(wv, 0, 0, 600, 400, ix - ox * sc + dx * sc, iy + oy * sc - 8 * sc, 600 * sc, 416 * sc);
+    // the float, moving exactly as the one out on the water (bob, settle, nibble dips, the bite's sink)
+    const key = 'lens/float-' + S.equip.float, u = A.man.ui[key] || A.man.ui['lens/float-short'];
+    const fd = FLOATS[S.equip.float], wl = fd.wl ?? .62;
+    const k = Math.min(1.6, 300 / u.h) * sc, w = u.w * k, hh = u.h * k;
+    const WLy = iy + IH * .6;
+    const bob = Math.sin(this.t * 2.2) * 3 + Math.sin(this.t * 3.7) * 1.5;
+    const drop = f.settle > 0 ? -Math.sin(f.settle * Math.PI) * 30 : 0;
+    const show = clamp(wl - f.sink * .7 - f.dip * .12, 0, wl);
+    const sway = Math.sin(this.t * 1.3) * .03 + (f.dip > .05 ? Math.sin(this.t * 22) * .05 * f.dip : 0);
+    const top = WLy - hh * show + (bob + drop) * sc, cx = ix + IW / 2;
+    const drawF = a => { ctx.save(); ctx.globalAlpha = A0 * a; ctx.translate(cx, WLy); ctx.rotate(sway); ui(key in A.man.ui ? key : 'lens/float-short', 0, top - WLy, { s: k, ax: .5, ay: 0 }); ctx.restore(); };
+    // under the surface: seen through the water, dimmer and wavering
+    ctx.save(); ctx.beginPath(); ctx.rect(ix, WLy, IW, IH); ctx.clip();
+    ctx.translate(Math.sin(this.t * 3 + 1) * 2 * sc, 0); drawF(.5);
+    ctx.restore();
+    ctx.save(); ctx.globalAlpha = A0 * .28; ctx.fillStyle = '#1d7f8c'; ctx.fillRect(ix, WLy, IW, IH); ctx.restore();
+    // above the surface
+    ctx.save(); ctx.beginPath(); ctx.rect(ix, iy, IW, WLy - iy); ctx.clip(); drawF(1); ctx.restore();
+    // the surface where it meets the float: a bright meniscus and rings that grow when the float dips
+    const rw = w * .9 + 10 * sc;
+    ctx.save(); ctx.globalAlpha = A0 * (.55 + f.dip * .4); ctx.strokeStyle = 'rgba(235,252,255,.9)'; ctx.lineWidth = 2.2 * sc;
+    ctx.beginPath(); ctx.ellipse(cx, WLy, rw * .6, 5 * sc, 0, 0, Math.PI * 2); ctx.stroke();
+    if (!this._lensRings) this._lensRings = [];
+    if (f.dip > .15 && (!this._lensRingT || this.t - this._lensRingT > .18)) { this._lensRings.push({ t: 0, a: Math.min(1, f.dip) }); this._lensRingT = this.t; }
+    if (f.settle > .6 && (!this._lensRingT || this.t - this._lensRingT > .25)) { this._lensRings.push({ t: 0, a: .8 }); this._lensRingT = this.t; }
+    for (const R of this._lensRings) {
+      R.t += DTF; const q = R.t / 1.2; if (q >= 1) continue;
+      ctx.globalAlpha = A0 * R.a * (1 - q) * .8; ctx.lineWidth = 2 * sc;
+      ctx.beginPath(); ctx.ellipse(cx, WLy, rw * (.6 + q * 2.2), (5 + q * 18) * sc, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+    this._lensRings = this._lensRings.filter(R => R.t < 1.2);
+    ctx.restore();
+    ctx.restore();
+    // the gold frame on top
+    ui('lens/frame', x0, y0, { s: sc, a: A0 });
+  },
   drawHUD() {
     const C = LW / 2, RS = LW - 720;   // centre and right-edge shift for wide screens
     const st = this.st;
     const fighting = st === 'fight' || st === 'hookset';
     if (fighting || st === 'land') this.drawFightTop(); else hudTop();
+    this.drawLens();
     // banners
     if (this.banner && this.banner.k === 'get' && this.view === 'surface' && (st !== 'hookset' || this.banner.hooked)) {
       const k = easeBack(clamp(this.banner.t / .3, 0, 1)); ui('fishing/get-fish', C, 520, { ax: .5, ay: .5, s: k, a: 1 - clamp((this.banner.t - 1.1) / .3, 0, 1) });
@@ -3952,7 +4016,7 @@ async function enterPond(p, paid) {
   const rkey = ak && RODS[S.equip.rod].kind !== 'pole' && A.man.meta.ang[ak + 'R'] ? ak + 'R' : null;
   await ensureProgress(['img:tackle-bg-lure', ...(ak ? ['img:' + ak] : []), ...(rkey ? ['img:' + rkey] : []), `img:${p.bgKey}-bg-water`, `img:${p.bgKey}-bg-top`, `img:${p.bgKey}-wood-grass`, ...charAssets(S.char), 'img:girl-idle', 'img:girl-fight', 'img:girl-shadow', 'anim:splash',
     ...(p.id === 1 ? ['img:pond-cloud1', 'img:pond-cloud2', 'img:pond-cloud3', 'img:p1-top', 'img:p1-water', 'img:p1-floor', 'img:p1-rail', 'img:p1-rail-broken', 'img:p1-wood', 'img:p1-grass', 'img:p1-grass2'] : [`img:${p.bgKey}-fog`]),
-    'img:rodstrips',
+    'img:rodstrips', 'img:lens-wave',
     ...(p.id === 4 ? ['img:p4-top', 'img:p4-water', 'img:p4-path', 'img:p4-buoy', 'img:p4-leaf', 'img:p4-pipe1', 'img:p4-pipe2'] : []),
     ...(p.id === 2 ? ['img:p2-top', 'img:p2-water', 'img:p2-shore', 'img:p2-stone1', 'img:p2-stone2', 'img:p2-stone3', 'img:p2-uwrock1', 'img:p2-uwrock2', 'img:p2-uwwood'] : []),
     ...(p.id === 3 ? ['img:p3-top', 'img:p3-water', 'img:p3-floor', 'img:p3-grass', 'img:p3-wood1', 'img:p3-wood2', 'img:p3-wood3', 'img:p3-wood4'] : []), ...sp.map(k => 'anim:fight-' + k)], v => loading.p = v);
