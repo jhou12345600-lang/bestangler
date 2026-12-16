@@ -3958,9 +3958,11 @@ const pond = {
         if (this.lureStrike) {
           // 路亞池: the fish has the lure, 3 seconds to strike
           const pb = btn('pull', 'fishing/button-pull', 600 + RS, LH - 73, { s: 1.05, glow: true, glowColor: 'rgba(120,255,140,.95)' });
-          if (pb.click || ((keys.ArrowUp || keys.Space) && !this._spaceLatch)) this.strike();
+          const left = Math.max(0, BITE_WINDOW - this.lureStrike.t);   // read before strike(), which clears lureStrike
+          const go = pb.click || ((keys.ArrowUp || keys.Space) && !this._spaceLatch);
           this._spaceLatch = keys.ArrowUp || keys.Space;
-          hint(`魚咬住路亞了！3 秒內按「揚竿」（${Math.max(0, BITE_WINDOW - this.lureStrike.t).toFixed(1)} 秒）`, 335);
+          if (go) this.strike();
+          else hint(`魚咬住路亞了！3 秒內按「揚竿」（${left.toFixed(1)} 秒）`, 335);
         } else {
           const L = this.lure, ideal = (BAITS[S.equip.bait] || {}).speed ?? .5;
           if (L && L.chase && L.chase.phase === 'chase') hint('有魚在追！保持速度繼續收線', 335);
@@ -5232,7 +5234,19 @@ function lotteryModal() {
    MAIN LOOP
    ===================================================================== */
 let last = performance.now(), DTF = 1 / 60;
+// one bad frame must never stop the game: the error is still reported, and the next frame runs
+let _loopErrs = 0;
 function loop(now) {
+  try { frameStep(now); }
+  catch (e) {
+    if (_loopErrs++ < 5) setTimeout(() => { throw e; });   // still surfaces as an error (console / tests)
+    for (let i = 0; i < 40; i++) ctx.restore();   // unwind any save() the broken frame left open (a no-op once empty)
+    ctx.globalAlpha = 1; LAYER = 0; P.justDown = false; P.justUp = false;
+    if (!P.down && P.cap) P.cap = null;
+  }
+  requestAnimationFrame(loop);
+}
+function frameStep(now) {
   const dt = Math.min(.05, (now - last) / 1000); last = now; DTF = dt; T += dt;
   ctx.setTransform(K, 0, 0, K, 0, 0);
   ctx.clearRect(0, 0, LW, LH);
@@ -5273,7 +5287,6 @@ function loop(now) {
   if (TOPF.style.display === 'block') TOPX.drawImage(cv, 0, 0, cv.width, 1, 0, 0, TOPF.width, 2);
   P.justDown = false; P.justUp = false;
   if (!P.down && P.cap && !P.justUp) P.cap = null;
-  requestAnimationFrame(loop);
 }
 
 /* ---------------- boot ---------------- */
