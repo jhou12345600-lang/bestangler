@@ -16,7 +16,7 @@ items['tackle-icons/rods/5feet'] = Image.open(T + 'rods/SR.png').convert('RGBA')
 items['tackle-icons/lines/0.2'] = Image.open(T + 'lines/0.2.png').convert('RGBA')
 items['tackle-icons/lines/0.4'] = Image.open(T + 'lines/0.4.png').convert('RGBA')
 items['tackle-icons/floats/small'] = Image.open(T + 'floats/small.png').convert('RGBA')
-items['tackle-icons/baits/金寶螺'] = Image.open(T + 'baits/青荻.png').convert('RGBA')   # the bait is called 青荻
+items['tackle-icons/baits/青荻'] = Image.open(T + 'baits/青荻.png').convert('RGBA')   # 2026-12-16: the bait's own key is 青荻 (金寶螺 is a different bait)
 items['lobby/button-pond5'] = Image.open(R + 'button-pond5.png').convert('RGBA')
 # 0.5: the official 0.2 spool, its number cleared (each row of the label band takes the spool colour from beside it)
 a = np.array(items['tackle-icons/lines/0.2']).astype(float)
@@ -38,6 +38,7 @@ for k, im in items.items(): page.paste(im, place[k])
 name = 'img/ui-official2.webp'
 if name in man['atlas']: ai = man['atlas'].index(name)
 else: man['atlas'].append(name); ai = len(man['atlas']) - 1
+man['ui'].pop('tackle-icons/baits/金寶螺', None)   # (an older run stored the 青荻 icon under this key)
 for k, im in items.items(): man['ui'][k] = {'a': ai, 'x': place[k][0], 'y': place[k][1], 'w': im.width, 'h': im.height, 's': 1}
 page.save(OUT + name, 'WEBP', quality=95, method=6)
 json.dump(man, open(OUT + 'assets.json', 'w'), ensure_ascii=False, separators=(',', ':'))

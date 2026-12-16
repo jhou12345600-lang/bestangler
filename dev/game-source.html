@@ -112,9 +112,9 @@ const FISH = {
   niloticus:    { name: '吉利慈鯛', bands: [[5, 10, 8, 200, 5], [11, 20, 15, 300, 10], [21, 30, 25, 500, 20]], silver: s => s / 5, gold: 0, speed: 1.2 },
   tinfoil:      { name: '泰國鯽',   bands: [[5, 10, 5, 200, 3], [11, 20, 11, 300, 7], [21, 30, 21, 500, 13], [31, 40, 31, 700, 17], [41, 45, 41, 900, 23]], silver: s => s / 4, gold: 0, speed: 1.4 },
   rainbow:      { name: '花羅漢',   bands: [[5, 10, 15, 250, 5], [11, 20, 25, 350, 10], [21, 30, 35, 550, 20]], silver: s => s / 3, gold: 1, speed: 1.1 },
-  carp:         { name: '鯉魚',     bands: [[5, 10, 10, 200, 9], [11, 20, 25, 300, 13], [21, 30, 35, 500, 23], [31, 40, 45, 700, 33], [41, 50, 55, 900, 43], [51, 60, 65, 1200, 53], [61, 70, 75, 1500, 63], [71, 80, 85, 1800, 73]], silver: s => s / 2, gold: 1, speed: 1.0 },
-  tilapia:      { name: '福壽魚',   bands: [[21, 30, 25, 300, 60], [31, 40, 35, 500, 80], [41, 49, 45, 700, 100]], silver: s => s, gold: 10, speed: 1.2 },
-  crucian:      { name: '日鯽',     bands: [[21, 30, 30, 600, 80]], silver: s => s, gold: 15, speed: 1.1 },
+  carp:         { name: '鯉魚',     bands: [[5, 10, 10, 200, 9], [11, 20, 20, 300, 13], [21, 30, 35, 500, 23], [31, 40, 45, 700, 33], [41, 50, 55, 900, 43], [51, 60, 65, 1200, 53], [61, 70, 75, 1500, 63], [71, 80, 85, 1800, 73]], silver: s => s / 2, gold: 1, speed: 1.0 },
+  tilapia:      { name: '福壽魚',   bands: [[5, 10, 10, 100, 9], [11, 20, 15, 200, 13], [21, 30, 25, 300, 60], [31, 40, 35, 500, 80], [41, 49, 45, 700, 100]], silver: s => s, gold: 10, speed: 1.2 },
+  crucian:      { name: '日鯽',     bands: [[5, 10, 10, 200, 9], [11, 20, 20, 400, 13], [21, 30, 30, 600, 80]], silver: s => s, gold: 15, speed: 1.1 },
   whitegrunt:   { name: '白石鱸',   bands: [[31, 40, 50, 900, 45], [41, 50, 60, 1100, 55], [51, 60, 70, 1300, 65], [61, 80, 80, 1500, 75], [81, 90, 100, 1700, 85]], silver: s => s * 2, gold: 500, speed: 1.3 },
   corvina:      { name: '眼斑擬石首魚', bands: [[45, 50, 65, 1200, 60], [51, 60, 75, 1400, 70], [61, 80, 85, 1600, 80], [81, 90, 95, 1800, 90], [91, 100, 110, 2000, 100], [101, 110, 120, 2200, 110], [111, 120, 130, 2400, 120]], silver: s => s * 2.5, gold: 700, speed: 1.3 },
   grouper:      { name: '點帶石斑', bands: [[41, 50, 65, 1200, 60], [51, 60, 75, 1400, 70], [61, 80, 85, 1600, 80], [81, 90, 95, 1800, 90]], silver: s => s * 3, gold: 1000, speed: 1.1 },
@@ -124,6 +124,12 @@ const FISH = {
   peacock:      { name: '孔雀鱸',   bands: [[21, 30, 45, 500, 40], [31, 40, 55, 700, 50], [41, 50, 65, 900, 60], [51, 60, 75, 1200, 70], [61, 80, 85, 1500, 80]], silver: s => s * 3, gold: 300, speed: 1.6 },
 };
 for (const f of Object.values(FISH)) { f.min = f.bands[0][0]; f.max = f.bands[f.bands.length - 1][1]; }
+// 小物池的三種小魚（官方數值表 2026-12-16）：數值已匯入，魚的美術與小物池場景到齊後才加進 FISH 開放釣
+const SMALL_FISH = {
+  snyderi: { name: '史尼氏小䰾', bands: [[5, 10, 5, 100, 15]], silver: s => s * 2, gold: 0 },
+  rhodeus: { name: '高體鰟鮍',   bands: [[5, 10, 5, 100, 15]], silver: s => s * 2, gold: 0 },
+  tanakia: { name: '台灣石鮒',   bands: [[5, 10, 5, 100, 15]], silver: s => s * 2, gold: 0 },
+};
 // Measured from the official fish frames: mouth position in the under-water frames (fish facing left,
 // relative to the drawing anchor) and the body length in frame units, so fish can be drawn true to size.
 const FISH_ART = {"crucian":{"mouth":[-564.0,2.5],"bodyU":1110.0,"bodyF":179.7},"carp":{"mouth":[-588.0,64.5],"bodyU":1098.0,"bodyF":178.1},"tilapia":{"mouth":[-622.0,-22.5],"bodyU":1152.0,"bodyF":160.9},"niloticus":{"mouth":[-382.0,-14.9],"bodyU":708.0,"bodyF":160.9},"tinfoil":{"mouth":[-608.0,28.5],"bodyU":1158.0,"bodyF":178.1},"rainbow":{"mouth":[-568.0,27.5],"bodyU":1062.0,"bodyF":182.8},"whitegrunt":{"mouth":[-582.0,26.5],"bodyU":1142.0,"bodyF":182.8},"culter":{"mouth":[-616.0,-61.5],"bodyU":1160.0,"bodyF":185.9},"corvina":{"mouth":[-642.0,-8.5],"bodyU":1222.0,"bodyF":190.6},"bbass":{"mouth":[-596.0,-41.5],"bodyU":1124.0,"bodyF":184.4},"peacock":{"mouth":[-630.0,-16.5],"bodyU":1180.0,"bodyF":182.8},"grouper":{"mouth":[-630.0,5.5],"bodyU":1184.0,"bodyF":190.6},"giantgrouper":{"mouth":[-606.0,-28.5],"bodyU":1186.0,"bodyF":190.6}};
@@ -166,26 +172,26 @@ const PONDS = [
     rules: ['本池限用手竿及投竿釣組。', '每釣 10 分鐘收金幣 1000 元。', '可以無限丟出竿。', '不得使用誘餌。', '采金：白石鱸 500、眼斑擬石首魚 700、點帶石斑 1000、龍膽石斑 3000 金幣。'],
     fish: ['whitegrunt', 'corvina', 'grouper', 'giantgrouper'], pin: [1575, 740], btn: 'lobby/button-pond4' },
 ];
-// 裝備-釣竿: cast = 拋投距離 (1 nearest … 5 farthest), line = 釣線長度 (m), maxCm = 魚體尺寸限制. len/kind are for drawing.
+// 裝備-釣竿: cast = 拋投距離 (1 nearest … 5 farthest), line = 釣線長度 (m), minCm~maxCm = 魚體尺寸限制（官方 2026-12-16 改成範圍）. len/kind are for drawing.
 const RODS_BY_CODE = {};
 const RODS = {
-  '5feet':  { name: '5 尺手竿',  code: 'SR', kind: 'pole', cast: 1, line: 15, maxCm: 15, len: 260, price: [500, 's'] },
-  '12feet': { name: '12 尺手竿', code: 'H1', kind: 'pole', cast: 1, line: 36, maxCm: 30, len: 300, price: [0, 's'] },
-  '15feet': { name: '15 尺手竿', code: 'H2', kind: 'pole', cast: 2, line: 45, maxCm: 50, len: 340, price: [1000, 's'] },
-  '18feet': { name: '18 尺手竿', code: 'H3', kind: 'pole', cast: 3, line: 54, maxCm: 80, len: 380, price: [3000, 's'] },
-  'C300':   { name: '輕投竿',    code: 'C300', kind: 'cast', cast: 4, line: 500, maxCm: 100, len: 330, price: [500, 'g'] },
-  'C360':   { name: '重投竿',    code: 'C360', kind: 'cast', cast: 5, line: 900, maxCm: 169, len: 360, price: [1000, 'g'] },
-  'UL':     { name: '微拋路亞竿', code: 'UL', kind: 'lure', cast: 4, line: 300, maxCm: 60, len: 300, price: [300, 'g'] },
-  'ML':     { name: '鱒魚竿',    code: 'ML', kind: 'lure', cast: 5, line: 500, maxCm: 99, len: 320, price: [500, 'g'] },
-  'MH':     { name: '重型路亞竿', code: 'MH', kind: 'lure', cast: 5, line: 700, maxCm: 120, len: 340, price: [800, 'g'] },   // 不在官方釣竿表，深水魚假餌需要（估）
+  '5feet':  { name: '5 尺手竿',  code: 'SR', kind: 'pole', cast: 1, line: 15, minCm: 5, maxCm: 15, len: 260, price: [500, 's'] },
+  '12feet': { name: '12 尺手竿', code: 'H1', kind: 'pole', cast: 1, line: 36, minCm: 10, maxCm: 30, len: 300, price: [0, 's'] },
+  '15feet': { name: '15 尺手竿', code: 'H2', kind: 'pole', cast: 2, line: 45, minCm: 15, maxCm: 50, len: 340, price: [1000, 's'] },
+  '18feet': { name: '18 尺手竿', code: 'H3', kind: 'pole', cast: 3, line: 54, minCm: 20, maxCm: 80, len: 380, price: [3000, 's'] },
+  'C300':   { name: '輕投竿',    code: 'C300', kind: 'cast', cast: 4, line: 500, minCm: 30, maxCm: 100, len: 330, price: [500, 'g'] },
+  'C360':   { name: '重投竿',    code: 'C360', kind: 'cast', cast: 5, line: 900, minCm: 40, maxCm: 169, len: 360, price: [1000, 'g'] },
+  'UL':     { name: '微拋路亞竿', code: 'UL', kind: 'lure', cast: 4, line: 300, minCm: 15, maxCm: 60, len: 300, price: [300, 'g'] },
+  'ML':     { name: '鱒魚竿',    code: 'ML', kind: 'lure', cast: 5, line: 500, minCm: 20, maxCm: 99, len: 320, price: [500, 'g'] },
+  'MH':     { name: '重型路亞竿', code: 'MH', kind: 'lure', cast: 5, line: 700, minCm: 25, maxCm: 120, len: 340, price: [800, 'g'] },   // 不在官方釣竿表，深水魚假餌需要（估）
 };
 for (const k in RODS) RODS_BY_CODE[RODS[k].code] = k;
 // 裝備-釣線: S = 承受力, life = 生命值 (casts; 0 = 無限), rods → species that will bite
 const G_POLE6 = ['niloticus', 'tinfoil', 'rainbow', 'carp', 'crucian', 'tilapia'];
 const G_BATTLE = ['whitegrunt', 'corvina', 'grouper', 'giantgrouper'], G_LURE = ['culter', 'bbass', 'peacock'];
 const LINES = {
-  '0.2': { name: '0.2 號線', S: 30,  life: 10, price: [10, 'g'],  fits: { SR: ['niloticus', 'tilapia', 'crucian'] } },   // 另有台灣石鮒等 5 種小魚（遊戲尚無美術）
-  '0.5': { name: '0.5 號線', S: 50,  life: 10, price: [20, 'g'],  fits: { H: G_POLE6 } },
+  '0.2': { name: '0.2 號線', S: 30,  life: 10, price: [10, 'g'],  fits: { SR: ['niloticus', 'tilapia', 'crucian'] } },   // 另有台灣石鮒等 5 種小魚（小物池開放時加入）
+  '0.4': { name: '0.4 號線', S: 50,  life: 10, price: [20, 'g'],  fits: { H: G_POLE6 } },
   '1':   { name: '1 號線',   S: 70,  life: 20, price: [30, 'g'],  fits: { H: ['niloticus', 'tinfoil', 'rainbow', 'carp', 'tilapia'] } },
   '2':   { name: '2 號線',   S: 100, life: 0,  price: [0, 's'],   fits: { H: ['niloticus', 'tinfoil', 'rainbow', 'carp'], C300: G_BATTLE, UL: G_LURE, ML: G_LURE } },
   '3':   { name: '3 號線',   S: 200, life: 30, price: [30, 'g'],  fits: { C300: G_BATTLE, C360: G_BATTLE, UL: G_LURE, ML: G_LURE, MH: G_LURE } },
@@ -197,15 +203,15 @@ const rodGroup = k => RODS[k].code === 'SR' ? 'SR' : RODS[k].kind === 'pole' ? '
 const lineFish = (lineK, rodK) => { const f = (LINES[lineK] || {}).fits || {}; return f[rodGroup(rodK)] || null; };
 // 裝備-浮標: sens 0 = only float/sink, 1 = medium, 2 = high (鯽魚吸食也看得清楚)
 const FLOATS = {
-  // 官方 2026-12-09：紅黃球型浮標是初學者用的，新玩家預設裝備，之後可以自己換成其他浮標（每位玩家都有，不販售、不能送禮）
-  'ball':     { name: '初學者浮標',   spr: 'fishing/float-ball',     sens: 0, kind: 'pole', price: [0, 's'], starter: true, wl: .71 },
-  // 官方 2026-12-14 補圖：小物浮標（小物池用的小型浮標；每位玩家都有，不販售、不能送禮。數值表尚無此浮標，敏感度先比照高感度）
-  'small':    { name: '小物浮標',     spr: 'fishing/float-small',    sens: 2, kind: 'pole', price: [0, 's'], starter: true, wl: .5 },
-  'short':    { name: '短浮標',       spr: 'fishing/float-short',    sens: 0, kind: 'pole', price: [0, 's'] },
-  'long':     { name: '長浮標',       spr: 'fishing/float-long',     sens: 1, kind: 'pole', price: [1000, 's'] },
-  'feeling':  { name: '高感度浮標',   spr: 'fishing/float-feeling',  sens: 2, kind: 'pole', price: [100, 'g'] },
-  'big-ball': { name: '投竿球型浮標', spr: 'fishing/float-ball-big', sens: 1, kind: 'cast', price: [300, 'g'] },
-  'big-long': { name: '投竿棒型浮標', spr: 'fishing/float-long-big', sens: 2, kind: 'cast', price: [500, 'g'] },
+  // 官方：紅黃球型浮標是「小胖浮標」，入門級、新玩家預設裝備（每位玩家都有，不販售、不能送禮）。數值表 2026-12-16：小物浮標只配 5 尺手竿 SR、
+  // 售 500 銀幣；短浮標售 500 銀幣（之前送的玩家照樣保留）
+  'ball':     { name: '小胖浮標',     spr: 'fishing/float-ball',     sens: 0, kind: 'pole', rods: ['H'], desc: '入門級浮標，敏感度低，只有浮及下沉二種動作', price: [0, 's'], starter: true, wl: .71 },
+  'small':    { name: '小物浮標',     spr: 'fishing/float-small',    sens: 2, kind: 'pole', rods: ['SR'], desc: '小物專用浮標', price: [500, 's'], wl: .5 },
+  'short':    { name: '短浮標',       spr: 'fishing/float-short',    sens: 0, kind: 'pole', rods: ['H'], desc: '敏感度低', price: [500, 's'] },
+  'long':     { name: '長浮標',       spr: 'fishing/float-long',     sens: 1, kind: 'pole', rods: ['H'], desc: '敏感度中等，適合釣各種草食魚類', price: [1000, 's'] },
+  'feeling':  { name: '高感度浮標',   spr: 'fishing/float-feeling',  sens: 2, kind: 'pole', rods: ['H'], desc: '敏感度高，釣鯽專用，鯽魚吸食時會有明顯的動作', price: [100, 'g'] },
+  'big-ball': { name: '投竿球型浮標', spr: 'fishing/float-ball-big', sens: 1, kind: 'cast', rods: ['C300', 'C360'], desc: '只適用投竿的大型浮標', price: [300, 'g'] },
+  'big-long': { name: '投竿棒型浮標', spr: 'fishing/float-long-big', sens: 2, kind: 'cast', rods: ['C300', 'C360'], desc: '只適用投竿的大型浮標', price: [500, 'g'] },
 };
 // 裝備-魚餌: rates = 釣獲率 % per species; price per pack of 10. Lures are kept and reused.
 const BAITS = {
@@ -219,7 +225,9 @@ const BAITS = {
   '小蝦':   { rods: ['H', 'SR'], price: [15, 's'], small: [0, 0, 0, 10, 5], rates: { niloticus: 20, tinfoil: 10, rainbow: 20, carp: 10, crucian: 5, tilapia: 20 } },
   '麥片':   { rods: ['H', 'SR'], price: [15, 's'], small: [0, 0, 0, 0, 0], rates: { niloticus: 15, tinfoil: 15, rainbow: 15, carp: 20, crucian: 20, tilapia: 15 } },
   '地瓜':   { rods: ['H', 'SR'], price: [20, 's'], small: [5, 5, 5, 5, 5], rates: { niloticus: 10, tinfoil: 10, rainbow: 10, carp: 20, crucian: 15, tilapia: 10 } },
-  '金寶螺': { rods: ['H', 'SR'], price: [30, 's'], name: '青荻', small: [0, 0, 0, 0, 0], rates: { niloticus: 15, tinfoil: 15, rainbow: 15, carp: 20, crucian: 15, tilapia: 20 } },
+  '青荻':   { rods: ['H', 'SR'], price: [30, 's'], small: [0, 0, 0, 0, 0], rates: { niloticus: 15, tinfoil: 15, rainbow: 15, carp: 20, crucian: 15, tilapia: 20 } },
+  // 金寶螺（數值表 2026-12-16）：只釣鯉魚，手竿 H1~H3 用。表上沒有售價，所以商店先不賣
+  '金寶螺': { rods: ['H'], price: [0, 's'], noSale: true, small: [0, 0, 0, 0, 0], rates: { carp: 100 } },
   '蝦仁':   { rods: ['C300', 'C360'], price: [30, 's'],  rates: { whitegrunt: 70, corvina: 25, grouper: 3, giantgrouper: 2 } },
   '魚塊':   { rods: ['C300', 'C360'], price: [50, 's'],  rates: { whitegrunt: 60, corvina: 32, grouper: 5, giantgrouper: 3 } },
   '海蟲':   { rods: ['C300', 'C360'], price: [100, 's'], rates: { whitegrunt: 50, corvina: 30, grouper: 15, giantgrouper: 5 } },
@@ -235,10 +243,71 @@ const BAITS = {
 const baitName = k => (BAITS[k] && BAITS[k].name) || k;
 const lineIcon = k => 'tackle-icons/lines/' + (A.man.ui['tackle-icons/lines/' + k] ? k : '0.4');
 const rodLabel = r => r === 'H' ? '手竿' : r === 'SR' ? '5 尺手竿' : r;
+const floatFits = (floatK, rodK) => { const f = FLOATS[floatK]; return !!f && (f.rods.includes(rodGroup(rodK)) || f.rods.includes(rodK)); };
 const baitFits = (baitK, rodK) => { const b = BAITS[baitK]; return !!b && (b.rods.includes(rodGroup(rodK)) || b.rods.includes(rodK)); };
 const BAIT_PACK = 10;           // 每一包為十單位
-const HOOK_RATE = .5;           // 震動三秒內揚竿的中魚機率（官方企劃 30%，依需求調高為 50%）
-const BITE_WINDOW = 3;          // 秒
+/* FLOAT_SIGNS:begin (tools/float_signs_1216.py) */
+const FLOAT_SIGNS = {"snyderi":[[5,10,{"small":"1.上下抖動狀態2-3下.2.抖動三下後整個下沉.3.緩緩下沉到水裡拖走.4.下沉到水裡一下緩緩上浮.","ball":"上下抖動狀態2-3下.","short":"下沉一格後浮起連續1~2次.","long":"下沉二格後浮起連續1~2次.","feeling":"下沉二格到四格後浮起連續1~2次."}]],"rhodeus":[[5,10,{"small":"1.上下抖動狀態2-3下.2.抖動三下後整個下沉.3.緩緩下沉到水裡拖走.4.下沉到水裡一下緩緩上浮.","ball":"上下抖動狀態2-3下.","short":"下沉一格後浮起連續1~2次.","long":"下沉二格後浮起連續1~2次.","feeling":"下沉二格到四格後浮起連續1~2次."}]],"tanakia":[[5,10,{"small":"1.上下抖動狀態2-3下.2.抖動三下後整個下沉.3.緩緩下沉到水裡拖走.4.下沉到水裡一下緩緩上浮.","ball":"上下抖動狀態2-3下.","short":"下沉一格後浮起連續1~2次.","long":"下沉二格後浮起連續1~2次.","feeling":"下沉二格到四格後浮起連續1~2次."}]],"niloticus":[[5,10,{"small":"1.快速下沉到水裡拖走.","ball":"上下抖動狀態2-3下.","short":"下沉1/3後浮起連續1~3次.","long":"下沉三格後浮起連續1~3次.","feeling":"下沉三到五格後浮起連續1~3次."}],[11,20,{"ball":"下沉一半後浮起,連續一到二次.","short":"下沉一半後浮起,連續二到三次後整個下沉.","long":"下沉一半後浮起,連續二到三次後整個下沉.","feeling":"下沉一半後浮起,連續二到三次後整個下沉."}],[21,30,{"ball":"下沉後浮起,連續一到二次.","short":"下沉後浮起,連續一到三次.","long":"下沉後浮起,連續一到三次.","feeling":"下沉後浮起,連續一到三次.","big-ball":"下沉1/3後浮起,連續一到二次.","big-long":"下沉2/3後浮起,連續一到二次."}]],"tinfoil":[[5,10,{"small":"1.上下抖動狀態.2.抖動三下後整個下沉.3.緩緩下沉到水裡拖走.4.下沉到水裡一下緩緩上浮.","ball":"上下抖動狀態.","short":"下沉1/3後浮起連續1~3次.","long":"下沉三格後浮起連續1~3次.","feeling":"下沉三到五格後浮起連續1~3次."}],[11,20,{"ball":"下沉一半後浮起再整個下沉.","short":"下沉一半後浮起,連續二到三次後整個下沉.","long":"下沉一半後浮起,連續二到三次後整個下沉.","feeling":"下沉一半後浮起,連續二到三次後整個下沉."}],[21,30,{"ball":"下沉2/3後浮起再整個下沉.","short":"下沉後浮起,連續一到三次.","long":"下沉後浮起,連續一到三次.","feeling":"下沉後浮起,連續一到三次.","big-ball":"下沉1/3後浮起,連續一到二次.","big-long":"下沉2/3後浮起,連續一到二次."}],[31,40,{"ball":"下沉後浮起再整個下沉.","short":"下沉後浮起,連續一到三次.","long":"下沉後浮起,連續一到三次.","feeling":"下沉後浮起,連續一到三次.","big-ball":"下沉2/3後浮起,連續一到二次.","big-long":"下沉後浮起,連續一到二次."}],[41,45,{"ball":"下沉後浮起再整個下沉.","short":"下沉後浮起,連續一到三次.","long":"下沉後浮起,連續一到三次.","feeling":"下沉後浮起,連續一到三次.","big-ball":"下沉後浮起,連續一到二次.","big-long":"下沉後浮起,連續一到二次."}]],"rainbow":[[5,10,{"small":"1.快速下沉到水裡拖走.","ball":"下沉一半後浮起,連續一到二次.","short":"下沉後拖走.","long":"下沉後拖走.","feeling":"下沉後拖走."}],[11,20,{"ball":"下沉後浮起,連續一到二次.","short":"下沉後拖走.","long":"下沉後拖走.","feeling":"下沉後拖走."}],[21,30,{"ball":"下沉後拖走.","short":"下沉後拖走.","long":"下沉後拖走.","feeling":"下沉後拖走.","big-ball":"下沉1/3後浮起,連續一到二次.","big-long":"下沉2/3後浮起,連續一到二次."}]],"carp":[[5,10,{"small":"1.緩緩下沉到水裡拖走,停2秒後上浮.2.下沉到水裡2秒後緩緩上浮.","ball":"下沉1/3在水底停3秒後上浮.","short":"下沉一半在水底停3秒後上浮.","long":"下沉2/3在水底停3秒後上浮.","feeling":"下沉在水底停3秒後上浮."}],[11,20,{"ball":"下沉一半在水底停3秒後上浮.","short":"下沉2/3在水底停3秒後上浮.","long":"下沉在水底停3秒後上浮.","feeling":"下沉在水底停3秒後上浮."}],[21,30,{"ball":"下沉2/3在水底停3秒後上浮.","short":"下沉在水底停3秒後上浮.","long":"下沉在水底停3秒後上浮.","feeling":"下沉在水底停3秒後上浮.","big-ball":"下沉1/3後浮起.","big-long":"下沉2/3後浮起."}],[31,40,{"ball":"下沉在水底停3秒後上浮.","short":"下沉在水底停3秒後上浮.","long":"下沉在水底停3秒後上浮.","feeling":"下沉在水底停3秒後上浮.","big-ball":"下沉2/3後浮起.","big-long":"下沉後浮起."}],[41,50,{"ball":"下沉在水底停3秒後上浮.","short":"下沉在水底停3秒後上浮.","long":"下沉在水底停3秒後上浮.","feeling":"下沉在水底停3秒後上浮.","big-ball":"下沉後浮起.","big-long":"下沉後浮起."}],[51,60,{"ball":"下沉在水底停3秒後上浮.","short":"下沉在水底停3秒後上浮.","long":"下沉在水底停3秒後上浮.","feeling":"下沉在水底停3秒後上浮.","big-ball":"下沉後浮起.","big-long":"下沉後浮起."}],[61,70,{"ball":"下沉在水底停3秒後上浮.","short":"下沉在水底停3秒後上浮.","long":"下沉在水底停3秒後上浮.","feeling":"下沉在水底停3秒後上浮.","big-ball":"下沉後浮起.","big-long":"下沉後浮起."}],[71,80,{"ball":"下沉在水底停3秒後上浮.","short":"下沉在水底停3秒後上浮.","long":"下沉在水底停3秒後上浮.","feeling":"下沉在水底停3秒後上浮.","big-ball":"下沉後浮起.","big-long":"下沉後浮起."}]],"tilapia":[[5,10,{"small":"4.下沉到水裡一下緩緩上浮.","ball":"上下抖動狀態2-3下.","short":"下沉1/3後浮起連續1~3次.","long":"下沉三格後浮起連續1~3次.","feeling":"下沉三到五格後浮起連續1~3次."}],[11,20,{"ball":"下沉一半後浮起,連續一到二次.","short":"下沉一半後浮起,連續二到三次後整個下沉.","long":"下沉一半後浮起,連續二到三次後整個下沉.","feeling":"下沉一半後浮起,連續二到三次後整個下沉."}],[21,30,{"ball":"下沉後浮起,連續一到二次.","short":"下沉後浮起,連續一到三次.","long":"下沉後浮起,連續一到三次.","feeling":"下沉後浮起,連續一到三次.","big-ball":"下沉1/3後浮起,連續一到二次.","big-long":"下沉2/3後浮起,連續一到二次."}],[31,40,{"ball":"下沉後浮起,連續一到二次.","short":"下沉後浮起,連續一到三次.","long":"下沉後浮起,連續一到三次.","feeling":"下沉後浮起,連續一到三次.","big-ball":"下沉2/3後浮起,連續一到二次.","big-long":"下沉後浮起,連續一到二次."}],[41,49,{"ball":"下沉後浮起,連續一到二次.","short":"下沉後浮起,連續一到三次.","long":"下沉後浮起,連續一到三次.","feeling":"下沉後浮起,連續一到三次.","big-ball":"下沉後浮起,連續一到二次.","big-long":"下沉後浮起,連續一到二次."}]],"crucian":[[5,10,{"small":"1.緩緩下沉到水裡拖走.2.下沉到水裡一下緩緩上浮.","ball":"上下抖動狀態.","short":"下沉1/3後浮起連續1~3次.","long":"下沉三格後浮起連續1~3次.","feeling":"下沉三到五格後浮起連續1~3次."}],[11,20,{"ball":"下沉一半後浮起再整個下沉.","short":"下沉一半後浮起,連續二到三次後整個下沉.","long":"下沉一半後浮起,連續二到三次後整個下沉.","feeling":"下沉一半後浮起,連續二到三次後整個下沉."}],[21,30,{"ball":"下沉2/3後浮起再整個下沉.","short":"下沉後浮起,連續一到三次.","long":"下沉後浮起,連續一到三次.","feeling":"下沉後浮起,連續一到三次.","big-ball":"下沉1/3後浮起,連續一到二次.","big-long":"下沉2/3後浮起,連續一到二次."}]],"whitegrunt":[[0,999,{"ball":"下沉後浮起.","big-ball":"下沉後浮起.","big-long":"下沉後浮起."}]],"corvina":[[0,999,{"ball":"下沉後浮起.","big-ball":"下沉後浮起.","big-long":"下沉後浮起."}]],"grouper":[[0,999,{"ball":"下沉後浮起.","big-ball":"下沉後浮起.","big-long":"下沉後浮起."}]],"giantgrouper":[[0,999,{"ball":"下沉後浮起.","big-ball":"下沉後浮起.","big-long":"下沉後浮起."}]],"culter":[[0,999,{"ball":"下沉後浮起.","big-ball":"下沉後浮起.","big-long":"下沉後浮起."}]],"bbass":[[0,999,{"ball":"下沉後浮起.","big-ball":"下沉後浮起.","big-long":"下沉後浮起."}]],"peacock":[[0,999,{"ball":"下沉後浮起.","big-ball":"下沉後浮起.","big-long":"下沉後浮起."}]]};
+/* FLOAT_SIGNS:end */
+const HOOK_RATE = .5;           // 中魚機率 50/50：浮標「全沉」期間揚竿、或路亞被咬後 3 秒內揚竿
+const BITE_WINDOW = 3;          // 秒（只有路亞池：魚咬住路亞後 3 秒內要揚竿）
+// 魚訊（官方數值表 2026-12-16「裝備-浮標」）：每種魚、每個尺寸區間、每種浮標的浮標動作。浮標有「整個沉下去」（全沉）的
+// 那段時間按「揚竿」才算有機會中魚（50/50）；只是點一點、沉一半、沉幾格，都還不能揚竿。
+// FLOAT_SIGNS 的文字由 tools/float_signs_1216.py 從數值表匯入；下面把每句話變成浮標的動作。
+const CN_NUM = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5 };
+const cnNum = x => +x || CN_NUM[x] || 1;
+function signText(sp, len, floatK) {
+  const rows = FLOAT_SIGNS[sp]; if (!rows || !rows.length) return '';
+  const row = rows.find(r => len <= r[1] + .99 && len >= r[0]) || (len < rows[0][0] ? rows[0] : rows[rows.length - 1]);
+  // a float the table leaves blank for this fish reads like the 小胖浮標 (the default) there
+  return row[2][floatK] || row[2].ball || Object.values(row[2])[0] || '';
+}
+// one sentence → the float's moves. Several numbered sentences are alternatives: the fish does one of them.
+function parseSign(text) {
+  const t0 = String(text || '').replace(/\s+/g, '');
+  const alts = /^\d\./.test(t0) ? t0.split(/\d\./).filter(Boolean) : [t0];
+  return parseSignOne(alts[Math.floor(Math.random() * alts.length)].replace(/[.。]+$/, ''));
+}
+function parseSignOne(t) {
+  const rng = (a, b) => rint(Math.min(a, b), Math.max(a, b));
+  const reps = () => { const m = t.match(/連續(\d|[一二三四五])(?:到|~|-)(\d|[一二三四五])次/); return m ? rng(cnNum(m[1]), cnNum(m[2])) : 1; };
+  const FULL = (o = {}) => ({ k: 'full', down: o.down || 'normal', hold: o.hold ?? 1, drag: o.drag || 0, after: o.after || 0, rise: o.rise || 'normal' });
+  if (/^上下抖動狀態/.test(t)) { const m = t.match(/(\d)[-~到](\d)下/); return [{ k: 'jit', n: m ? rng(+m[1], +m[2]) : rng(2, 4) }]; }
+  if (/^抖動(.)下後整個下沉/.test(t)) return [{ k: 'jit', n: cnNum(t.match(/^抖動(.)下/)[1]) }, FULL({ hold: 1.6 })];
+  if (/拖走/.test(t)) { const stop = t.match(/停(\d)秒後上浮/); return [FULL({ down: /快速/.test(t) ? 'fast' : /緩緩/.test(t) ? 'slow' : 'normal', hold: .35, drag: 2.2, after: stop ? +stop[1] : 0, rise: stop ? 'slow' : 'normal' })]; }
+  { const m = t.match(/^下沉到水裡(一下|(\d)秒後)緩緩上浮/); if (m) return [FULL({ hold: m[2] ? +m[2] : .8, rise: 'slow' })]; }
+  const m = t.match(/^下沉(1\/3|2\/3|一半|.格到.格|.到.格|.格)?(在水底停(\d)秒後上浮|後浮起)/);
+  if (!m) return [{ k: 'jit', n: rng(2, 3) }];
+  // how far: 1/3, 一半, 2/3 of the float, or 格 (a sixth of the part above the water); nothing = the whole float
+  const amt = m[1] || '', part = () => {
+    if (amt === '1/3') return .34; if (amt === '2/3') return .67; if (amt === '一半') return .5;
+    const g = amt.match(/^(.)(?:格)?到(.)格$/); if (g) return rng(cnNum(g[1]), cnNum(g[2])) / 6;
+    return cnNum(amt[0]) / 6;
+  };
+  if (m[3]) return amt ? [{ k: 'hold', d: part(), sec: +m[3] }] : [FULL({ hold: +m[3], rise: 'slow' })];
+  const out = [], n = reps();
+  for (let i = 0; i < n; i++) out.push(amt ? { k: 'dip', d: part() } : FULL({ hold: .9 }));
+  if (/(後|再)整個下沉$/.test(t)) out.push(FULL({ hold: 1.6 }));
+  return out;
+}
+// the moves → a timeline of the float's depth: sink 0 = floating normally, 1 = the whole float just under (全沉), more = deeper
+function signTimeline(steps) {
+  const seg = [], add = (to, dur, o = {}) => seg.push(Object.assign({ to, dur }, o));
+  add(0, rnd(.3, .8));   // the fish noses the bait first
+  for (const st of steps) {
+    if (st.k === 'jit') for (let i = 0; i < st.n; i++) { add(rnd(.1, .17), .11, { tick: 1 }); add(0, .15); add(0, rnd(.18, .32)); }
+    else if (st.k === 'dip') { add(st.d, .28, { tick: 2 }); add(st.d, .22); add(0, .36); add(0, rnd(.55, 1.05)); }
+    else if (st.k === 'hold') { add(st.d, .4, { tick: 2 }); add(st.d, st.sec); add(0, 1.1); add(0, rnd(.5, .9)); }
+    else if (st.k === 'full') {
+      add(1.35, st.down === 'fast' ? .2 : st.down === 'slow' ? 1.2 : .36, { tick: 3 });
+      add(1.35, st.hold);
+      if (st.drag) add(1.45, st.drag, { drag: 1 });
+      if (st.after) add(1.45, st.after);
+      add(0, st.rise === 'slow' ? 1.35 : .5); add(0, rnd(.7, 1.2));
+    }
+  }
+  return seg;
+}
 // 斷線：P + F > S（官方公式）。為了降低斷線機率，多給 30% 的餘裕，且要持續超過 1.2 秒才斷
 const BREAK_MARGIN = 1.3, BREAK_GRACE = 1.2;
 const FIGHT_DRAIN = 100;         // 搏魚時間公式（官方）：秒 = 體力值 U / 100
@@ -259,7 +328,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 function freshSave() {
   return {
     name: '神釣手', ep: 0, gold: 20, silver: 500, firstRun: true,
-    owned: { rod: ['12feet'], line: ['2'], float: ['ball', 'short', 'small'], lure: [] },
+    owned: { rod: ['12feet'], line: ['2'], float: ['ball'], lure: [] },
     bait: { '萬能餌': 40, '蚯蚓': 10 },
     equip: { rod: '12feet', line: '2', float: 'ball', bait: '萬能餌' },
     lineLife: {}, stats: { kg: 0, pond: {}, day: { d: '', kg: 0 }, goldFish: 0 }, firsts: {}, done: {}, streak: { last: '', n: 0, weeks: 0 },
@@ -281,10 +350,13 @@ function migrateSave() {
   for (const k of ['lineLife', 'firsts', 'done']) if (!S[k] || typeof S[k] !== 'object') S[k] = {};
   if (!S.stats.pond || typeof S.stats.pond !== 'object') S.stats.pond = {};
   const own = S.owned;
-  own.line = own.line.map(k => k === '0.4' ? '2' : k);
-  if (S.equip.line === '0.4') S.equip.line = '2';
-  // every angler keeps the free 初學者浮標 and 短浮標 (官方 2026-12-09)
-  if (!own.line.includes('2')) own.line.unshift('2'); if (!own.float.includes('short')) own.float.unshift('short'); if (!own.float.includes('ball')) own.float.unshift('ball'); if (!own.float.includes('small')) own.float.push('small'); if (!own.rod.includes('12feet')) own.rod.unshift('12feet');
+  // 數值表 2026-12-16：0.5 號線改稱 0.4 號線；「金寶螺」那一列其實是青荻
+  own.line = own.line.map(k => k === '0.5' ? '0.4' : k);
+  if (S.equip.line === '0.5') S.equip.line = '0.4';
+  if (S.lineLife && '0.5' in S.lineLife) { if (!('0.4' in S.lineLife)) S.lineLife['0.4'] = S.lineLife['0.5']; delete S.lineLife['0.5']; }
+  if (!S.baitFix1216) { if (S.bait['金寶螺']) S.bait['青荻'] = (S.bait['青荻'] || 0) + S.bait['金寶螺']; delete S.bait['金寶螺']; if (S.equip.bait === '金寶螺') S.equip.bait = '青荻'; S.baitFix1216 = 1; }
+  // every angler keeps the free 小胖浮標 and the 2 號線 / 12 尺手竿
+  if (!own.line.includes('2')) own.line.unshift('2'); if (!own.float.includes('ball')) own.float.unshift('ball'); if (!own.rod.includes('12feet')) own.rod.unshift('12feet');
   own.rod = [...new Set(own.rod.filter(k => RODS[k]))]; own.line = [...new Set(own.line.filter(k => LINES[k]))];
   own.float = [...new Set(own.float.filter(k => FLOATS[k]))]; own.lure = [...new Set(own.lure.filter(k => BAITS[k] && BAITS[k].lure))];
   for (const k of Object.keys(S.bait)) if (!BAITS[k] || BAITS[k].lure) delete S.bait[k];
@@ -300,7 +372,7 @@ function parseSave(v) {
   if (!o) return null;
   const arr = a => Array.isArray(a) ? a.filter(x => x != null) : a && typeof a === 'object' ? Object.values(a).filter(x => x != null) : [];
   o.owned = o.owned || {}; for (const k of ['rod', 'line', 'float', 'lure']) o.owned[k] = arr(o.owned[k]);
-  if (!o.owned.rod.length) o.owned.rod = ['12feet']; if (!o.owned.line.length) o.owned.line = ['0.4']; if (!o.owned.float.length) o.owned.float = ['ball'];
+  if (!o.owned.rod.length) o.owned.rod = ['12feet']; if (!o.owned.line.length) o.owned.line = ['2']; if (!o.owned.float.length) o.owned.float = ['ball'];
   if (o.today) o.today.list = arr(o.today.list);
   if (Array.isArray(o.bet)) o.bet = Object.fromEntries(o.bet.map((v, i) => [i, v]).filter(([, v]) => v != null));
   for (const k of ['bait', 'records', 'blocked', 'equip']) if (!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) delete o[k];
@@ -390,7 +462,7 @@ function ui(key, x, y, o = {}) {
 }
 // Draw frame i of an animation. (x,y) is where the frame's anchor point lands; anchor in logical frame coords.
 function frame(key, i, x, y, o = {}) {
-  const m = A.man.anim[key], t = A.tex['anim:' + key];
+  const m = A.man.anim[key], t = o.tex || A.tex['anim:' + key], tk = o.tk || 1;   // (tex/tk: a scaled copy of the atlas)
   if (!m || !t) return false;
   i = ((Math.floor(i) % m.n) + m.n) % m.n;
   const sx = (i % m.cols) * m.cw, sy = Math.floor(i / m.cols) * m.ch;
@@ -404,9 +476,29 @@ function frame(key, i, x, y, o = {}) {
   if (o.flip) c.scale(-1, 1);
   if (o.a !== undefined) c.globalAlpha = o.a;
   if (o.comp) c.globalCompositeOperation = o.comp;
-  c.drawImage(t, sx, sy, m.cw, m.ch, (m.ox - axp) * s, (m.oy - ayp) * s, w, h);
+  c.drawImage(t, sx * tk, sy * tk, m.cw * tk, m.ch * tk, (m.ox - axp) * s, (m.oy - ayp) * s, w, h);
   c.restore();
   return true;
+}
+// The pond's swimming fish use a darker, more solid, half-size copy of each species' fish art (the official art is
+// ~40% opaque and close to the water's colour). Made once per species, one per frame, then drawn like any frame.
+const AMB_TEX = {};
+function ambTex(sp) {
+  const key = 'fight-' + sp, have = AMB_TEX[key];
+  if (have) return have.c ? have : null;
+  const m = A.man.anim[key], t = A.tex['anim:' + key];
+  if (!m || !t || ambTex.busy === T) return null;   // one copy per frame at most
+  ambTex.busy = T;
+  try {
+    const k = .5, W = Math.ceil((t.width || t.naturalWidth) * k), H = Math.ceil((t.height || t.naturalHeight) * k);
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(t, 0, 0, W, H);
+    const im = g.getImageData(0, 0, W, H), d = im.data;
+    for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; d[i] *= .52; d[i + 1] *= .56; d[i + 2] *= .6; d[i + 3] = Math.min(245, d[i + 3] * 2.5); }
+    g.putImageData(im, 0, 0);
+    AMB_TEX[key] = { c, k };
+  } catch (e) { AMB_TEX[key] = { c: null }; }
+  return AMB_TEX[key].c ? AMB_TEX[key] : null;
 }
 function text(str, x, y, o = {}) {
   let size = o.size ?? 26;
@@ -1689,7 +1781,7 @@ const lobbyScene = {
       S.streak.n = S.streak.last === yd ? S.streak.n + 1 : 1; S.streak.last = td;
       S.lastLogin = td; S.firstRun = false;
       const reward = first ? 0 : 100; S.silver += reward; save();
-      const msg = first ? '歡迎來到神釣手！\n先到「休閒池」試試手感。\n點「拋投」出竿，浮標下沉後 3 秒內按「揚竿」。\n中魚後點「力」收線，別讓線斷了！'
+      const msg = first ? '歡迎來到神釣手！\n先到「休閒池」試試手感。\n點「拋投」出竿，看浮標（透視鏡）：浮標整個沉下去時按「揚竿」。\n中魚後點「力」收線，別讓線斷了！'
         : `每日登入\n今天獲得 ${reward} 銀幣！\n已連續登入 ${S.streak.n} 天` + (S.streak.n >= 7 ? '\n連續 7 天登入的任務可以領獎了！' : '');
       setTimeout(() => openModal(messageModal(msg, first ? '新手指引' : '每日登入')), 400);
     }
@@ -2131,6 +2223,8 @@ const pond = {
     // a loose school of small fish cruising the shallows
     const small = p.fish.slice().sort((a, b) => FISH[a].max - FISH[b].max)[0];
     this.school = { sp: small, cx: this.wx + rnd(-3, 3), cz: rnd(5, 9), h: rnd(0, 6.28), fish: Array.from({ length: 7 }, () => ({ ox: rnd(-.9, .9), oz: rnd(-.6, .6), ph: rnd(0, 20), len: rnd(FISH[small].min, FISH[small].max * .7), d: rnd(.2, .6) })) };
+    // 2026-12-16: the pond is full of fish — this pond's species cruising, pausing and darting all over the water
+    this.amb = []; for (let i = 0; i < this.ambCount(); i++) this.amb.push(this.newAmb(true));
     // pull in this pond's species art in the background
     const sp = p.fish;
     ensure(sp.flatMap(k => ['anim:fight-' + k, 'anim:land-' + k, 'anim:under-' + k]).concat(['anim:splash', 'anim:underwave', 'img:uw-bg', 'img:fight-bed', 'img:fight-surface', 'anim:angry', 'img:victory', 'img:victory-light']));
@@ -2403,13 +2497,13 @@ const pond = {
     const rod = this.rod(), bait = BAITS[S.equip.bait];
     const byLine = lineFish(S.equip.line, S.equip.rod) || [];
     if (!bait) return [];
-    return this.p.fish.filter(k => byLine.includes(k) && (bait.rates[k] || 0) > 0 && FISH[k].min <= rod.maxCm).map(k => [k, bait.rates[k]]);
+    return this.p.fish.filter(k => byLine.includes(k) && (bait.rates[k] || 0) > 0 && FISH[k].min <= rod.maxCm && FISH[k].max >= rod.minCm).map(k => [k, bait.rates[k]]);
   },
   tackleOk() {
     const rod = this.rod(), p = this.p, b = BAITS[S.equip.bait];
     if (!p.rods.includes(rod.kind)) return p.name + (p.mode === 'lure' ? '限用路亞竿，請到「裝備」更換釣竿。' : p.rods.includes('cast') ? '限用手竿或投竿，請到「裝備」更換釣竿。' : '限用手竿，請到「裝備」更換釣竿。');
     if (!lineFish(S.equip.line, S.equip.rod)) return `${LINES[S.equip.line].name}不適用${rod.name}，請到「裝備」更換釣線。`;
-    if (p.mode !== 'lure' && FLOATS[S.equip.float].kind !== (rod.kind === 'cast' ? 'cast' : 'pole')) return rod.kind === 'cast' ? '投竿要搭配投竿專用浮標（球型或棒型），請到商店購買。' : '手竿要搭配短浮標、長浮標或高感度浮標。';
+    if (p.mode !== 'lure' && !floatFits(S.equip.float, S.equip.rod)) return rod.kind === 'cast' ? '投竿要搭配投竿專用浮標（球型或棒型），請到商店購買。' : rod.code === 'SR' ? '5 尺手竿要搭配小物浮標，請到商店購買。' : '手竿要搭配小胖浮標、短浮標、長浮標或高感度浮標。';
     if (p.mode === 'lure' && !(b && b.lure && S.owned.lure.includes(S.equip.bait))) return '請先裝備假餌（可在商店購買）。';
     if (p.mode !== 'lure' && (!b || b.lure)) return '請先裝備魚餌。';
     if (!baitFits(S.equip.bait, S.equip.rod)) return `${baitName(S.equip.bait)}不適用${rod.name}（適用：${b.rods.join('、')}）。`;
@@ -2449,7 +2543,7 @@ const pond = {
     water.ripple(pt.x, pt.y, 1.1); this.addSplash(pt.x, pt.y, pt.f * 1.1, .8); audio.plop();
     if (this.isLure()) { this.act = { seq: 'toReel', t: 0 }; this.lure = { x: to.x, z: to.z, depth: 0, v: 0, wob: 0, amp: 0, interest: 0, t: 0, chase: null, wakeT: 0, popT: 0, trail: [], bub: [] }; this.setState('lure'); }
     else {
-      this.float = { x: to.x, z: to.z, sink: 0, dip: 0, settle: 1, nib: 0 };
+      this.float = { x: to.x, z: to.z, x0: to.x, z0: to.z, sink: 0, dip: 0, settle: 1, full: false };
       this.setState('wait');
       this.planApproach();
     }
@@ -2471,23 +2565,57 @@ const pond = {
     if (log.length >= 12 || Math.random() > .15) return false;
     log.push(now); return true;
   },
-  planApproach() {
-    const delay = rnd(2.5, 8);
+  planApproach(delay) {
+    delay = delay ?? rnd(2.5, 8);
     const ch = this.pickSpecies();
     const ang = rnd(0, Math.PI * 2);
-    this.approach = { sp: ch.sp, golden: ch.golden, t: -delay, x: this.float.x + Math.cos(ang) * 3.2, z: this.float.z + Math.sin(ang) * 2.4 + 1, nibbles: rint(0, 3), phase: 'come', pt: 0, heading: 0, alpha: 0, biteT: 0 };
-    // ambient fish passing far away for life in the pond
-    if (Math.random() < .7) this.shadows.push({ sp: pick(this.p.fish), x: this.wx + rnd(-6, 6), z: rnd(5, 14), h: rnd(0, Math.PI * 2), v: rnd(.35, .7), life: rnd(8, 14), age: 0, len: 0 });
+    // the fish's size is known before it bites: the float shows the signal of this size of this fish (數值表 魚訊)
+    const len = this.rollLen(ch.sp);
+    const text = signText(ch.sp, len, S.equip.float);
+    this.approach = { sp: ch.sp, golden: ch.golden, len, text, t: -delay, x: this.float.x + Math.cos(ang) * 3.2, z: this.float.z + Math.sin(ang) * 2.4 + 1, phase: 'come', pt: 0, heading: 0, alpha: 0 };
+  },
+  // ---------- the pond's fish, swimming about (only to look at: the one that bites is the approach fish)
+  ambCount() { return Math.min(30, Math.round(18 + (LW / 720 - 1) * 6)); },
+  ambSpan() { return 5.2 * Math.max(1, LW / 720 * .8); },
+  newAmb(anywhere) {
+    const sp = pick(this.p.fish), F = FISH[sp], span = this.ambSpan(), side = Math.random() < .5 ? -1 : 1;
+    return { sp, x: this.wx + (anywhere ? rnd(-span, span) : side * (span + 1)), z: 3.4 + 12.6 * Math.pow(Math.random(), 1.8), h: anywhere ? rnd(0, 6.28) : (side > 0 ? Math.PI : 0) + rnd(-.5, .5),
+      v: 0, vt: rnd(.25, .5) * F.speed, len: lerp(F.min, F.max, Math.pow(Math.random(), 1.6)), d: rnd(.12, .6), ph: rnd(0, 30), turn: rnd(-.4, .4), tt: rnd(1, 5), age: anywhere ? 3 : 0 };
+  },
+  updateAmb(dt) {
+    if (!this.amb) return;
+    const span = this.ambSpan(), F = this.fish, a = this.approach, fl = this.float, L = this.lure;
+    for (const m of this.amb) {
+      m.age += dt; m.tt -= dt;
+      if (m.tt <= 0) {   // a new mood: cruise on, stop and hang there, or a quick dart
+        const r = Math.random(), sp = FISH[m.sp].speed;
+        if (r < .55) { m.vt = rnd(.25, .55) * sp; m.tt = rnd(2.5, 6); m.turn = rnd(-.45, .45); }
+        else if (r < .85) { m.vt = rnd(0, .06); m.tt = rnd(1, 3.2); m.turn = rnd(-.15, .15); }
+        else { m.vt = rnd(1.1, 1.8) * sp; m.tt = rnd(.4, .8); m.turn = rnd(-1.4, 1.4); }
+      }
+      m.h += (m.turn + Math.sin(this.t * .7 + m.ph) * .25) * dt;
+      const rx = m.x - this.wx;
+      // stay in the water in front of the angler
+      if (rx < -span || rx > span || m.z < 3.2 || m.z > 17) { const want = Math.atan2(9.5 - m.z, -rx); let dh = Math.atan2(Math.sin(want - m.h), Math.cos(want - m.h)); m.h += clamp(dh, -dt * 1.6, dt * 1.6); }
+      // keep clear of the hooked fish, the one at the bait and the float / lure: they must stand out
+      const away = (x, z, r, k) => { const dx = rx - x, dz = m.z - z, d = Math.hypot(dx, dz); if (d < r) { const want = Math.atan2(dz, dx); let dh = Math.atan2(Math.sin(want - m.h), Math.cos(want - m.h)); m.h += clamp(dh, -dt * 4, dt * 4); m.vt = Math.max(m.vt, k * FISH[m.sp].speed); m.tt = Math.max(m.tt, .6); } };
+      if (F) away(F.x, F.z, 2.6, 1.6);
+      if (a && a.t > 0) away(a.x, a.z, 1.5, .7);
+      if (fl) away(fl.x, fl.z, 1.1, .5);
+      if (L) away(L.x, L.z, 1.4, .8);
+      m.v = lerp(m.v, m.vt, clamp(dt * 2.5, 0, 1));
+      m.x += Math.cos(m.h) * m.v * dt; m.z += Math.sin(m.h) * m.v * dt;
+      if (Math.abs(rx) > span + 4) Object.assign(m, this.newAmb(false));   // the angler walked away: a new fish swims in from the side
+    }
   },
   updateWait(dt) {
     const f = this.float; if (!f) return;
     f.settle = Math.max(0, f.settle - dt * 1.2);
     f.dip = lerp(f.dip, 0, dt * 6);
-    const a = this.approach; if (!a) return;
+    const a = this.approach; if (!a) { f.sink = lerp(f.sink, 0, dt * 4); f.full = false; return; }
     a.t += dt;
-    if (a.t < 0) return;
+    if (a.t < 0) { f.sink = lerp(f.sink, 0, dt * 4); f.full = false; return; }
     const sp = FISH[a.sp];
-    const sens = FLOATS[S.equip.float].sens;   // 0 short: only float/sink, 1 long, 2 high sensitivity
     const dx = f.x - a.x, dz = f.z - a.z, d = Math.hypot(dx, dz);
     a.alpha = Math.min(.55, a.alpha + dt * .3);
     if (a.phase === 'come') {
@@ -2496,46 +2624,70 @@ const pond = {
       const v = .5 * sp.speed * (.45 + .55 * Math.max(0, Math.sin(a.t * 2.3)));
       a.spd = v;
       a.x += Math.cos(a.heading) * v * dt; a.z += Math.sin(a.heading) * v * dt;
-      if (d < .35) { a.phase = 'nibble'; a.pt = 0; }
-    } else if (a.phase === 'nibble') {
-      a.pt += dt;
-      a.x += (f.x - .12 + Math.sin(a.t * 5) * .05 - a.x) * dt * 2; a.z += (f.z + .18 - a.z) * dt * 2; a.spd = .25;
-      if (a.pt > rnd(.6, 1.4)) {
-        a.pt = 0;
-        if (a.nibbles > 0) { a.nibbles--; if (sens > 0) { f.dip = .2 + .2 * sens; const pt = proj(f.x, f.z); water.ripple(pt.x, pt.y, .1 + .1 * sens); audio.tone(300, .05, 'sine', .08); } }
-        else {
-          a.phase = 'bite'; a.biteT = 0;
-          // 日鯽 sips the bait: only a high-sensitivity float shows it clearly
-          a.subtle = a.sp === 'crucian' && sens < 2;
-          f.dip = a.subtle ? .45 : 1; const pt = proj(f.x, f.z); water.ripple(pt.x, pt.y, a.subtle ? .3 : .75); audio.bite();
-          this.banner = { k: 'get', t: 0 }; try { navigator.vibrate && navigator.vibrate(60); } catch (e) {}
-        }
+      if (d < .35) {
+        // at the bait: play this fish's float signal from the table
+        a.phase = 'sign'; a.seg = signTimeline(parseSign(a.text)); a.si = 0; a.st = 0; a.from = f.sink; a.hadFull = false;
+        a.dragDir = rnd(0, 1) < .5 ? -1 : 1;
       }
-    } else if (a.phase === 'bite') {
-      a.biteT += dt; f.sink = Math.min(a.subtle ? .35 : 1, f.sink + dt * 4);
-      if (a.subtle) f.dip = .35 + .15 * Math.sin(a.biteT * 14);
-      if (a.biteT > BITE_WINDOW) { a.phase = 'leave'; a.pt = 0; f.sink = 0; this.banner = null; say('魚吃掉餌溜走了…'); const pt = proj(f.x, f.z); water.ripple(pt.x, pt.y, .5); }
+    } else if (a.phase === 'sign') {
+      // the fish stays at the bait while it works the float
+      a.x += (f.x - .12 + Math.sin(a.t * 5) * .05 - a.x) * dt * 2; a.z += (f.z + .18 - a.z) * dt * 2; a.spd = .25;
+      const g = a.seg[a.si];
+      if (!g) { this.signDone(a); return; }
+      if (a.st === 0 && g.tick) {   // each move down shows on the water
+        const pt = proj(f.x, f.z);
+        if (g.tick === 3) { water.ripple(pt.x, pt.y, .55); audio.bite(); f.dip = .6; }
+        else { water.ripple(pt.x, pt.y, g.tick === 2 ? .22 : .1); audio.tone(g.tick === 2 ? 260 : 320, .05, 'sine', .06); f.dip = g.tick === 2 ? .35 : .2; }
+      }
+      a.st += dt;
+      const q = clamp(a.st / Math.max(.01, g.dur), 0, 1), e = q * q * (3 - 2 * q);
+      f.sink = lerp(a.from, g.to, e);
+      // 拖走: the fish swims off with the float under the water
+      if (g.drag) { f.x += Math.cos(a.heading + a.dragDir * .9) * .55 * dt; f.z += .35 * dt; a.x = f.x; a.z = f.z; }
+      if (q >= 1) { a.si++; a.st = 0; a.from = f.sink; }
     } else if (a.phase === 'leave') {
       a.pt += dt; a.heading += dt * .2;
       a.x += Math.cos(a.heading + Math.PI) * 1.2 * dt; a.z += Math.sin(a.heading + Math.PI) * 1.2 * dt; a.alpha = Math.max(0, .55 - a.pt * .4);
+      f.sink = lerp(f.sink, 0, dt * 4);
       if (a.pt > 2) {
-        // the bait is gone: reel in to cast again
-        say('餌被吃掉了，收竿重新拋投'); this.retrieve();
+        // it ate the bait (the float went all the way under and nobody struck): reel in for new bait
+        if (a.ate) { say('餌被吃掉了，收竿重新拋投'); this.retrieve(); }
+        else this.planApproach(rnd(2, 6));   // it only nibbled: the bait is still on, another fish comes
       }
     }
+    f.full = f.sink >= 1;   // 全沉: the whole float is under the water
+    if (f.full && a.phase === 'sign') a.hadFull = true;
+  },
+  signDone(a) {
+    a.phase = 'leave'; a.pt = 0; a.ate = a.hadFull;
+    if (a.ate) say('魚把餌吃掉溜走了…');
   },
   strike() { // player taps 揚竿
-    const a = this.approach;
-    if (this.st === 'wait' && a && a.phase === 'bite') {
-      if (Math.random() < HOOK_RATE) { this.hook(a.sp, null, a.golden); return; }
-      say('揚竿了，可惜沒鉤到！'); audio.lose();
-    } else if (this.st === 'wait' && a && a.phase === 'nibble') say('太早揚竿，魚被嚇跑了！');
-    if (this.lureStrike) {
-      const ls = this.lureStrike; this.lureStrike = null;
-      if (Math.random() < HOOK_RATE) { this.hook(ls.sp, { x: ls.x, z: ls.z }, ls.golden); return; }
-      say('揚竿了，可惜沒鉤到！'); audio.lose();
+    const a = this.approach, f = this.float;
+    if (this.st === 'wait') {
+      // 中魚: only while the float is all the way under (全沉), and then 50/50
+      if (f && f.full && a && a.phase === 'sign') {
+        if (Math.random() < HOOK_RATE) {
+          this.hook(a.sp, f ? { x: f.x, z: f.z } : null, a.golden, a.len);
+          if (!this.banner || this.banner.k !== 'gold') this.banner = { k: 'get', t: 0, hooked: true };
+          audio.bite(); return;
+        }
+        say('揚竿了，可惜沒鉤到！'); audio.lose();
+      } else if (a && a.phase === 'sign') say('浮標還沒整個沉下去，太早揚竿，魚被嚇跑了！');
+      else say('沒有魚訊，揚竿收線。');
+      this.retrieve(); return;
     }
-    this.retrieve();
+    // 路亞池: the fish has the lure; 揚竿 within 3 seconds, then 50/50
+    if (this.st === 'lure' && this.lureStrike) {
+      const ls = this.lureStrike; this.lureStrike = null;
+      if (Math.random() < HOOK_RATE) {
+        this.hook(ls.sp, { x: ls.x, z: ls.z }, ls.golden);
+        if (!this.banner || this.banner.k !== 'gold') this.banner = { k: 'get', t: 0, hooked: true };
+        audio.bite(); return;
+      }
+      say('揚竿了，可惜沒鉤到！繼續收線'); audio.lose();
+      const L = this.lure; if (L && L.chase) { L.chase.phase = 'leave'; L.chase.t = 0; L.interest = .3; }
+    }
   },
   retrieve() {
     const wasLure = this.st === 'lure';
@@ -2553,6 +2705,7 @@ const pond = {
     L.t += dt;
     // reeling pulls the lure in toward the rod; when the reel stops it slows down and sinks (a popper stays on top)
     L.v = lerp(L.v, this.reel * 1.6, clamp(dt * 5, 0, 1));
+    if (this.lureStrike) L.v = 0;   // a fish has it: the lure stops where it was taken
     const d = Math.hypot(L.x, L.z) || 1;
     if (L.v > .01) { L.x -= L.x / d * L.v * dt; L.z -= L.z / d * L.v * dt; }
     L.depth = top ? 0 : clamp(L.depth + (L.v > .2 ? -(L.v - .2) * .8 : .25) * dt, .12, 1);
@@ -2588,12 +2741,20 @@ const pond = {
         // some fish only follow and turn away; the rest strike once they are close and fired up
         if (L.interest < .18 || (!C.willBite && C.t > C.giveUp)) { C.phase = 'leave'; C.t = 0; L.interest = Math.min(L.interest, .35); }
         else if (C.willBite && dd < .55 && L.interest >= 1 && Math.random() < dt * 2.4) { this.lureHit(); return; }
+      } else if (C.phase === 'hold') {
+        // it has the lure and shakes it: 3 seconds to 揚竿, then it spits it out
+        const ls = this.lureStrike;
+        C.x = lerp(C.x, L.x + Math.sin(C.t * 9) * .08, clamp(dt * 8, 0, 1)); C.z = lerp(C.z, L.z + .35, clamp(dt * 8, 0, 1)); C.h += Math.sin(C.t * 11) * dt * 4; C.spd = 1.2;
+        if (ls && (ls.t += dt) > BITE_WINDOW) {
+          this.lureStrike = null; C.phase = 'leave'; C.t = 0; L.interest = .3;
+          say('魚吐掉路亞跑了，繼續收線'); const p2 = proj(L.x, L.z); water.ripple(p2.x, p2.y, .6);
+        } else if (Math.random() < dt * 2.2) { const p2 = proj(L.x, L.z); water.ripple(p2.x, p2.y, .35); this.addSplash(p2.x, p2.y, (.45 + p2.f) * .6, .6); }
       } else {
         C.h += dt * .8; C.x += Math.cos(C.h) * 1.4 * dt; C.z += Math.sin(C.h) * 1.4 * dt + dt * .6; C.alpha = Math.max(0, C.alpha - dt * .45);
         if (C.alpha <= 0) L.chase = null;
       }
     }
-    if (d < 1.35) { say('路亞收回來了，再拋一次吧！'); this.retrieve(); }
+    if (d < 1.35 && !this.lureStrike) { say('路亞收回來了，再拋一次吧！'); this.retrieve(); }
   },
   // a fish hits the lure: the water bursts; only a fish that is really hooked shows 「中魚」
   lureHit() {
@@ -2604,14 +2765,10 @@ const pond = {
     this.spray(pt.x, pt.y, 40, k * 1.5); audio.splash(.95); this.camShake = .35;
     this.burst = { x: L.x, z: L.z, t: 0 };
     try { navigator.vibrate && navigator.vibrate(80); } catch (e) {}
-    if (Math.random() < HOOK_RATE) {
-      this.hook(C.sp, { x: L.x, z: L.z }, C.golden);
-      if (!this.banner || this.banner.k !== 'gold') this.banner = { k: 'get', t: 0, hooked: true };
-      audio.bite();
-    } else {
-      C.phase = 'leave'; C.t = 0; C.h += Math.PI * .8; L.interest = .3; L.v *= .4;
-      say('魚撲空了！繼續收線');
-    }
+    // the fish has the lure: 揚竿 within 3 seconds (only in the 路亞池); the hook then holds half the time
+    C.phase = 'hold'; C.t = 0; L.v *= .3;
+    this.lureStrike = { sp: C.sp, x: L.x, z: L.z, golden: C.golden, t: 0 };
+    audio.bite();
   },
   // the lure: head toward the rod (down the screen), tail swinging side to side as it is reeled
   drawLureSprite(c, L, a) {
@@ -2661,12 +2818,16 @@ const pond = {
   },
 
   /* ----- fight (spec: 釣力值 P, 魚力值 F, 體力值 U, 承受力 S) ----- */
-  hook(spKey, at, golden) {
+  // size: within both the species' range and the rod's 魚體尺寸限制, skewed small (rare trophies)
+  rollLen(spKey) {
+    const sp = FISH[spKey], rod = this.rod();
+    const lo = Math.max(sp.min, rod.minCm || 0), hi = Math.max(lo, Math.min(sp.max, rod.maxCm)), r = Math.pow(Math.random(), 1.7);
+    return Math.round(lerp(lo, hi, r) * 10) / 10;
+  },
+  hook(spKey, at, golden, len0) {
     const sp = FISH[spKey], rod = this.rod();
     ensure(['anim:fight-' + spKey, 'anim:under-' + spKey, 'anim:land-' + spKey, 'anim:hang-' + spKey]);
-    // size: random up to what this rod can bring in, skewed small (rare trophies)
-    const hi = Math.min(sp.max, rod.maxCm), r = Math.pow(Math.random(), 1.7);
-    const len = Math.round(lerp(sp.min, Math.max(sp.min, hi), r) * 10) / 10;
+    const len = len0 || this.rollLen(spKey);
     const band = fishBand(spKey, len);
     const pos = at || (this.float ? { x: this.float.x, z: this.float.z } : { x: 0, z: 8 });
     const ln = LINES[S.equip.line], lifeLeft = ln.life ? (S.lineLife[S.equip.line] ?? ln.life) : 99;
@@ -2843,6 +3004,7 @@ const pond = {
       if (st === 'lure') audio.reelSet(this.reel > .05); }   // the reel's clicking while the lure comes in
     if (this.banner) { this.banner.t += dt; if (this.banner.t > (this.banner.k === 'gold' ? 2 : 1.4)) this.banner = null; }
     // ambient fish
+    this.updateAmb(dt);
     for (const s of this.shadows) { s.age += dt; s.h += Math.sin(this.t * .3 + s.z) * dt * .2; s.x += Math.cos(s.h) * s.v * dt; s.z += Math.sin(s.h) * s.v * dt; }
     this.shadows = this.shadows.filter(s => s.age < s.life && s.z > 2);
     for (const s of this.splashes) s.t += dt;
@@ -2998,12 +3160,22 @@ const pond = {
       const x = sc.cx - this.wx + f.ox + Math.sin(this.t * .9 + f.ph) * .2, z = sc.cz + f.oz + Math.cos(this.t * .7 + f.ph) * .15;
       this.fishUW(sc.sp, x, z, sc.h + Math.sin(this.t * 1.3 + f.ph) * .25, f.len, .55, this.t * 12 + f.ph, f.d);
     }
+    // the pond's fish, far ones first
+    if (this.amb) {
+      // drawn larger than true size and darker than the art (the fish art is close to the water's own colour), so the
+      // fish read through the moving surface as fish swimming below it
+      for (const m of this.amb.slice().sort((p, q) => q.z - p.z)) {
+        const tx = ambTex(m.sp); if (!tx) continue;
+        const fade = Math.min(1, m.age / 1.5) * (1 - m.d * .35);
+        this.fishUW(m.sp, m.x - this.wx, m.z, m.h, clamp(m.len, 20, 70) * 2.2, fade, this.t * (5 + m.v * 16) + m.ph, m.d * .5, uwx, 1, tx);
+      }
+    }
     for (const s of this.shadows) {
       const a = Math.min(1, s.age / 2, (s.life - s.age) / 2) * .6;
       this.fishUW(s.sp, s.x - this.wx, s.z, s.h, s.len || (FISH[s.sp].min + FISH[s.sp].max) / 2, a, this.t * 9, .55);
     }
     const a = this.approach;
-    if (a && a.t > 0 && this.st === 'wait') this.fishUW(a.sp, a.x, a.z, a.heading, (FISH[a.sp].min + FISH[a.sp].max) * .55, Math.min(1, a.alpha * 1.8), this.t * (6 + (a.spd || .4) * 14), a.phase === 'bite' ? .1 : .3);
+    if (a && a.t > 0 && this.st === 'wait') this.fishUW(a.sp, a.x, a.z, a.heading, Math.max(a.len || (FISH[a.sp].min + FISH[a.sp].max) * .55, 20) * 1.6, Math.min(1, a.alpha * 1.8), this.t * (6 + (a.spd || .4) * 14), a.phase === 'sign' ? .15 : .3, uwx, 3);   // the fish at the bait: in its own colours, solid
     const F = this.fish;
     if (F && (this.st === 'fight' || this.st === 'hookset') && !(F.jump && F.jump.full)) {
       if (F.golden) { const pt = proj(F.x, F.z); c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(pt.x, pt.y, 4, pt.x, pt.y, 90 * pt.f); g.addColorStop(0, 'rgba(255,215,80,.55)'); g.addColorStop(1, 'rgba(255,200,40,0)'); c.fillStyle = g; c.fillRect(pt.x - 100, pt.y - 100, 200, 200); c.restore(); }
@@ -3026,7 +3198,7 @@ const pond = {
     const pt = proj(F.x, F.z), s = this.fishScale(F.sp, F.len, pt.f), half = ((FISH_ART[F.sp] || {}).bodyF || 180) * .5 * s;
     return { x: pt.x + Math.cos(F.h) * half, y: pt.y - Math.sin(F.h) * .55 * half };
   },
-  fishUW(sp, x, z, h, len, alpha, animT, depth = .4, c = uwx) {
+  fishUW(sp, x, z, h, len, alpha, animT, depth = .4, c = uwx, passes = 1, tex = null) {
     const pt = proj(x, z); if (pt.y < HZ + 4) return;
     const m = A.man.anim['fight-' + sp]; if (!m || !A.tex['anim:fight-' + sp]) return;
     const sx = Math.cos(h), sy = -Math.sin(h) * .55;
@@ -3039,8 +3211,11 @@ const pond = {
       c.save(); c.globalAlpha = a0 * .3; c.fillStyle = '#062a24'; const off = (12 + depth * 40) * pt.f * 2;
       c.beginPath(); c.ellipse(pt.x + off * .35, pt.y + off, s * 52, s * 15, 0, 0, Math.PI * 2); c.fill(); c.restore();
     }
-    frame('fight-' + sp, k0 * per + fr, pt.x, pt.y, { ctx: c, s, a: a0 * (1 - w), ax: .5, ay: .55 });
-    if (w > .03) frame('fight-' + sp, k1 * per + fr, pt.x, pt.y, { ctx: c, s, a: a0 * w, ax: .5, ay: .55 });
+    // (the official fish art is about 40% opaque: extra passes stack it up to a solid fish)
+    for (let i = 0; i < passes; i++) {
+      frame('fight-' + sp, k0 * per + fr, pt.x, pt.y, { ctx: c, s, a: a0 * (1 - w), ax: .5, ay: .55, tex: tex && tex.c, tk: tex && tex.k });
+      if (w > .03) frame('fight-' + sp, k1 * per + fr, pt.x, pt.y, { ctx: c, s, a: a0 * w, ax: .5, ay: .55, tex: tex && tex.c, tk: tex && tex.k });
+    }
   },
   drawJump() {
     const F = this.fish; const J = F && F.jump; if (!J || this.view !== 'surface') return;
@@ -3076,13 +3251,13 @@ const pond = {
     const f = this.float; const pt = proj(f.x, f.z);
     const bob = Math.sin(this.t * 2.2) * 1.4 * pt.f + Math.sin(this.t * 3.7) * .7 * pt.f;
     const drop = f.settle > 0 ? -Math.sin(f.settle * Math.PI) * 12 * pt.f : 0;
-    return { x: pt.x, y: pt.y + bob + drop + f.dip * 14 * pt.f + f.sink * 60 * pt.f, f: pt.f, base: pt.y };
+    return { x: pt.x, y: pt.y + bob + drop + f.dip * 6 * pt.f, f: pt.f, base: pt.y };
   },
   drawFloat() {
     const f = this.float; const fs = this.floatScreen();
     const spr = FLOATS[S.equip.float].spr; const sz = uiSize(spr);
     const s = fs.f * 1.5; const h = sz.h * s;
-    const wl = FLOATS[S.equip.float].wl ?? .62, show = clamp(wl - f.sink * .7, 0, wl); // fraction of the float above the water
+    const wl = FLOATS[S.equip.float].wl ?? .62, show = clamp(wl * (1 - f.sink), 0, wl); // fraction of the float above the water (sink 1 = 全沉)
     if (show <= 0) return;
     ctx.save();
     ctx.beginPath(); ctx.rect(fs.x - 40, fs.base - h * 2, 80, h * 2 + 1.5 * s); ctx.clip();
@@ -3674,9 +3849,10 @@ const pond = {
     const WLy = iy + Math.min(IH * .7, Math.max(IH * .57, hh * wl + 40 * sc));
     const bob = Math.sin(this.t * 2.2) * 3 + Math.sin(this.t * 3.7) * 1.5;
     const drop = f.settle > 0 ? -Math.sin(f.settle * Math.PI) * 30 : 0;
-    const show = clamp(wl - f.sink * .7 - f.dip * .12, 0, wl);
+    const show = wl * (1 - f.sink);   // sink 1 = the whole float under (全沉); deeper keeps going down under the surface
     const sway = Math.sin(this.t * 1.3) * .03 + (f.dip > .05 ? Math.sin(this.t * 22) * .05 * f.dip : 0);
-    const top = WLy - hh * show + (bob + drop) * sc, cx = ix + IW / 2;
+    // 拖走: the float travels across the lens as the fish takes it away
+    const top = WLy - hh * show + (bob + drop) * sc, cx = ix + IW / 2 + clamp(((f.x - (f.x0 ?? f.x)) - (f.z - (f.z0 ?? f.z)) * .35) * 110 * sc, -IW * .38, IW * .38);
     const drawF = a => { ctx.save(); ctx.globalAlpha = A0 * a; ctx.translate(cx, WLy); ctx.rotate(sway); ui(key in A.man.ui ? key : 'lens/float-short', 0, top - WLy, { s: k, ax: .5, ay: 0 }); ctx.restore(); };
     // under the surface: seen through the water, dimmer and wavering
     ctx.save(); ctx.beginPath(); ctx.rect(ix, WLy, IW, IH); ctx.clip();
@@ -3713,7 +3889,6 @@ const pond = {
     // banners
     if (this.banner && this.banner.k === 'get' && this.view === 'surface' && (st !== 'hookset' || this.banner.hooked)) {
       const k = easeBack(clamp(this.banner.t / .3, 0, 1)); ui('fishing/get-fish', C, 520, { ax: .5, ay: .5, s: k, a: 1 - clamp((this.banner.t - 1.1) / .3, 0, 1) });
-      if (this.lureStrike || (this.approach && this.approach.phase === 'bite')) hint(`快按「揚竿」！（${Math.max(0, BITE_WINDOW - (this.lureStrike ? this.lureStrike.t : this.approach.biteT)).toFixed(1)} 秒）`, 600);
     }
     if (this.banner && this.banner.k === 'gold') {
       const k = easeBack(clamp(this.banner.t / .3, 0, 1)), a = 1 - clamp((this.banner.t - 1.6) / .4, 0, 1);
@@ -3770,16 +3945,19 @@ const pond = {
       if (!tk && btn('back3', 'fishing/button-back to lobby', 70, bb, { s: .9 }).click) this.retrieve();
       if (!tk && btn('catch2', 'fishing/button-catch', 190, bb, { s: .9 }).click) openModal(catchListModal());
       if (st === 'wait') {
-        const biting = this.approach && this.approach.phase === 'bite';
-        const pb = tk ? {} : btn('pull', 'fishing/button-pull', 600 + RS, LH - 73, { s: 1.05, glow: biting, glowColor: 'rgba(120,255,140,.95)' });
+        // no countdown and no glow: the float itself tells when (全沉), as the official tables describe
+        const pb = tk ? {} : btn('pull', 'fishing/button-pull', 600 + RS, LH - 73, { s: 1.05 });
         if (pb.click || (keys.Space && !this._spaceLatch)) this.strike();
         this._spaceLatch = keys.Space;
+        if (this.stT < 5 && !tk) { const lb = this.lensBox(), up = !S.lensOff && (this._lensA || 0) > .5; hint('看浮標：整個沉下去（全沉）時按「揚竿」', up ? lb.y0 + lb.FH + 36 : 452); }
       } else {
         this.drawReel(by - 70);
         if (this.lureStrike) {
+          // 路亞池: the fish has the lure, 3 seconds to strike
           const pb = btn('pull', 'fishing/button-pull', 600 + RS, LH - 73, { s: 1.05, glow: true, glowColor: 'rgba(120,255,140,.95)' });
-          if (pb.click || (keys.ArrowUp && !this._spaceLatch)) this.strike();
-          this._spaceLatch = keys.ArrowUp;
+          if (pb.click || ((keys.ArrowUp || keys.Space) && !this._spaceLatch)) this.strike();
+          this._spaceLatch = keys.ArrowUp || keys.Space;
+          hint(`魚咬住路亞了！3 秒內按「揚竿」（${Math.max(0, BITE_WINDOW - this.lureStrike.t).toFixed(1)} 秒）`, 335);
         } else {
           const L = this.lure, ideal = (BAITS[S.equip.bait] || {}).speed ?? .5;
           if (L && L.chase && L.chase.phase === 'chase') hint('有魚在追！保持速度繼續收線', 335);
@@ -3855,7 +4033,7 @@ const pond = {
   // the talk bar (官方 talk-inbox): who it goes to on the left, the field, the send key
   drawTalkBar() {
     if (!this.talkOpen) return;
-    if (!NET.canChat() || !['idle', 'wait'].includes(this.st) || (this.approach && this.approach.phase === 'bite')) { this.talkOpen = false; chatIn.blur(); return; }
+    if (!NET.canChat() || !['idle', 'wait'].includes(this.st) || (this.approach && this.approach.phase === 'sign')) { this.talkOpen = false; chatIn.blur(); return; }   // a fish at the bait: hands back on the rod
     const u = A.man.ui['talk/inbox'], s = Math.min(1.08, (LW - 24) / u.w), W = u.w * s, H = u.h * s;
     const x0 = (LW - W) / 2, y0 = LH - H - 6;
     ui('talk/inbox', x0, y0, { s });
@@ -4142,7 +4320,10 @@ function messageModal(msg, head = '提示') {
   return m;
 }
 // 小物池 (官方 2026-12-11 地圖按鈕): only what the official equipment sheets say so far
-const POND5_SOON = { id: 5, name: '小物池', soon: true, rules: ['限用 5 尺手竿 SR 及 0.2 號線。', '魚種：台灣石鮒、高體鰟鮍、史尼氏小䰾、蝦虎、沼蝦。', '萬能餌、青餌、福壽餌、地瓜等魚餌可釣小物。', '釣池場景與收費公布後開放。'] };
+// 數值表 2026-12-16 的小物池：解鎖等級 2、每丟一竿收銀幣 1 元。場景與三種小魚的美術到齊後開放
+const POND5_SOON = { id: 5, name: '小物池', soon: true, lv: 2, fee: { per: 'cast', cur: 's', amt: 1 },
+  fish: ['snyderi', 'rhodeus', 'tanakia', 'niloticus', 'tinfoil', 'rainbow', 'carp', 'tilapia', 'crucian'],
+  rules: ['本池限用小物竿釣組（5 尺手竿 SR、0.2 號線、小物浮標）。', '每丟一竿最低收銀幣 1 元，加注時若釣到魚可以乘倍。', '不限制使用誘餌，不限時間可以釣魚。', '魚種：史尼氏小䰾、高體鰟鮍、台灣石鮒、吉利慈鯛、泰國鯽、花羅漢、鯉魚、福壽魚、日鯽。', '場景與小魚美術到齊後開放。'] };
 function pondBoard(p) {
   const m = {
     draw() {
@@ -4308,10 +4489,10 @@ function shopModal() {
   const m = {
     tab: 'bait', sel: null, qty: 1, off: 0,
     list() {
-      if (m.tab === 'rod') return Object.entries(RODS).map(([k, v]) => ({ k, icon: 'tackle-icons/rods/' + k, name: v.name, price: v.price, owned: S.owned.rod.includes(k), desc: `${v.code}・拋投距離 ${v.cast}・釣線長 ${v.line}m・魚體 ${v.maxCm}cm 以下` }));
+      if (m.tab === 'rod') return Object.entries(RODS).map(([k, v]) => ({ k, icon: 'tackle-icons/rods/' + k, name: v.name, price: v.price, owned: S.owned.rod.includes(k), desc: `${v.code}・拋投距離 ${v.cast}・釣線長 ${v.line}m・魚體 ${v.minCm}~${v.maxCm}cm` }));
       if (m.tab === 'line') return Object.entries(LINES).sort((a, b) => parseFloat(a[0]) - parseFloat(b[0])).map(([k, v]) => ({ k, icon: lineIcon(k), name: v.name, price: v.price, owned: S.owned.line.includes(k), desc: `承受力 ${v.S}・生命值 ${v.life || '無限'}・適用 ${Object.keys(v.fits).map(rodLabel).join('、')}` }));
-      if (m.tab === 'float') return Object.entries(FLOATS).filter(([k, v]) => !v.starter).map(([k, v]) => ({ k, icon: 'tackle-icons/floats/' + k, name: v.name, price: v.price, owned: S.owned.float.includes(k), desc: (v.kind === 'cast' ? '投竿專用・' : '手竿用・') + ['敏感度低，只有浮與下沉', '敏感度中等，適合各種草食魚', '敏感度高，鯽魚吸食也看得清楚'][v.sens] }));
-      return Object.entries(BAITS).map(([k, v]) => ({ k, icon: 'tackle-icons/baits/' + k, name: baitName(k), price: v.price, lure: !!v.lure, owned: v.lure ? S.owned.lure.includes(k) : false, count: S.bait[k] || 0,
+      if (m.tab === 'float') return Object.entries(FLOATS).filter(([k, v]) => !v.starter).map(([k, v]) => ({ k, icon: 'tackle-icons/floats/' + k, name: v.name, price: v.price, owned: S.owned.float.includes(k), desc: '適用 ' + v.rods.map(rodLabel).join('、') + '・' + v.desc }));
+      return Object.entries(BAITS).filter(([k, v]) => !v.noSale).map(([k, v]) => ({ k, icon: 'tackle-icons/baits/' + k, name: baitName(k), price: v.price, lure: !!v.lure, owned: v.lure ? S.owned.lure.includes(k) : false, count: S.bait[k] || 0,
         // 釣獲率: only the fish this bait's rods can meet (a pond that allows that rod kind)
         desc: (v.lure ? '假餌，可重複使用・' : '一包 10 份・') + '適用 ' + v.rods.map(rodLabel).join('、') + '・' + Object.entries(v.rates).filter(([sp]) => PONDS.some(p => p.fish.includes(sp) && v.rods.some(r => p.rods.includes(RODS[RODS_BY_CODE[r]] ? RODS[RODS_BY_CODE[r]].kind : 'pole')))).sort((a, b) => b[1] - a[1]).map(([sp, r]) => FISH[sp].name + r + '%').join(' ') }));
     },
