@@ -3755,21 +3755,24 @@ const pond = {
   // dock map, walk arrows, back-to-me and chat
   drawDockUI() {
     const st = this.st;
-    // dock map: everyone's spot, my spot, and what the camera sees
-    const mx0 = 150, mw = 340, my = 214;
-    const X = wx => mx0 + (wx - DOCK[0]) / (DOCK[1] - DOCK[0]) * mw;
-    const mr = { x: mx0 - 14, y: my - 18, w: mw + 28, h: 36 };
-    ctx.save(); roundRect(mr.x, mr.y, mr.w, mr.h, 18); ctx.fillStyle = 'rgba(4,34,46,.62)'; ctx.fill();
-    ctx.fillStyle = 'rgba(190,140,80,.85)'; ctx.fillRect(mx0, my - 3, mw, 6);
-    const vw = LW / 300 / (DOCK[1] - DOCK[0]) * mw;
-    roundRect(X(this.camW) - vw / 2, my - 13, vw, 26, 8); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2; ctx.stroke();
-    for (const { pe, x } of this.dockPeers()) { ctx.fillStyle = NET.friends[pe.peer] ? '#7dff9a' : '#e9fffb'; ctx.beginPath(); ctx.arc(X(x), my, 6, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = '#ffd24a'; ctx.beginPath(); ctx.arc(X(this.wx), my, 8, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#5a3a00'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.restore();
-    const mh = hit('dockmap', mr);
-    if (mh.held && ['idle', 'wait', 'lure'].includes(st)) { this.camW = DOCK[0] + clamp((P.x - mx0) / mw, 0, 1) * (DOCK[1] - DOCK[0]); this.follow = false; }
-    const n = this.dockPeers().length;
-    text(n ? `碼頭上還有 ${n} 位釣友・拖曳水面看看` : '拖曳水面可以沿著碼頭看', 320, my + 34, { size: 17, weight: 700, align: 'center', color: 'rgba(235,255,255,.85)', stroke: 'rgba(0,30,40,.6)', sw: 4 });
+    // dock map: everyone's spot, my spot, and what the camera sees (not while fighting: the camera stays on the fish then,
+    // and the fight HUD's numbers sit there, as in the official screen)
+    if (['idle', 'wait', 'lure'].includes(st)) {
+      const mx0 = 150, mw = 340, my = 214;
+      const X = wx => mx0 + (wx - DOCK[0]) / (DOCK[1] - DOCK[0]) * mw;
+      const mr = { x: mx0 - 14, y: my - 18, w: mw + 28, h: 36 };
+      ctx.save(); roundRect(mr.x, mr.y, mr.w, mr.h, 18); ctx.fillStyle = 'rgba(4,34,46,.62)'; ctx.fill();
+      ctx.fillStyle = 'rgba(190,140,80,.85)'; ctx.fillRect(mx0, my - 3, mw, 6);
+      const vw = LW / 300 / (DOCK[1] - DOCK[0]) * mw;
+      roundRect(X(this.camW) - vw / 2, my - 13, vw, 26, 8); ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = 2; ctx.stroke();
+      for (const { pe, x } of this.dockPeers()) { ctx.fillStyle = NET.friends[pe.peer] ? '#7dff9a' : '#e9fffb'; ctx.beginPath(); ctx.arc(X(x), my, 6, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = '#ffd24a'; ctx.beginPath(); ctx.arc(X(this.wx), my, 8, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#5a3a00'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.restore();
+      const mh = hit('dockmap', mr);
+      if (mh.held && ['idle', 'wait', 'lure'].includes(st)) { this.camW = DOCK[0] + clamp((P.x - mx0) / mw, 0, 1) * (DOCK[1] - DOCK[0]); this.follow = false; }
+      const n = this.dockPeers().length;
+      text(n ? `碼頭上還有 ${n} 位釣友・拖曳水面看看` : '拖曳水面可以沿著碼頭看', 320, my + 34, { size: 17, weight: 700, align: 'center', color: 'rgba(235,255,255,.85)', stroke: 'rgba(0,30,40,.6)', sw: 4 });
+    }
     if (Math.abs(this.camW - this.wx) > .35 && !this.follow) {
       if (textBtn('backme', '回到自己', 360 + (LANDSCAPE() ? 0 : 0), 290, 160, 46, { size: 22, colors: ['#ffd76a', '#e09a1a'], edge: '#7a4a00' }).click) this.follow = true;
     }
@@ -4117,34 +4120,37 @@ const pond = {
     drawHead(S.char, 64, 66, 52);
     const T = this.line.Td;
     const warn = T > .82;
-    ui('fighting-top-UI/fish-UI-life_warring-base', 128, 44);
-    ui('fighting-top-UI/my-UI-warring', 129, 45, { crop: clamp(T, 0, 1) });
-    ui(warn && Math.sin(this.t * 20) > 0 ? 'fighting-top-UI/my-UI-warring-icon-light' : 'fighting-top-UI/my-UI-warring-icon', 112, 52, { ax: .5, ay: .5 });
-    ui('fighting-top-UI/fish-UI-power-base', 120, 72);
-    ui('fighting-top-UI/my-UI-power', 127, 79, { crop: (this.P || 0) / 100 });
+    // (官方畫面：兩條細條在 y 80、粗條在 y 96，閃電和愛心在靠中間的那一頭)
+    const BY = 79, PY = 95;
+    ui('fighting-top-UI/fish-UI-life_warring-base', 128, BY);
+    ui('fighting-top-UI/my-UI-warring', 129, BY + 1, { crop: clamp(T, 0, 1) });
+    ui('fighting-top-UI/fish-UI-power-base', 120, PY);
+    ui('fighting-top-UI/my-UI-power', 127, PY + 7, { crop: (this.P || 0) / 100 });
+    ui(warn && Math.sin(this.t * 20) > 0 ? 'fighting-top-UI/my-UI-warring-icon-light' : 'fighting-top-UI/my-UI-warring-icon', 128 + 172, BY + 8, { ax: .5, ay: .5 });
     // right: fish
     if (F) {
       ui('fighting-top-UI/head-base-UI', LW - 6, 8, { s: .95, ax: 1, flip: true });
       const info = A.man.meta.species[F.sp];
-      ctx.save(); ctx.beginPath(); ctx.arc(LW - 64, 66, 52, 0, Math.PI * 2); ctx.clip();
-      ui(info.head, LW - 64, 66, { ax: .5, ay: .5, s: .72 }); ctx.restore();
-      ui('fighting-top-UI/fish-UI-life_warring-base', LW - 128, 44, { ax: 1 });
+      ui('fighting-top-UI/fish-UI-life_warring-base', LW - 128, BY, { ax: 1 });
       const ls = uiSize('fighting-top-UI/fish-UI-life');
-      ui('fighting-top-UI/fish-UI-life', LW - 129 - ls.w, 45, { crop: F.life });
-      ui('fighting-top-UI/fish-UI-life-icon', LW - 112, 52, { ax: .5, ay: .5 });
-      ui('fighting-top-UI/fish-UI-power-base', LW - 120, 72, { ax: 1 });
+      ui('fighting-top-UI/fish-UI-life', LW - 129 - ls.w, BY + 1, { crop: F.life });
+      ui('fighting-top-UI/fish-UI-power-base', LW - 120, PY, { ax: 1 });
       const ps = uiSize('fighting-top-UI/fish-UI-power');
       const fp = clamp(F.F / Math.max(1, F.Fmax), 0, 1);
-      ui('fighting-top-UI/fish-UI-power', LW - 127 - ps.w, 79, { crop: fp });
+      ui('fighting-top-UI/fish-UI-power', LW - 127 - ps.w, PY + 7, { crop: fp });
+      ui('fighting-top-UI/fish-UI-life-icon', LW - 128 - 172, BY + 8, { ax: .5, ay: .5 });
+      // 魚頭（官方 2026-12-16 fish-heads.rar）：每張都是同一個 151×154 畫布，照官方畫面以原尺寸畫、不裁成圓形，
+      // 畫布左上角固定在圓框中心左 101、上 61 的位置，所以每種魚都一樣大、對在同一個地方，嘴巴從圓框左邊探出來
+      if (info && info.head) ui(info.head, LW - 64 - 101, 66 - 61, { s: 1 });
       if (F.angry > 0) frame('angry', this.t * 24, LW - 64, 66, { s: .62, a: Math.min(1, F.angry * 2) });
-      text((F.golden ? '采金 ' : '') + FISH[F.sp].name, LW - 128, 128, { size: 22, align: 'right', weight: 900, stroke: '#00263a', color: F.golden ? '#ffd24a' : '#ffe9a0' });
+      text((F.golden ? '采金 ' : '') + FISH[F.sp].name, LW - 128, 162, { size: 22, align: 'right', weight: 900, stroke: '#00263a', color: F.golden ? '#ffd24a' : '#ffe9a0' });
       // spec values, small: 釣力 P / 魚力 F / 承受力 S
-      text(`釣力 ${Math.round(this.P || 0)}　魚力 ${Math.round(F.F)}　承受力 ${LINES[S.equip.line].S}`, LW / 2, 166, { size: 17, align: 'center', weight: 700, color: '#e9fbff', stroke: '#063247', sw: 4 });
+      text(`釣力 ${Math.round(this.P || 0)}　魚力 ${Math.round(F.F)}　承受力 ${LINES[S.equip.line].S}`, LW / 2, 190, { size: 17, align: 'center', weight: 700, color: '#e9fbff', stroke: '#063247', sw: 4 });
     }
     // distance
     const dist = Math.max(0, Math.ceil(this.line.L));
-    digits('fighting-top-UI/distance-number-', String(dist).padStart(2, '0'), LW / 2, 92, { align: 'center', s: .95 });
-    text('公尺', LW / 2, 136, { size: 18, align: 'center', weight: 700, color: '#e9fbff', stroke: '#063247' });
+    digits('fighting-top-UI/distance-number-', String(dist).padStart(2, '0'), LW / 2, 114, { align: 'center', s: .95 });   // between the two thick bars, as in the official screen
+    text('公尺', LW / 2, 160, { size: 18, align: 'center', weight: 700, color: '#e9fbff', stroke: '#063247' });
     // clock
     const d = new Date(); const hhmm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
     digits('fishing/time-number-', hhmm, LW / 2, 30, { align: 'center', s: .7 });
