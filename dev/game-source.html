@@ -334,7 +334,7 @@ function freshSave() {
     lineLife: {}, stats: { kg: 0, pond: {}, day: { d: '', kg: 0 }, goldFish: 0 }, firsts: {}, done: {}, streak: { last: '', n: 0, weeks: 0 },
     epw: { k: '', v: 0 }, epm: { k: '', v: 0 },
     records: {}, today: { date: today(), list: [] }, lastLogin: '', bet: {}, totalCaught: 0, sound: true,
-    char: 'girl', uw: true, blocked: {}, gifts: { date: today(), n: 0 },
+    char: 'giloria', uw: true, blocked: {}, gifts: { date: today(), n: 0 },
   };
 }
 let S = freshSave();
@@ -364,6 +364,9 @@ function migrateSave() {
   if (!own.line.includes(S.equip.line)) S.equip.line = '2';
   if (!own.float.includes(S.equip.float)) S.equip.float = 'ball';
   if (!BAITS[S.equip.bait]) S.equip.bait = '萬能餌';
+  // 2026-12-19：五位角色。舊存檔的男主角 = 強森、女主角 = 格羅麗亞；已經玩過的帳號視為選好了，新玩家先到選角畫面（選定後不能更換）
+  S.char = charId(S.char);
+  if (typeof S.charPicked !== 'boolean') S.charPicked = !!(S.totalCaught > 0 || S.ep > 0 || (S.name && S.name !== '神釣手' && !String(S.name).startsWith('訪客')));
 }
 // A cloud save is a JSON string. A save edited by hand in the Firebase console can come back as an object
 // (RTDB turns arrays into objects), so accept both and repair the shape; the next save writes a string again.
@@ -791,7 +794,7 @@ const NET = {
   },
   presenceState() {
     const r2 = v => Math.round(v * 100) / 100;
-    const pr = { n: S.name, lv: LV(), p: scene === pond && pond.p ? pond.p.id : 0, st: scene === pond ? pond.st : scene === catchScene ? 'catch' : scene === titleScene ? 'title' : 'lobby', f: null, h: null, T: 0, sp: null, em: this.em, c: S.char === 'boy' ? 'b' : 'g' };
+    const pr = { n: S.name, lv: LV(), p: scene === pond && pond.p ? pond.p.id : 0, st: scene === pond ? pond.st : scene === catchScene ? 'catch' : scene === titleScene ? 'title' : 'lobby', f: null, h: null, T: 0, sp: null, em: this.em, c: charId(S.char) };
     if (scene === pond) {
       pr.x = r2(pond.wx); pr.w = pond.walk.dir || 0; pr.r = pond.rod().code;
       if (pond.float && pond.st === 'wait') pr.f = [r2(pond.float.x), r2(pond.float.z), pond.float.sink > .3 ? 1 : 0];
@@ -916,7 +919,7 @@ const NET = {
     for (const [k, len] of Object.entries(S.records)) { const f = FISH[k]; if (!f) continue; const rel = (len - f.min) / (f.max - f.min) + f.max / 100; if (rel > bestRel) { bestRel = rel; bestSp = k; bestLen = len; } }
     const w = weekKey(), mo = monthKey();
     return { n: S.name, lv: LV(), ep: Math.floor(S.ep), total: S.totalCaught | 0, bestSp: bestSp || '', bestLen, at: Date.now(),
-      wk: w, wep: S.epw.k === w ? Math.floor(S.epw.v) : 0, mo, mep: S.epm.k === mo ? Math.floor(S.epm.v) : 0, c: S.char === 'boy' ? 'b' : 'g' };
+      wk: w, wep: S.epw.k === w ? Math.floor(S.epw.v) : 0, mo, mep: S.epm.k === mo ? Math.floor(S.epm.v) : 0, c: charId(S.char) };
   },
   // 釣獲最大的紀錄魚: server-wide record per species
   checkRecord(r) {
@@ -1450,7 +1453,7 @@ const COINFX = {
 function hudTop(o = {}) {
   const y0 = 10;
   ui('top-UI/girl-head-panel', 4, y0, { s: .9 });
-  if (hit('acct', { x: 4, y: y0, w: 140, h: 150 }, o.layer ?? 0).click) openModal(NET.mode === 'fire' && FB.user ? accountModal() : charModal());
+  if (hit('acct', { x: 4, y: y0, w: 140, h: 150 }, o.layer ?? 0).click) openModal(NET.mode === 'fire' && FB.user ? accountModal() : charInfoModal());
   drawHead(S.char, 4 + 74 * .9, y0 + 82 * .9, 66 * .9);
   // level arc + ball
   const lv = LV(), e0 = epForLv(lv), e1 = epForLv(lv + 1), prog = clamp((S.ep - e0) / Math.max(1, e1 - e0), 0, 1);
@@ -1536,7 +1539,7 @@ const titleScene = {
       const pulse = .6 + .4 * Math.sin(this.t * 4);
       text('點擊畫面開始釣魚', 360, 1010, { size: 36, weight: 900, align: 'center', color: '#fff', stroke: '#0b3d63', sw: 8, a: .55 + pulse * .45 });
       const h = hit('start', { x: -PX, y: 0, w: LW, h: LH });
-      if (h.click) go(lobbyScene);
+      if (h.click) goHome();
     }
     this.drawRest();
   },
@@ -1547,6 +1550,105 @@ const titleScene = {
   },
 };
 
+
+/* =====================================================================
+   SCENE: 選擇新角色 (官方 2026-12-19 select.rar) — only for a new player; the choice is final
+   ===================================================================== */
+// where a player lands after signing in: a player who has not chosen a character yet picks one first
+function goHome() { go(S.charPicked ? lobbyScene : charSelectScene); }
+const SEL_CARDS = [   // top-left corners in the 720x1280 design (official layout), drawn in this order
+  { id: 'johnson', n: 1, x: 18, y: 258 }, { id: 'giloria', n: 2, x: 205, y: 258 }, { id: 'anthony', n: 3, x: 460, y: 258 },
+  { id: 'ruolan', n: 4, x: 116, y: 668 }, { id: 'kaori', n: 5, x: 363, y: 668 },
+];
+const charSelectScene = {
+  t: 0, sel: null, press: null, alpha: {}, busy: false,
+  enter() {
+    this.t = 0; this.sel = null; this.press = null; this.busy = false;
+    audio.bgm('lobby');
+    ensure(['img:select-bg']);
+  },
+  exit() {},
+  update(dt) { this.t += dt; },
+  // the cards are slanted (trapezoids that interlock): a tap picks the card whose painted pixels are under it
+  cardAlpha(n) {
+    if (this.alpha[n]) return this.alpha[n];
+    const u = A.man.ui['select/character-' + n], t = u && A.tex['atlas:' + u.a];
+    if (!t) return null;
+    try {
+      const c = document.createElement('canvas'); c.width = u.w; c.height = u.h;
+      const g = c.getContext('2d'); g.drawImage(t, u.x, u.y, u.w, u.h, 0, 0, u.w, u.h);
+      const d = g.getImageData(0, 0, u.w, u.h).data, a = new Uint8Array(u.w * u.h);
+      for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3];
+      return (this.alpha[n] = { a, w: u.w, h: u.h });
+    } catch (e) { return null; }
+  },
+  cardAt(px, py) {
+    for (let i = SEL_CARDS.length - 1; i >= 0; i--) {
+      const c = SEL_CARDS[i], sz = uiSize('select/character-' + c.n);
+      const lx = px - c.x, ly = py - c.y;
+      if (lx < 0 || ly < 0 || lx >= sz.w || ly >= sz.h) continue;
+      const al = this.cardAlpha(c.n);
+      if (!al || al.a[Math.floor(ly) * al.w + Math.floor(lx)] > 60) return c;
+    }
+    return null;
+  },
+  draw() {
+    // background: the official forest-wood board, covering the whole screen
+    const bs = Math.max(LW / 1280, LH / 1280);
+    if (A.tex['img:select-bg']) img('select-bg', (LW - 1280 * bs) / 2, (LH - 1280 * bs) / 2, { w: 1280 * bs, h: 1280 * bs });
+    else { ctx.fillStyle = '#4a2c17'; ctx.fillRect(0, 0, LW, LH); }
+    withView(PX, 0, 1, () => this.drawPanel());
+  },
+  drawPanel() {
+    const t = this.t;
+    // input: tap a card (layer 0, no popup open)
+    if (ACTIVE_LAYER === 0 && !this.busy) {
+      if (P.justDown && !P.cap) { const c = this.cardAt(vx(P.dx), vy(P.dy)); if (c) { P.cap = 'selcard'; this.press = c.id; } }
+      if (P.cap === 'selcard' && P.justUp) {
+        const c = this.cardAt(vx(P.ux), vy(P.uy));
+        if (c && c.id === this.press) { if (this.sel !== c.id) { this.sel = c.id; this.pickT = t; } audio.click(); }
+        this.press = null;
+      }
+      if (P.cap !== 'selcard') this.press = null;
+    }
+    // title
+    const ti = easeBack(clamp(t / .45, 0, 1));
+    ui('select/title', 365, 108, { ax: .5, ay: .5, s: .95 * (.6 + .4 * ti), a: clamp(t / .25, 0, 1) });
+    // cards come in one after another; the chosen one lifts and glows
+    for (let i = 0; i < SEL_CARDS.length; i++) {
+      const c = SEL_CARDS[i], key = 'select/character-' + c.n, sz = uiSize(key);
+      const k = clamp((t - .12 - i * .07) / .32, 0, 1); if (k <= 0) continue;
+      const on = this.sel === c.id, held = this.press === c.id && P.down;
+      const pop = on ? 1 + .035 * easeBack(clamp((t - (this.pickT || 0)) / .25, 0, 1)) : 1;
+      const s = (.86 + .14 * easeBack(k)) * pop * (held ? .97 : 1);
+      const cx = c.x + sz.w / 2, cy = c.y + sz.h / 2 + (1 - k) * 40;
+      ctx.save(); ctx.globalAlpha = k;
+      ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-cx, -cy);
+      if (on) { ctx.shadowColor = 'rgba(255,214,90,.75)'; ctx.shadowBlur = 26 + 10 * Math.sin(t * 4); }
+      if (this.sel && !on) ctx.filter = 'brightness(.74)';   // the others step back a little
+      ui(key, c.x, c.y + (1 - k) * 40);
+      ctx.filter = 'none'; ctx.shadowBlur = 0;
+      if (on) { ctx.globalAlpha = k * (.82 + .18 * Math.sin(t * 5)); ui('select/character-' + c.n + '-selected', c.x + 5, c.y + 5 + (1 - k) * 40); }
+      ctx.restore();
+    }
+    // hint + confirm
+    const ready = !!this.sel && !this.busy;
+    if (t > .6) {
+      const a = clamp((t - .6) / .3, 0, 1);
+      text(this.sel ? `已選擇：${CHARS[this.sel].n}（選定後不能更換）` : '點選一位角色，選定後不能更換', 360, 1094, { size: 24, weight: 900, align: 'center', color: this.sel ? '#ffe9a6' : '#fff', stroke: '#3a1d08', sw: 6, a });
+      const b = btn('selok', 'select/button-ok', 360, 1176, { press: 'select/button-ok-press', disabled: !ready, glow: ready ? 1 : 0, glowColor: 'rgba(170,255,120,.8)' });
+      if (b.click && ready) openModal(confirmModal(`確定選擇「${CHARS[this.sel].n}」嗎？\n選定之後就不能再更換角色。`, () => this.confirm()));
+    }
+  },
+  confirm() {
+    if (!this.sel || this.busy) return;
+    this.busy = true;
+    S.char = this.sel; S.charPicked = true; save();
+    NET.lastJson = ''; try { NET.saveProfile(); } catch (e) {}
+    ensure(charAssets(S.char).concat(catchAssets(S.char)));
+    go(lobbyScene);
+  },
+};
 
 /* ---------------- Spine skeletal animation (官方 2026-11-28 測試) ----------------
    Official Spine 3.8 exports (skeleton.json + .atlas + page image) played with the official spine-ts canvas runtime.
@@ -1619,7 +1721,7 @@ const AUTH = {
       await FB.start(u, keep);
       if (isNew && F.id.value) { const nm = cleanName(F.id.value); if (S.name === '神釣手' || S.name.startsWith('訪客')) { S.name = nm; save(); } NET.saveProfile(); }
       F.pw.value = ''; F.pw2.value = '';
-      go(lobbyScene);
+      goHome();
     });
   },
   validate(needConfirm) {
@@ -1717,8 +1819,7 @@ function accountModal() {
         let y = anon ? 680 : 620;
         if (anon && textBtn('acBind', '綁定帳號', 360, y, 260, 64, { layer: 1, size: 28, colors: ['#ffd76a', '#e09a1a'], edge: '#7a4a00' }).click) { closeModal(m); AUTH.bindMode = true; AUTH.set('register'); go(titleScene); }
         y += anon ? 84 : 0;
-        if (textBtn('acName', '修改名稱', 270, y, 170, 64, { layer: 1, size: 26 }).click) { closeModal(m); openModal(renameModal()); }
-        if (textBtn('acChar', '更換角色', 450, y, 170, 64, { layer: 1, size: 26, colors: ['#7fe08a', '#2b9a3c'], edge: '#145b20' }).click) { closeModal(m); openModal(charModal()); }
+        if (textBtn('acName', '修改名稱', 360, y, 260, 64, { layer: 1, size: 26 }).click) { closeModal(m); openModal(renameModal()); }
         if (textBtn('acOut', '登出', 360, y + 84, 260, 64, { layer: 1, size: 28, colors: ['#ff8a7a', '#c0392b'], edge: '#6a140c' }).click) {
           if (anon) { closeModal(m); openModal(confirmModal('訪客登出後就無法再回到這個進度，確定要登出嗎？', () => FB.signOut())); }
           else FB.signOut();
@@ -1905,7 +2006,7 @@ const lobbyScene = {
     let py = top + (nar ? 62 : 68);
     if (NET.canChat()) { pill('lchat', '💬 聊天', py, NET.unreadAll(), () => openModal(chatModal(NET.unreadAll() > NET.unread ? 'friends' : 'world'))); py += 62; }
     if (NET.mode === 'fire') { pill('lfr', '👥 好友', py, Object.keys(NET.requests).length, () => { if (socialOk()) openModal(friendsModal(Object.keys(NET.requests).length ? 'req' : 'list')); }); py += 62; }
-    pill('lchar', '🧑 換角色', py, 0, () => openModal(charModal()));
+    pill('lchar', '🧑 我的角色', py, 0, () => openModal(charInfoModal()));
     // where you are on the map (portrait: swipe left / right)
     const ms = this.ms(), rx = LOBBY_W * ms - LW;
     if (rx > 1) {
@@ -1922,7 +2023,7 @@ function hudLobby() {
   // portrait + name plate: the ring centre sits at (680, 95)
   const px0 = 680 - 82, py0 = 95 - 81.5;
   ui('top-UI/girl-head-panel', px0, py0, { s: 1 });
-  if (hit('acct', { x: px0, y: py0, w: 160, h: 165 }).click) openModal(NET.mode === 'fire' && FB.user ? accountModal() : charModal());
+  if (hit('acct', { x: px0, y: py0, w: 160, h: 165 }).click) openModal(NET.mode === 'fire' && FB.user ? accountModal() : charInfoModal());
   drawHead(S.char, px0 + 74, py0 + 82, 66);
   const lv = LV(), e0 = epForLv(lv), e1 = epForLv(lv + 1), prog = clamp((S.ep - e0) / Math.max(1, e1 - e0), 0, 1);
   const ccx = 680, ccy = 95, lvx = ccx - 94, lvy = ccy - 8.5;
@@ -1990,16 +2091,36 @@ function roomModal(p, expired) {
   };
   return m;
 }
-/* ---------------- anglers (女主角 = original art, 男主角 = rendered 3D stand-in) ---------------- */
-function charInfo(c) {
-  const m = (c === 'boy' || c === 'b') && A.man.meta.boy;
-  if (m) return { key: 'boy', A0: m.anchor, idle: 'boy-idle', fight: 'boy-fight', hand: [m.handIdle, m.handFight], walk: m.walk, walkKey: 'img:boy-walk' };
-  return { key: 'girl', A0: A.man.meta.girlAnchor, idle: 'girl-idle', fight: 'girl-fight', hand: [HAND_IDLE, HAND_FIGHT], walk: A.man.meta.girlWalk || null, walkKey: 'img:girl-walk' };
+/* ---------------- anglers: five characters (官方 2026-12-19 select.rar) on the two full animation sets ----------------
+   強森 / 安東尼 use the male set, 格羅麗亞 / 張若蘭 / 藤原香織 the female set. 安東尼、若蘭、香織 are recoloured copies of
+   those sets (tools/skins_1219.py), so every frame, hand point and timing is shared: all five always move in sync. */
+const CHARS = {
+  johnson: { n: '強森', en: 'JOHNSON', body: 'boy', skin: null, card: 1 },
+  giloria: { n: '格羅麗亞', en: 'GILORIA', body: 'girl', skin: null, card: 2 },
+  anthony: { n: '安東尼', en: 'ANTHONY', body: 'boy', skin: 'anthony', card: 3 },
+  ruolan: { n: '張若蘭', en: 'RUOLAN', body: 'girl', skin: 'ruolan', card: 4 },
+  kaori: { n: '藤原香織', en: 'KAORI', body: 'girl', skin: 'kaori', card: 5 },
+};
+const CHAR_IDS = Object.keys(CHARS);
+// any stored / received value → a character id (older saves and clients: boy/b = 強森, girl/g = 格羅麗亞)
+function charId(c) { return CHARS[c] ? c : c === 'boy' || c === 'b' ? 'johnson' : 'giloria'; }
+// the recoloured sets reuse the frame data of the set they come from
+function aliasSkinMeta() {
+  const sk = A.man.meta.skins || {}, ang = A.man.meta.ang || {};
+  for (const [s, b] of Object.entries(sk)) for (const k of Object.keys(ang)) if (k.startsWith('ang-' + b + '-')) ang['ang-' + s + '-' + k.slice(b.length + 5)] = ang[k];
 }
-function charKey(c) { return (c === 'boy' || c === 'b') && A.man.meta.boy ? 'boy' : 'girl'; }
-function charAssets(c) { return charKey(c) === 'boy' ? ['img:boy-idle', 'img:boy-fight', 'img:boy-walk'] : ['img:girl-idle', 'img:girl-fight', 'img:girl-walk']; }
-// gait cycles per second: the boy's strip carries the rate that keeps the planted foot still on the scrolling dock,
-// the girl's official cycle plays at the original 24 fps
+function charSkin(c) { const s = CHARS[charId(c)].skin; return s && A.man.meta.skins && A.man.meta.skins[s] ? s : null; }
+function charInfo(c) {
+  const ck = charKey(c), sk = charSkin(c), t = sk || ck;
+  const m = ck === 'boy' && A.man.meta.boy;
+  if (m) return { key: 'boy', A0: m.anchor, idle: t + '-idle', fight: t + '-fight', hand: [m.handIdle, m.handFight], walk: m.walk, walkKey: 'img:' + t + '-walk' };
+  return { key: 'girl', A0: A.man.meta.girlAnchor, idle: t + '-idle', fight: t + '-fight', hand: [HAND_IDLE, HAND_FIGHT], walk: A.man.meta.girlWalk || null, walkKey: 'img:' + t + '-walk' };
+}
+function charKey(c) { return CHARS[charId(c)].body === 'boy' && A.man.meta.boy ? 'boy' : 'girl'; }
+function charAssets(c) { const t = charSkin(c) || charKey(c); return ['img:' + t + '-idle', 'img:' + t + '-fight', 'img:' + t + '-walk']; }
+// the 漁獲 pose: the male set's single image, or the female set's 24-frame loop
+function catchArt(c) { const sk = charSkin(c); return charKey(c) === 'boy' ? { img: (sk || 'boy') + '-catch' } : { anim: sk ? 'catch-' + sk : 'catchgirl' }; }
+function catchAssets(c) { const a = catchArt(c); return [a.img ? 'img:' + a.img : 'anim:' + a.anim]; }
 function walkRate(c) { const w = charInfo(c ?? S.char).walk; return (w && w.rate) || 1.25 / 1.15; }
 // the official girl walk frames carry no rod: it is put away while she walks
 function walkNoRod(c, walk) { const w = walk && walk.dir && charInfo(c).walk; return !!(w && w.noRod && A.tex[charInfo(c).walkKey]); }
@@ -2050,7 +2171,8 @@ function reelKey(key, code) {
 function angKey(c, code) {
   const ck = charKey(c), pole = code[0] === 'H' || code === 'SR';
   const fam = ck === 'boy' ? (pole ? 'H' : code[0] === 'C' ? 'C' : 'L') : code === 'SR' ? 'H1' : code;   // the male set is rendered per rod family; the 5 尺 rod uses the 12 尺 poses
-  const k = 'ang-' + ck + '-' + fam; return A.man.meta.ang && A.man.meta.ang[k] ? k : null;
+  const k = 'ang-' + ck + '-' + fam; if (!(A.man.meta.ang && A.man.meta.ang[k])) return null;
+  const sk = charSkin(c); return sk && A.man.meta.ang['ang-' + sk + '-' + fam] ? 'ang-' + sk + '-' + fam : k;
 }
 function angFrameNo(key, n) {
   const m = A.man.meta.ang[key];
@@ -2185,8 +2307,10 @@ function drawBentRod(R, s, x, feet, k, B) {
 }
 // portrait in a circle (HUD)
 function drawHead(c, x, y, r) {
+  const id = charId(c), key = 'select/head-' + id;
   ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
-  if (charKey(c) === 'boy' && A.tex['img:boy-head']) { ctx.fillStyle = '#8fc6d8'; ctx.fillRect(x - r, y - r, r * 2, r * 2); img('boy-head', x, y + r * .08, { w: r * 2.15, h: r * 2.15 * 260 / 230, ax: .5, ay: .45 }); }
+  if (A.man.ui[key] && A.tex['atlas:' + A.man.ui[key].a]) { ctx.fillStyle = '#2b4a3a'; ctx.fillRect(x - r, y - r, r * 2, r * 2); ui(key, x, y, { ax: .5, ay: .5, s: r * 2 / 124 * 1.04 }); }
+  else if (charKey(id) === 'boy' && A.tex['img:boy-head']) { ctx.fillStyle = '#8fc6d8'; ctx.fillRect(x - r, y - r, r * 2, r * 2); img('boy-head', x, y + r * .08, { w: r * 2.15, h: r * 2.15 * 260 / 230, ax: .5, ay: .45 }); }
   else ui('fighting-top-UI/my-UI-head', x, y + r * .1, { ax: .5, ay: .5, s: r / 59 });
   ctx.restore();
 }
@@ -2228,8 +2352,8 @@ const pond = {
     // pull in this pond's species art in the background
     const sp = p.fish;
     ensure(sp.flatMap(k => ['anim:fight-' + k, 'anim:land-' + k, 'anim:under-' + k]).concat(['anim:splash', 'anim:underwave', 'img:uw-bg', 'img:fight-bed', 'img:fight-surface', 'anim:angry', 'img:victory', 'img:victory-light']));
-    ensure(charAssets(S.char).concat(['img:boy-catch', 'img:boy-head']));
-    ensure(sp.flatMap(k => ['anim:hang-' + k]).concat(['anim:catchgirl', 'anim:catchwater', 'anim:fireworks', 'img:catch-BG-sky', 'img:catch-BG-water', 'img:catch-BG-shore', 'img:catch-BG-boat', 'img:catch-BG-cloud1', 'img:catch-BG-cloud2', 'img:catch-UI-right-board', 'img:catch-UI-down-board', 'img:win-lightwheel', 'img:catch-win']));
+    ensure(charAssets(S.char).concat(catchAssets(S.char)));
+    ensure(sp.flatMap(k => ['anim:hang-' + k]).concat(['anim:catchwater', 'anim:fireworks', 'img:catch-BG-sky', 'img:catch-BG-water', 'img:catch-BG-shore', 'img:catch-BG-boat', 'img:catch-BG-cloud1', 'img:catch-BG-cloud2', 'img:catch-UI-right-board', 'img:catch-UI-down-board', 'img:win-lightwheel', 'img:catch-win']));
     const nk = this.newP1() ? 'p1' : this.newP3() ? 'p3' : this.newP2() ? 'p2' : this.newP4() ? 'p4' : null;
     if (nk) {
       const top = A.tex['img:' + nk + '-top'], tw = A.man.img[nk + '-top'].w, rc = document.createElement('canvas'); rc.width = tw; rc.height = 240;
@@ -3655,8 +3779,8 @@ const pond = {
       const cx = LW / 2 + 32 + (m - CAMX) * 300, feet = BODY[1] - 8;
       if (cx < -260 || cx > LW + 260) continue;
       const walk = +pr.w && pr.st === 'idle' ? { dir: +pr.w > 0 ? 1 : -1, ph: this.peerPh[pe.peer] || 0 } : null;
-      const c = pr.c === 'b' ? 'boy' : 'girl';
-      if (c === 'boy' && !A.tex['img:boy-idle']) ensure(charAssets('boy'));
+      const c = charId(pr.c);
+      { const need = charAssets(c).filter(k => !A.tex[k]); if (need.length) ensure(need); }
       // their animation frames (rod code from presence; older clients: the pond's first rod)
       const ak = !walk && angKey(c, typeof pr.r === 'string' && RODS_BY_CODE[pr.r] ? pr.r : this.defaultCode());
       if (ak && !A.tex['img:' + ak]) ensure(['img:' + ak]);
@@ -4224,16 +4348,16 @@ const catchScene = {
     // fireworks
     if (t < 4) for (let i = 0; i < 3; i++) frame('fireworks', t * 18 - i * 9, 120 + i * 170, 200 + (i % 2) * 70, { s: 1 });
     // girl holding the fish (the grip jaw is at (290,458) in the girl frame)
-    const m = A.man.anim.catchgirl, boy = charKey(S.char) === 'boy' && A.tex['img:boy-catch'];
+    const art = catchArt(S.char), m = art.anim && A.man.anim[art.anim], boy = art.img && A.tex['img:' + art.img] ? art.img : null;
     const gx = -208;
     let jaw = [gx + 290, 456];
     if (boy) {
       const bm = A.man.meta.boy, tip = [Math.max(100, bm.catchTip[0] + 4), 470], bob = Math.sin(t * 1.6) * 2;
-      img('boy-catch', tip[0] - bm.catchTip[0], tip[1] - bm.catchTip[1] + bob, { w: bm.catchW, h: bm.catchH });
+      img(boy, tip[0] - bm.catchTip[0], tip[1] - bm.catchTip[1] + bob, { w: bm.catchW, h: bm.catchH });
       jaw = [tip[0], tip[1] + bob];
     } else if (m) {
       const fi = Math.floor(t * 12) % m.n;
-      frame('catchgirl', fi, gx + m.bx, m.by, { ax: 0, ay: 0 });
+      frame(art.anim, fi, gx + m.bx, m.by, { ax: 0, ay: 0 });
     }
     const hm = A.man.anim['hang-' + r.sp];
     if (hm) {
@@ -4707,34 +4831,26 @@ function recordsModal() {
   };
   return m;
 }
-/* ---------------- character select ---------------- */
-function charModal() {
-  ensure(['img:boy-catch', 'img:boy-head', 'anim:catchgirl', ...charAssets('boy')]);
+/* ---------------- my character (選定後不能更換：只能查看) ---------------- */
+function charInfoModal() {
   const m = {
-    sel: charKey(S.char),
     draw() {
       dim();
       withPop(m, 360, 640, () => {
+        const c = CHARS[charId(S.char)], key = 'select/character-' + c.card, sz = uiSize(key);
         ui('lobby/pond-board/board', 360, 640, { ax: .5, ay: .5, s: 1 });
-        text('選擇角色', 360, 358, { size: 44, align: 'center', weight: 900, color: '#ffe36a', stroke: '#2f4d0c', sw: 8 });
-        [['girl', '女主角', 232], ['boy', '男主角', 488]].forEach(([k, label, x]) => {
-          const r = { x: x - 118, y: 400, w: 236, h: 380 }, on = m.sel === k;
-          ctx.save(); roundRect(r.x, r.y, r.w, r.h, 22); ctx.fillStyle = on ? 'rgba(255,236,150,.32)' : 'rgba(0,0,0,.18)'; ctx.fill();
-          ctx.lineWidth = on ? 6 : 2; ctx.strokeStyle = on ? '#ffe86a' : 'rgba(255,255,255,.3)'; ctx.stroke();
-          ctx.beginPath(); ctx.rect(r.x, r.y, r.w, r.h); ctx.clip();
-          if (k === 'girl') frame('catchgirl', 0, x - 8, r.y + 6, { ax: .5, ay: 0, s: .4 });
-          else if (A.man.meta.boy) img('boy-catch', x + 4, r.y + 12, { w: A.man.meta.boy.catchW * .4, h: A.man.meta.boy.catchH * .4, ax: .5, ay: 0 });
-          ctx.restore();
-          ctx.save(); roundRect(r.x + 30, r.y + r.h - 56, r.w - 60, 44, 22); ctx.fillStyle = 'rgba(40,20,4,.7)'; ctx.fill(); ctx.restore();
-          text(label, x, r.y + r.h - 34, { size: 28, weight: 900, align: 'center', color: on ? '#ffe86a' : '#fff' });
-          if (hit('ch' + k, r, 1).click) m.sel = k;
-        });
-        if (textBtn('chok', '確定', 360, 925, 220, 70, { layer: 1, size: 32 }).click) {
-          if (S.char !== m.sel) { S.char = m.sel; save(); NET.lastJson = ''; ensure(charAssets(S.char)); say(m.sel === 'boy' ? '換成男主角了！' : '換成女主角了！'); }
-          closeModal(m);
-        }
+        text('我的角色', 360, 358, { size: 44, align: 'center', weight: 900, color: '#ffe36a', stroke: '#2f4d0c', sw: 8 });
+        // the card on the left of the board's inner panel, the name beside it
+        const s = 300 / sz.h, cx = 150 + sz.w * s / 2;
+        ctx.save(); ctx.shadowColor = 'rgba(255,214,90,.6)'; ctx.shadowBlur = 18; ui(key, cx, 462, { ax: .5, ay: 0, s }); ctx.restore();
+        ui('select/character-' + c.card + '-selected', cx, 462 + 5 * s, { ax: .5, ay: 0, s });
+        const tx = 150 + sz.w * s + (583 - 150 - sz.w * s) / 2;
+        text(c.n, tx, 560, { size: c.n.length > 3 ? 34 : 40, align: 'center', weight: 900, color: '#fff', stroke: '#3a1d08', sw: 7 });
+        text(c.en, tx, 608, { size: 24, align: 'center', weight: 900, color: '#ffd76a', stroke: '#3a1d08', sw: 5 });
+        text('角色選定後', tx, 676, { size: 22, align: 'center', weight: 700, color: '#ffe9c8' });
+        text('不能更換', tx, 706, { size: 22, align: 'center', weight: 700, color: '#ffe9c8' });
       });
-      if (btn('chclose', 'button-close', 640, 352, { s: .8, layer: 1 }).click) closeModal(m);
+      if (btn('ciclose', 'button-close', 640, 352, { s: .8, layer: 1 }).click) closeModal(m);
     },
   };
   return m;
@@ -5304,13 +5420,14 @@ const BUILD = '__BUILD__';   // stamped at deploy (tools/stamp_build.py); versio
   load(); resize();
   try { A.man = await (await fetch('assets.json', { cache: 'no-cache' })).json(); }
   catch (e) { bootEl.textContent = '素材讀取失敗，請重新整理頁面。'; return; }
+  aliasSkinMeta();
   water.init();
   NET.init();
   await ensure(['img:cover-bg', 'atlas:0', 'atlas:1', 'atlas:2', 'atlas:3', 'anim:loadreel']);
   bootEl.hidden = true;
   scene = titleScene; titleScene.enter();
   requestAnimationFrame(t => { last = t; loop(t); });
-  const first = ['img:lobby-map2', 'img:lobby-topbg', 'img:lobby2-cloud1', 'img:lobby2-cloud2', 'img:lobby2-cloud3', 'img:lobby2-locky', 'img:lobby2-lightwheel', 'anim:bird', 'anim:missionfx', ...A.man.atlas.map((_, i) => 'atlas:' + i), 'img:pond1-bg-water', 'img:pond1-bg-top', 'img:pond1-wood-grass', 'img:girl-idle', 'img:girl-fight', 'img:girl-shadow', ...charAssets(S.char), 'img:boy-head'];
+  const first = ['img:lobby-map2', 'img:lobby-topbg', 'img:lobby2-cloud1', 'img:lobby2-cloud2', 'img:lobby2-cloud3', 'img:lobby2-locky', 'img:lobby2-lightwheel', 'anim:bird', 'anim:missionfx', ...A.man.atlas.map((_, i) => 'atlas:' + i), 'img:pond1-bg-water', 'img:pond1-bg-top', 'img:pond1-wood-grass', 'img:girl-idle', 'img:girl-fight', 'img:girl-shadow', ...charAssets(S.char), 'img:boy-head', 'img:select-bg'];
   await ensureProgress(first, v => titleScene.p = v);
   try { await document.fonts.ready; } catch (e) {}
   titleScene.ready = true;
