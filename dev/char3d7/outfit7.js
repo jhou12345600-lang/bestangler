@@ -389,6 +389,7 @@ export async function hairFrom(o) {
     else if (headM.includes(dtm[t]) && inVol(a) && inVol(b) && inVol(c)) vol.push(a, b, c);
   }
   const nCards = tris.length; tris.push(...vol);
+  const volV = new Set(vol);
   const map = new Map(), verts = []; for (const x of tris) if (!map.has(x)) { map.set(x, verts.length); verts.push(x); }
   const pos = [], uv = [], si = [], sw = [], keepV = [];
   const SI = dg.attributes.skinIndex, SW = dg.attributes.skinWeight, UV = dg.attributes.uv;
@@ -399,7 +400,7 @@ export async function hairFrom(o) {
       const k = Math.min(1, (-2 - rel.y) / 14) * o.gather; rel.x *= 1 - .78 * k; rel.z = rel.z * (1 - .5 * k) + (-8 * s) * .5 * k;
     }
     if (o.lift) rel.y += o.lift;
-    keepV.push((o.cut == null || rel.y > -o.cut) && (o.capCut == null || rel.y < o.capCut + rel.z * (o.capSlope || .35)) && !(o.noFront && rel.y < -5 && rel.z > -o.noFront) && !(o.tuck && rel.y < o.tuck[0] && rel.z > o.tuck[1]) && !(o.nape && rel.y < o.nape[0] && rel.z < o.nape[1]));
+    keepV.push((o.cut == null || rel.y > -o.cut) && (o.capCut == null || rel.y < o.capCut + rel.z * (o.capSlope || .35)) && !(o.noFront && rel.y < -5 && rel.z > -o.noFront) && !(o.tuck && rel.y < o.tuck[0] && rel.z > o.tuck[1]) && !(o.nape && rel.y < o.nape[0] && rel.z < o.nape[1]) && !(o.volCut != null && volV.has(x) && rel.y < -o.volCut));
     const w = rel.add(rHead).add(new THREE.Vector3(o.dx || 0, o.dy || 0, o.dz || 0)).applyMatrix4(inv);
     pos.push(w.x, w.y, w.z); uv.push(UV.getX(x), UV.getY(x));
     const ids = [], ws = []; for (let k = 0; k < 4; k++) { const ww = SW.getComponent(x, k); if (ww <= 0) continue; const name = nm(dm.skeleton.bones[SI.getComponent(x, k)].name); const j = bi[name] ?? bi['Head']; ids.push(j); ws.push(ww); }
@@ -595,6 +596,11 @@ export function ponytail(o) {
     }
   }
   for (let k = 0; k < N; k++) for (let j = 0; j < RS; j++) { const a = k * (RS + 1) + j, b = a + 1, c = a + RS + 1, d = c + 1; ix.push(a, b, c, b, d, c); }
+  { // closed, rounded root (no open tube end where the tail leaves the bun / cap)
+    const top = pos.length / 3, [[b1, w1], [b2, w2]] = wts(y0), cz = ZS[0], r0 = (o.r0 || 2.6) + .7;
+    const v = new THREE.Vector3(0, y0 + r0 * .6, cz).applyMatrix4(inv); pos.push(v.x, v.y, v.z); uv.push(1.5, 0); si.push(b1, b2, 0, 0); sw.push(w1, w2, 0, 0);
+    for (let j = 0; j < RS; j++) ix.push(top, j + 1, j);
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); g.setIndex(ix); g.computeVertexNormals();

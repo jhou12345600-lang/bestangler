@@ -36,7 +36,7 @@ window.setup = async (opts) => {
     const TX = opts.tex || {};
     const Tp = async (path, srgb) => { const t = await tl.loadAsync(path); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = true; t.anisotropy = 8; return t; };
     const opt = async (f) => { try { return await f(); } catch (e) { return null; } };
-    const [bc, bn, hc, hn, oc] = await Promise.all([TX.body ? Tp(TX.body, 1) : T(p + '_body_color.png', 1), T(p + '_body_normal.png'), TX.head ? Tp(TX.head, 1) : T(p + '_head_color.png', 1), T(p + '_head_normal.png'),
+    const [bc, bn, hc, hn, oc] = await Promise.all([TX.body ? Tp(TX.body, 1) : T(p + '_body_color.png', 1), T(p + '_body_normal.png'), TX.head ? Tp(TX.head, 1) : T(p + '_head_color.png', 1), TX.headN ? Tp(TX.headN) : T(p + '_head_normal.png'),
       opt(() => TX.opacity ? Tp(TX.opacity, 1) : T(p + '_opacity_color.png', 1))]);
     R.matInfo = [];
     m.traverse(o => {

@@ -23,7 +23,7 @@ ARMS = "W(/UpperArm|Forearm|Hand|Finger/) < .1"
 LOWER_FOREARM = "W(/Forearm/) > .3 && W(/Hand|Finger/) < .85 && Math.abs(p[0] - L.Pelvis[0]) > (Math.abs(L.L_Forearm[0]) + Math.abs(L.L_Hand[0])) / 2 - 3"
 CHARS = {
     # 強森：棕色鱸魚棒球帽、黑髮、紅格子襯衫（袖子捲起）、卡其釣魚背心、黑色露指手套、橄欖綠工作褲（側口袋）、咖啡色皮靴
-    'johnson': {'model': 'rb/Delivery_Male_01/Delivery_Male_01.fbx', 'prefix': 'm112', 'tex': {'head': 'c7/johnson/head.png'},
+    'johnson': {'model': 'rb/Delivery_Male_01/Delivery_Male_01.fbx', 'prefix': 'm112', 'tex': {'head': 'c7/johnson/head_face.png', 'headN': 'c7/johnson/head_face_n.png'},
                 'steps': [
                     ('paint', {'mat': 'body', 'rules': [
                         {'where': f"p[1] < L.Pelvis[1] + 14 && p[1] > L.bot + 12 && {ARMS}", 'px': "h > 170 && h < 260 && s > 18", 'hsv': {'h': 44, 's': 95, 'vmul': .74, 'vadd': 4}},
@@ -39,7 +39,7 @@ CHARS = {
                     ('hat', {'kind': 'visor', 'color': '#7b5435', 'under': '#4d3422', 'logo': {'fish': '#5f7a3a'}, 'r': 9.8, 'reach': .9, 'dy': -9.6, 'dz': -.6, 'tilt': -4, 'logoY': 4.4, 'logoZ': 9.9, 'logoTilt': .45}),
                 ]},
     # 格羅麗亞：白色牛仔帽（咖啡色帽帶、鱸魚標誌）、金色長髮、紅橘花紋綁帶短上衣、牛仔短褲、咖啡色皮帶、左大腿皮套、皮手環、咖啡色綁帶長靴
-    'giloria': {'model': 'rb/Sports_Female_01/Sports_Female_01.fbx', 'prefix': 'f021', 'tex': {'head': 'c7/giloria/head.png', 'body': 'c7/giloria/body.png'},
+    'giloria': {'model': 'rb/Sports_Female_01/Sports_Female_01.fbx', 'prefix': 'f021', 'tex': {'head': 'c7/giloria/head_face.png', 'headN': 'c7/giloria/head_face_n.png', 'body': 'c7/giloria/body.png'},
                 'steps': [
                     ('drop', {'mat': 'head', 'where': 'p[2] < H[2] - 9.5 && p[1] > H[1] + 1'}),
                     ('hair', {'model': 'rb/Female_Adult_15/Female_Adult_15.fbx', 'tex': 'c7/giloria/hair.png', 'volTex': 'c7/giloria/hairvol.png', 'volBoxes': [[.33, 0, 1, .19], [.69, .19, 1, .36], [.1, .13, .33, .35]], 'cut': 32, 'scale': .97, 'noFront': 1.5}),
@@ -52,7 +52,7 @@ CHARS = {
                     ('hat', {'kind': 'cowboy', 'color': '#efe9dc', 'band': '#6b4426', 'logo': {'fish': '#6b8a45'}, 'dy': -8.4, 'dz': .2, 'tilt': -5, 'sw': 1.0}),
                 ]},
     # 安東尼：黑色牛仔帽、灰白頭髮與鬍子、黑色襯衫、米色釣魚背心、咖啡色皮帶、黑色牛仔褲、黑色皮靴
-    'anthony': {'model': 'rb/Gardener_Male_01/Gardener_Male_01.fbx', 'prefix': 'm106', 'tex': {'body': 'c7/anthony/body.png', 'head': 'c7/anthony/head.png', 'opacity': 'c7/anthony/opacity.png'},
+    'anthony': {'model': 'rb/Gardener_Male_01/Gardener_Male_01.fbx', 'prefix': 'm106', 'tex': {'body': 'c7/anthony/body.png', 'head': 'c7/anthony/head_face.png', 'headN': 'c7/anthony/head_face_n.png', 'opacity': 'c7/anthony/opacity.png'},
                 'steps': [
                     ('paint', {'mat': 'body', 'rules': [
                         {'where': "p[1] < L.bot + 42", 'px': "h < 45 && s > 60", 'hsv': {'s': 18, 'vmul': .42}},
@@ -63,10 +63,10 @@ CHARS = {
                     ('hat', {'kind': 'cowboy', 'color': '#1d1c1b', 'band': '#6a4a2c', 'dy': -7.8, 'dz': .3, 'tilt': -5, 'sw': 1.0}),
                 ]},
     # 張若蘭：米色鱸魚棒球帽、紅色高馬尾、黑色背心、咖啡色皮帶、咖啡格紋短裙、黑色露指手套、左大腿皮套與綁帶、黑色綁帶長靴
-    'ruolan': {'model': 'rb/Sports_Female_01/Sports_Female_01.fbx', 'prefix': 'f021', 'tex': {'head': 'c7/ruolan/head.png', 'body': 'c7/ruolan/body.png'},
+    'ruolan': {'model': 'rb/Sports_Female_01/Sports_Female_01.fbx', 'prefix': 'f021', 'tex': {'head': 'c7/ruolan/head_face.png', 'headN': 'c7/ruolan/head_face_n.png', 'body': 'c7/ruolan/body.png'},
                'steps': [
                    ('top', {'tex': 'rib', 'color': '#18181a', 'hi': .05, 'off': .5, 'hemY': 8, 'front': .95, 'back': .9, 'side': .8, 'straps': [.37, .63, .87, .13], 'strapW': .05, 'neckY': -1, 'trim': 'rgba(10,10,12,1)'}),
-                   ('hair', {'model': 'rb/Female_Adult_15/Female_Adult_15.fbx', 'tex': 'c7/ruolan/hair.png', 'volTex': 'c7/ruolan/hairvol.png', 'volBoxes': [[.33, 0, 1, .19], [.69, .19, 1, .36], [.1, .13, .33, .35]], 'cut': 4, 'nape': [2, -3.5], 'scale': .97, 'capCut': 8.5, 'capSlope': .37, 'noFront': 1.5}),
+                   ('hair', {'model': 'rb/Female_Adult_15/Female_Adult_15.fbx', 'tex': 'c7/ruolan/hair.png', 'volTex': 'c7/ruolan/hairvol.png', 'volBoxes': [[.33, 0, 1, .19], [.69, .19, 1, .36], [.1, .13, .33, .35]], 'cut': -2, 'nape': [2, -3.5], 'tuck': [9, -6.5], 'volCut': 2, 'scale': .97, 'capCut': 8.5, 'capSlope': .37, 'noFront': 1.5}),
                    ('skirt', {'top': 10, 'len': 22, 'flare': 9, 'pleats': 18, 'ease': 1.6, 'base': '#5f5236',
                               'bands': [['28,24,14', .55, 20, 26], ['200,175,120', .35, 70, 6], ['28,24,14', .4, 140, 12], ['120,60,30', .3, 200, 5]]}),
                    ('belt', {'y': 10, 'h': 3.6, 'off': 2.4, 'color': '#5f3d22', 'color2': '#6b4628', 'buckle': '#9a9a92'}),
@@ -75,10 +75,10 @@ CHARS = {
                    ('boots', {'h': 40, 'off': .85, 'color': '#1c1c1e', 'color2': '#26262a', 'laces': '#5a5a5e', 'sole': '#0e0e10', 'smooth': {'h': 8, 'it': 200}}),
                    ('crown', {'color': '#b8a37b', 'seam': 'rgba(100,82,55,.6)', 'off': 1.9, 'rim': 9.5, 'slope': .37, 'bun': True}),
                    ('hat', {'kind': 'visor', 'color': '#b8a37b', 'under': '#8c7a5a', 'logo': {'fish': '#6b5a3a'}, 'r': 9.2, 'reach': .85, 'dy': -9.3, 'dz': -.4, 'tilt': -4, 'logoY': 4.6, 'logoZ': 9.6, 'logoTilt': .5}),
-                   ('pony', {'color': '#8e1c22', 'hi': '255,120,120', 'y': 3.0, 'z': -.2, 'len': 52, 'r0': 3.3, 'r1': .6, 'out': .8, 'flat': 1.05, 'gap': .4}),
+                   ('pony', {'color': '#8e1c22', 'hi': '255,120,120', 'y': 7.5, 'z': -1.2, 'len': 56, 'r0': 3.4, 'r1': .6, 'out': .8, 'flat': 1.05, 'gap': .4}),
                ]},
     # 藤原香織：草帽（米白緞帶蝴蝶結）、棕色長髮、藍色 T 恤、咖啡色皮帶、卡其短褲、咖啡色綁帶長靴
-    'kaori': {'model': 'rb/Female_Adult_08/Female_Adult_08.fbx', 'prefix': 'f008', 'tex': {'body': 'c7/kaori/body.png', 'head': 'c7/kaori/head.png', 'opacity': 'c7/kaori/opacity.png'},
+    'kaori': {'model': 'rb/Female_Adult_08/Female_Adult_08.fbx', 'prefix': 'f008', 'tex': {'body': 'c7/kaori/body.png', 'head': 'c7/kaori/head_face.png', 'headN': 'c7/kaori/head_face_n.png', 'opacity': 'c7/kaori/opacity.png'},
               'steps': [
                   ('paint', {'mat': 'body', 'rules': [
                       {'where': f"p[1] < L.Pelvis[1] + 9 && p[1] >= L.Pelvis[1] - 15 && {ARMS}", 'px': "h > 170 && h < 260", 'hsv': {'h': 38, 's': 85, 'vmul': 1.05, 'vadd': 45}},
@@ -96,6 +96,8 @@ def tex_url(cid, p): return p if p.startswith('c7/') or p.startswith('rb/') else
 def build(pg, cid):
     c = CHARS[cid]
     pg.evaluate('o => setup(o)', {'model': c['model'], 'prefix': c['prefix'], 'tex': c.get('tex', {})})
+    if c.get('scale'):   # body height relative to the others, as in the official full-body art
+        pg.evaluate('f => { R.model.scale.multiplyScalar(f); R.model.updateMatrixWorld(true); }', c['scale'])
     pg.evaluate('O.landmarks()')
     for kind, o in c['steps']:
         STEP[kind](pg, o)

@@ -62,18 +62,22 @@ def pack(frames, maxw=2048, pad=2):
     bb = sheet.getbbox(); return sheet.crop((0, 0, bb[2], bb[3])), rects
 
 
+# heights relative to each other as in the official full-body art (13:40): the girls a little shorter than 強森, 安東尼 about his height
+HS = {'johnson': 1.0, 'giloria': .975, 'anthony': .985, 'ruolan': .97, 'kaori': .95}
+SB0, SBW0, SC0 = SB, SBW, SC
 for cid in IDS:
     d = SRC + cid + '/'
+    hk = 1 / HS.get(cid, 1.0); SB, SBW, SC = SB0 * hk, SBW0 * hk, SC0 * hk
     if not os.path.exists(d + 'boy.json'): print('skip', cid); continue
     # ---- fishing animation (rod families) and the reel-cranking loops
     for fam in ['H', 'C', 'L']:
         m = json.load(open(d + f'anim/{fam}/meta.json'))
         files = {int(k): d + f'anim/{fam}/{int(k):04d}.png' for k in m['frames']}
         feet, cx = feet_cx(files[1], m['scale'])
-        AA.build(cid, fam, files, m['scale'], feet, cx, man['meta']['ang'], man['img'], m['frames'])
+        AA.build(cid, fam, files, m['scale'] * hk, feet, cx, man['meta']['ang'], man['img'], m['frames'])
     for fam in ['C', 'L']:
         rd = d + f'anim/{fam}R/'; m = json.load(open(rd + 'meta.json')); scale = m['scale']
-        feet, cx = feet_cx(rd + 'ref.png', scale)
+        feet, cx = feet_cx(rd + 'ref.png', scale); scale *= hk
         frames, info = [], []
         for k, fm in sorted(m['frames'].items(), key=lambda kv: int(kv[0])):
             im = Image.open(rd + f'{int(k):04d}.png').convert('RGBA'); bb = im.getchannel('A').getbbox()
