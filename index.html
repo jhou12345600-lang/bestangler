@@ -378,6 +378,11 @@ function migrateSave() {
   if (!own.float.includes(S.equip.float)) S.equip.float = 'ball';
   if (!BAITS[S.equip.bait]) S.equip.bait = '萬能餌';
   // 2026-12-19：五位角色。舊存檔的男主角 = 強森、女主角 = 格羅麗亞；已經玩過的帳號視為選好了，新玩家先到選角畫面（選定後不能更換）
+  // 2026-12-19 下午：舊的男主角／女主角保留（共七位角色）。早上那版曾把有進度的舊存檔改成強森／格羅麗亞，這裡改回原本的角色
+  if (!S.charV) {
+    if (S.charPicked === true && (S.totalCaught > 0 || S.ep > 0) && !S.charPickedAt) S.char = S.char === 'johnson' ? 'boy' : S.char === 'giloria' ? 'girl' : S.char;
+    S.charV = 2;
+  }
   S.char = charId(S.char);
   if (typeof S.charPicked !== 'boolean') S.charPicked = !!(S.totalCaught > 0 || S.ep > 0 || (S.name && S.name !== '神釣手' && !String(S.name).startsWith('訪客')));
 }
@@ -1656,7 +1661,7 @@ const charSelectScene = {
   confirm() {
     if (!this.sel || this.busy) return;
     this.busy = true;
-    S.char = this.sel; S.charPicked = true; save();
+    S.char = this.sel; S.charPicked = true; S.charPickedAt = Date.now(); S.charV = 2; save();
     NET.lastJson = ''; try { NET.saveProfile(); } catch (e) {}
     ensure(charAssets(S.char).concat(catchAssets(S.char)));
     go(lobbyScene);
@@ -2104,35 +2109,39 @@ function roomModal(p, expired) {
   };
   return m;
 }
-/* ---------------- anglers: five characters (官方 2026-12-19 select.rar) on the two full animation sets ----------------
-   強森 / 安東尼 use the male set, 格羅麗亞 / 張若蘭 / 藤原香織 the female set. 安東尼、若蘭、香織 are recoloured copies of
-   those sets (tools/skins_1219.py), so every frame, hand point and timing is shared: all five always move in sync. */
+/* ---------------- anglers: seven characters ----------------
+   男主角 / 女主角: the two original anglers (old accounts keep theirs).
+   強森、格羅麗亞、安東尼、張若蘭、藤原香織 (官方 2026-12-19 select.rar): 3D characters dressed like their cards
+   (char3d/char7.py, tools/chars7_assets.py), rendered from the same keyframes as 男主角, so every character's
+   cast, strike, fight, reel, net, walk and 漁獲 pose run frame for frame in sync. */
 const CHARS = {
-  johnson: { n: '強森', en: 'JOHNSON', body: 'boy', skin: null, card: 1 },
-  giloria: { n: '格羅麗亞', en: 'GILORIA', body: 'girl', skin: null, card: 2 },
-  anthony: { n: '安東尼', en: 'ANTHONY', body: 'boy', skin: 'anthony', card: 3 },
-  ruolan: { n: '張若蘭', en: 'RUOLAN', body: 'girl', skin: 'ruolan', card: 4 },
-  kaori: { n: '藤原香織', en: 'KAORI', body: 'girl', skin: 'kaori', card: 5 },
+  johnson: { n: '強森', en: 'JOHNSON', card: 1 },
+  giloria: { n: '格羅麗亞', en: 'GILORIA', card: 2 },
+  anthony: { n: '安東尼', en: 'ANTHONY', card: 3 },
+  ruolan: { n: '張若蘭', en: 'RUOLAN', card: 4 },
+  kaori: { n: '藤原香織', en: 'KAORI', card: 5 },
+  boy: { n: '男主角', en: '', old: true },
+  girl: { n: '女主角', en: '', old: true },
 };
 const CHAR_IDS = Object.keys(CHARS);
-// any stored / received value → a character id (older saves and clients: boy/b = 強森, girl/g = 格羅麗亞)
-function charId(c) { return CHARS[c] ? c : c === 'boy' || c === 'b' ? 'johnson' : 'giloria'; }
-// the recoloured sets reuse the frame data of the set they come from
-function aliasSkinMeta() {
-  const sk = A.man.meta.skins || {}, ang = A.man.meta.ang || {};
-  for (const [s, b] of Object.entries(sk)) for (const k of Object.keys(ang)) if (k.startsWith('ang-' + b + '-')) ang['ang-' + s + '-' + k.slice(b.length + 5)] = ang[k];
+// any stored / received value → a character id (older clients send b / g)
+function charId(c) { return CHARS[c] ? c : c === 'b' ? 'boy' : 'girl'; }
+// the asset prefix of a character: girl (original art), boy (the first rendered male) or the character's own id
+function charKey(c) {
+  const id = charId(c);
+  if (id === 'girl') return 'girl';
+  if (id === 'boy') return A.man.meta.boy ? 'boy' : 'girl';
+  return A.man.meta.chars && A.man.meta.chars[id] ? id : (A.man.meta.boy ? 'boy' : 'girl');
 }
-function charSkin(c) { const s = CHARS[charId(c)].skin; return s && A.man.meta.skins && A.man.meta.skins[s] ? s : null; }
+function charMeta(c) { const k = charKey(c); return k === 'girl' ? null : k === 'boy' ? A.man.meta.boy : A.man.meta.chars[k]; }
 function charInfo(c) {
-  const ck = charKey(c), sk = charSkin(c), t = sk || ck;
-  const m = ck === 'boy' && A.man.meta.boy;
-  if (m) return { key: 'boy', A0: m.anchor, idle: t + '-idle', fight: t + '-fight', hand: [m.handIdle, m.handFight], walk: m.walk, walkKey: 'img:' + t + '-walk' };
-  return { key: 'girl', A0: A.man.meta.girlAnchor, idle: t + '-idle', fight: t + '-fight', hand: [HAND_IDLE, HAND_FIGHT], walk: A.man.meta.girlWalk || null, walkKey: 'img:' + t + '-walk' };
+  const k = charKey(c), m = charMeta(c);
+  if (m) return { key: k, A0: m.anchor, idle: k + '-idle', fight: k + '-fight', hand: [m.handIdle, m.handFight], walk: m.walk, walkKey: 'img:' + k + '-walk' };
+  return { key: 'girl', A0: A.man.meta.girlAnchor, idle: 'girl-idle', fight: 'girl-fight', hand: [HAND_IDLE, HAND_FIGHT], walk: A.man.meta.girlWalk || null, walkKey: 'img:girl-walk' };
 }
-function charKey(c) { return CHARS[charId(c)].body === 'boy' && A.man.meta.boy ? 'boy' : 'girl'; }
-function charAssets(c) { const t = charSkin(c) || charKey(c); return ['img:' + t + '-idle', 'img:' + t + '-fight', 'img:' + t + '-walk']; }
-// the 漁獲 pose: the male set's single image, or the female set's 24-frame loop
-function catchArt(c) { const sk = charSkin(c); return charKey(c) === 'boy' ? { img: (sk || 'boy') + '-catch' } : { anim: sk ? 'catch-' + sk : 'catchgirl' }; }
+function charAssets(c) { const k = charKey(c); return ['img:' + k + '-idle', 'img:' + k + '-fight', 'img:' + k + '-walk']; }
+// the 漁獲 pose: a single rendered image (with its grip point), or the original girl's 24-frame loop
+function catchArt(c) { const k = charKey(c); return k === 'girl' ? { anim: 'catchgirl' } : { img: k + '-catch', m: charMeta(c) }; }
 function catchAssets(c) { const a = catchArt(c); return [a.img ? 'img:' + a.img : 'anim:' + a.anim]; }
 function walkRate(c) { const w = charInfo(c ?? S.char).walk; return (w && w.rate) || 1.25 / 1.15; }
 // the official girl walk frames carry no rod: it is put away while she walks
@@ -2183,9 +2192,8 @@ function reelKey(key, code) {
 }
 function angKey(c, code) {
   const ck = charKey(c), pole = code[0] === 'H' || code === 'SR';
-  const fam = ck === 'boy' ? (pole ? 'H' : code[0] === 'C' ? 'C' : 'L') : code === 'SR' ? 'H1' : code;   // the male set is rendered per rod family; the 5 尺 rod uses the 12 尺 poses
-  const k = 'ang-' + ck + '-' + fam; if (!(A.man.meta.ang && A.man.meta.ang[k])) return null;
-  const sk = charSkin(c); return sk && A.man.meta.ang['ang-' + sk + '-' + fam] ? 'ang-' + sk + '-' + fam : k;
+  const fam = ck !== 'girl' ? (pole ? 'H' : code[0] === 'C' ? 'C' : 'L') : code === 'SR' ? 'H1' : code;   // rendered anglers come per rod family; the 5 尺 rod uses the 12 尺 poses
+  const k = 'ang-' + ck + '-' + fam; return A.man.meta.ang && A.man.meta.ang[k] ? k : null;
 }
 function angFrameNo(key, n) {
   const m = A.man.meta.ang[key];
@@ -2323,7 +2331,7 @@ function drawHead(c, x, y, r) {
   const id = charId(c), key = 'select/head-' + id;
   ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
   if (A.man.ui[key] && A.tex['atlas:' + A.man.ui[key].a]) { ctx.fillStyle = '#2b4a3a'; ctx.fillRect(x - r, y - r, r * 2, r * 2); ui(key, x, y, { ax: .5, ay: .5, s: r * 2 / 124 * 1.04 }); }
-  else if (charKey(id) === 'boy' && A.tex['img:boy-head']) { ctx.fillStyle = '#8fc6d8'; ctx.fillRect(x - r, y - r, r * 2, r * 2); img('boy-head', x, y + r * .08, { w: r * 2.15, h: r * 2.15 * 260 / 230, ax: .5, ay: .45 }); }
+  else if (id === 'boy' && A.tex['img:boy-head']) { ctx.fillStyle = '#8fc6d8'; ctx.fillRect(x - r, y - r, r * 2, r * 2); img('boy-head', x, y + r * .08, { w: r * 2.15, h: r * 2.15 * 260 / 230, ax: .5, ay: .45 }); }
   else ui('fighting-top-UI/my-UI-head', x, y + r * .1, { ax: .5, ay: .5, s: r / 59 });
   ctx.restore();
 }
@@ -4365,7 +4373,7 @@ const catchScene = {
     const gx = -208;
     let jaw = [gx + 290, 456];
     if (boy) {
-      const bm = A.man.meta.boy, tip = [Math.max(100, bm.catchTip[0] + 4), 470], bob = Math.sin(t * 1.6) * 2;
+      const bm = art.m || A.man.meta.boy, tip = [Math.max(100, bm.catchTip[0] + 4), 470], bob = Math.sin(t * 1.6) * 2;
       img(boy, tip[0] - bm.catchTip[0], tip[1] - bm.catchTip[1] + bob, { w: bm.catchW, h: bm.catchH });
       jaw = [tip[0], tip[1] + bob];
     } else if (m) {
@@ -4850,9 +4858,17 @@ function charInfoModal() {
     draw() {
       dim();
       withPop(m, 360, 640, () => {
-        const c = CHARS[charId(S.char)], key = 'select/character-' + c.card, sz = uiSize(key);
+        const c = CHARS[charId(S.char)];
         ui('lobby/pond-board/board', 360, 640, { ax: .5, ay: .5, s: 1 });
         text('我的角色', 360, 358, { size: 44, align: 'center', weight: 900, color: '#ffe36a', stroke: '#2f4d0c', sw: 8 });
+        if (!c.card) {   // 男主角 / 女主角: no select card, their round portrait
+          drawHead(S.char, 260, 610, 110);
+          ctx.save(); ctx.lineWidth = 6; ctx.strokeStyle = '#ffd76a'; ctx.beginPath(); ctx.arc(260, 610, 110, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+          text(c.n, 460, 590, { size: 40, align: 'center', weight: 900, color: '#fff', stroke: '#3a1d08', sw: 7 });
+          text('角色選定後', 460, 660, { size: 22, align: 'center', weight: 700, color: '#ffe9c8' });
+          text('不能更換', 460, 690, { size: 22, align: 'center', weight: 700, color: '#ffe9c8' });
+        } else {
+        const key = 'select/character-' + c.card, sz = uiSize(key);
         // the card on the left of the board's inner panel, the name beside it
         const s = 300 / sz.h, cx = 150 + sz.w * s / 2;
         ctx.save(); ctx.shadowColor = 'rgba(255,214,90,.6)'; ctx.shadowBlur = 18; ui(key, cx, 462, { ax: .5, ay: 0, s }); ctx.restore();
@@ -4862,6 +4878,7 @@ function charInfoModal() {
         text(c.en, tx, 608, { size: 24, align: 'center', weight: 900, color: '#ffd76a', stroke: '#3a1d08', sw: 5 });
         text('角色選定後', tx, 676, { size: 22, align: 'center', weight: 700, color: '#ffe9c8' });
         text('不能更換', tx, 706, { size: 22, align: 'center', weight: 700, color: '#ffe9c8' });
+        }
       });
       if (btn('ciclose', 'button-close', 640, 352, { s: .8, layer: 1 }).click) closeModal(m);
     },
@@ -5419,7 +5436,7 @@ function frameStep(now) {
 }
 
 /* ---------------- boot ---------------- */
-const BUILD = 'd8bdf4bfe3';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
+const BUILD = 'a8761bd020';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
 (async function boot() {
   // a browser may keep an old copy of this page for a few minutes after an update: if the live build differs,
   // reload once from a fresh address so the newest version is what runs
@@ -5433,7 +5450,6 @@ const BUILD = 'd8bdf4bfe3';   // stamped at deploy (tools/stamp_build.py); versi
   load(); resize();
   try { A.man = await (await fetch('assets.json', { cache: 'no-cache' })).json(); }
   catch (e) { bootEl.textContent = '素材讀取失敗，請重新整理頁面。'; return; }
-  aliasSkinMeta();
   water.init();
   NET.init();
   await ensure(['img:cover-bg', 'atlas:0', 'atlas:1', 'atlas:2', 'atlas:3', 'anim:loadreel']);

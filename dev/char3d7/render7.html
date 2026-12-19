@@ -1,0 +1,319 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<style>html,body{margin:0;background:transparent}</style>
+</head><body>
+<canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import * as O from './outfit7.js';
+window.O = O; window.THREE = THREE;
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+window.R = { THREE, renderer, scene, model: null, bones: {}, cam: null, extras: [] };
+
+window.setup = async (opts) => {
+  let m;
+  if (/\.fbx$/i.test(opts.model)) {
+    m = await new FBXLoader().loadAsync(opts.model);
+    const tl = new THREE.TextureLoader(), base = opts.model.replace(/[^/]+$/, '');
+    const T = async (n, srgb) => { const t = await tl.loadAsync(base + n); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = true; t.anisotropy = 8; return t; };
+    const p = opts.prefix;
+    // a character folder may override the colour maps (painted outfits): opts.tex = {body, head, opacity} paths
+    const TX = opts.tex || {};
+    const Tp = async (path, srgb) => { const t = await tl.loadAsync(path); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = true; t.anisotropy = 8; return t; };
+    const opt = async (f) => { try { return await f(); } catch (e) { return null; } };
+    const [bc, bn, hc, hn, oc] = await Promise.all([TX.body ? Tp(TX.body, 1) : T(p + '_body_color.png', 1), T(p + '_body_normal.png'), TX.head ? Tp(TX.head, 1) : T(p + '_head_color.png', 1), T(p + '_head_normal.png'),
+      opt(() => TX.opacity ? Tp(TX.opacity, 1) : T(p + '_opacity_color.png', 1))]);
+    R.matInfo = [];
+    m.traverse(o => {
+      if (!o.isMesh) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      o.userData.matNames = mats.map(mt => mt.name || '');
+      const out = mats.map(mt => {
+        const n = (mt.name || '');
+        R.matInfo.push([o.name, mt.name, mt.map ? mt.map.name : null, mt.transparent]);
+        if (/opacity|hair|lash|brow/i.test(n)) return new THREE.MeshStandardMaterial({ map: oc || hc, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, roughness: .75 });
+        if (/head/i.test(n)) return new THREE.MeshStandardMaterial({ map: hc, normalMap: hn, roughness: .62 });
+        return new THREE.MeshStandardMaterial({ map: bc, normalMap: bn, roughness: .82 });
+      });
+      o.material = Array.isArray(o.material) ? out : out[0];
+    });
+  } else {
+    const gltf = await new GLTFLoader().loadAsync(opts.model);
+    m = gltf.scene; R.gltf = gltf;
+  }
+  R.model = m;
+  m.traverse(o => {
+    if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; }
+    if (o.isBone) R.bones[o.name.replace('mixamorig', '').replace(/^Bip01[ _]/, '')] = o;
+  });
+  // only show the highest level of detail
+  if (opts.lod) m.traverse(o => { if (o.isMesh && !new RegExp(opts.lod, 'i').test(o.name)) o.visible = false; });
+  scene.add(m);
+  // lights: sun ahead of the angler (we look at their back), sky fill, warm bounce from the dock
+  const sun = new THREE.DirectionalLight(0xfff1dc, 2.2); sun.position.set(1.5, 4, -5); scene.add(sun);
+  const back = new THREE.DirectionalLight(0xdcefff, 1.15); back.position.set(-2, 3, 5); scene.add(back);
+  const hemi = new THREE.HemisphereLight(0xbfe3ff, 0x8a6a40, 0.9); scene.add(hemi);
+  return Object.keys(R.bones);
+};
+
+// pose helper: euler degrees per bone, applied on top of bind pose
+window.pose = (p) => {
+  for (const [name, e] of Object.entries(p)) {
+    const b = R.bones[name]; if (!b) continue;
+    if (!b.userData.q0) b.userData.q0 = b.quaternion.clone();
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(e[0] * Math.PI / 180, e[1] * Math.PI / 180, e[2] * Math.PI / 180, 'XYZ'));
+    b.quaternion.copy(b.userData.q0).multiply(q);
+  }
+  R.model.updateMatrixWorld(true);
+};
+// a canvas bucket hat, placed in world space over the head then parented to the head bone
+window.addHat = (o = {}) => {
+  if (R.hat) { R.hat.parent.remove(R.hat); R.hat = null; }
+  R.model.updateMatrixWorld(true);
+  const head = R.bones.Head; const hp = new THREE.Vector3();
+  // skull: posed vertices in the top 22 cm of the body -> centroid in x/z, max y
+  let mesh = null; R.model.traverse(x => { if (x.isSkinnedMesh) mesh = x; });
+  const v = new THREE.Vector3(); let top = -1e9; const pts0 = [];
+  const n = mesh.geometry.attributes.position.count;
+  for (let i = 0; i < n; i += 3) { mesh.getVertexPosition(i, v); v.applyMatrix4(mesh.matrixWorld); pts0.push(v.clone()); if (v.y > top) top = v.y; }
+  const sk = pts0.filter(p => p.y > top - 14);
+  hp.set(sk.reduce((a, p) => a + p.x, 0) / sk.length, top, sk.reduce((a, p) => a + p.z, 0) / sk.length);
+  R.headTop = hp.toArray();
+  const s = o.scale || 1;
+  const pts = [[0, 13.5], [6.5, 13.1], [9.4, 11.8], [10.4, 6], [10.8, 2], [11.3, 1.2], [13.8, -0.6], [15.2, -1.5], [15.3, -2.1], [13.6, -1.4], [11, 0.2], [10.6, 0.2]].map(([x, y]) => new THREE.Vector2(x * s, y * s));
+  const geo = new THREE.LatheGeometry(pts, 48);
+  const tex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
+    x.fillStyle = o.color || '#b9a57c'; x.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 4000; i++) { x.fillStyle = `rgba(${Math.random() < .5 ? '255,255,255' : '40,30,10'},${Math.random() * .06})`; x.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
+    x.strokeStyle = 'rgba(60,45,20,.25)'; for (let y = 0; y < 256; y += 3) { x.beginPath(); x.moveTo(0, y); x.lineTo(256, y); x.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 2); return t; })();
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: .95, side: THREE.DoubleSide });
+  const hat = new THREE.Mesh(geo, mat); hat.castShadow = true;
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(10.62 * s, 10.95 * s, 2.4 * s, 48, 1, true), new THREE.MeshStandardMaterial({ color: o.band || '#3d3a2c', roughness: .8, side: THREE.DoubleSide }));
+  band.position.y = 3.4 * s; hat.add(band);
+  hat.position.set(hp.x + (o.dx || 0), hp.y + (o.dy || 0), hp.z + (o.dz || 0));
+  hat.rotation.set((o.tilt || 0) * Math.PI / 180, 0, (o.roll || 0) * Math.PI / 180);
+  R.model.add(hat); R.model.updateMatrixWorld(true);
+  head.attach(hat); R.hat = hat;
+};
+// a fish lip-gripper held in the right hand (handle up, jaw down)
+window.addGripper = () => {
+  if (R.grip) { R.grip.parent.remove(R.grip); R.grip = null; }
+  R.model.updateMatrixWorld(true);
+  const hand = R.bones.R_Hand; const hp = new THREE.Vector3(); hand.getWorldPosition(hp);
+  const g = new THREE.Group();
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: .45, metalness: .2 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0xc9ced4, roughness: .25, metalness: .9 });
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.7, 13, 20), dark); handle.position.y = 2; g.add(handle);
+  const cap = new THREE.Mesh(new THREE.TorusGeometry(2.2, .45, 10, 24), steel); cap.position.y = 9.5; g.add(cap);
+  const rod = new THREE.Mesh(new THREE.CylinderGeometry(.55, .55, 7, 12), steel); rod.position.y = -8; g.add(rod);
+  const jaw = new THREE.Mesh(new THREE.TorusGeometry(2.4, .55, 10, 24, Math.PI * 1.6), steel); jaw.position.y = -13.5; jaw.rotation.z = Math.PI * .7; g.add(jaw);
+  const tip = new THREE.Object3D(); tip.position.y = -16; g.add(tip); R.gripTip = tip;
+  g.position.copy(hp); g.position.y -= 2; g.position.z += 4;
+  R.model.add(g); R.model.updateMatrixWorld(true); hand.attach(g); R.grip = g;
+};
+// put the gripper's handle through the closed right fist: centre between the knuckles and the curled middle finger,
+// axis along the knuckle line (blended toward vertical so the fish hangs straight)
+window.gripInFist = (blend = .5, fa = .5, ha = 0) => {
+  addGripper(); const T = THREE, g = R.grip, w = n => { const v = new T.Vector3(); R.bones[n].getWorldPosition(v); return v; };
+  R.model.updateMatrixWorld(true); R.model.attach(g);
+  const k1 = w('R_Finger1'), k4 = w('R_Finger4'), m = w('R_Finger21');
+  let up = k1.clone().sub(k4).normalize(); if (up.y < 0) up.negate();
+  const inv = new T.Matrix4().copy(R.model.matrixWorld).invert(), q = new T.Quaternion().setFromRotationMatrix(inv);
+  const upL = up.clone().applyQuaternion(q).lerp(new T.Vector3(0, 1, 0), blend).normalize();
+  const km = k1.clone().add(k4).multiplyScalar(.5), c = km.clone().add(m.clone().sub(km).multiplyScalar(fa)).add(w('R_Hand').sub(km).multiplyScalar(ha)).applyMatrix4(inv);
+  g.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), upL); g.position.copy(c).add(upL.clone().multiplyScalar(-2));
+  R.model.updateMatrixWorld(true); R.bones.R_Hand.attach(g);
+};
+window.objScreen = (obj, w, h) => { const v = new THREE.Vector3(); obj.getWorldPosition(v); v.project(R.cam); return [(v.x * 0.5 + 0.5) * w, (-v.y * 0.5 + 0.5) * h]; };
+window.resetPose = () => { for (const b of Object.values(R.bones)) if (b.userData.q0) b.quaternion.copy(b.userData.q0); R.model.updateMatrixWorld(true); };
+
+// camera: w x h pixels, looking from (az degrees around Y, el degrees up), framing the box
+window.shoot = (o) => {
+  renderer.setSize(o.w, o.h, false);
+  const box = new THREE.Box3().setFromObject(R.model);
+  const c = box.getCenter(new THREE.Vector3()), sz = box.getSize(new THREE.Vector3());
+  const dist = o.dist || 9;
+  const cam = new THREE.PerspectiveCamera(o.fov || 18, o.w / o.h, dist / 100, dist * 4);
+  const az = (o.az || 0) * Math.PI / 180, el = (o.el || 0) * Math.PI / 180;
+  const target = new THREE.Vector3(c.x, box.min.y + sz.y * (o.ty ?? 0.5), c.z);
+  cam.position.set(target.x + Math.sin(az) * Math.cos(el) * dist, target.y + Math.sin(el) * dist, target.z + Math.cos(az) * Math.cos(el) * dist);
+  cam.lookAt(target);
+  R.cam = cam;
+  renderer.render(scene, cam);
+  return canvas.toDataURL('image/png');
+};
+// screen position of a bone in the last shot (pixels)
+window.boneScreen = (name, w, h) => {
+  const b = R.bones[name]; const v = new THREE.Vector3(); b.getWorldPosition(v); v.project(R.cam);
+  return [(v.x * 0.5 + 0.5) * w, (-v.y * 0.5 + 0.5) * h];
+};
+
+// ---- fishing rod and landing net built in world space each frame (cm units; +Y up, +Z toward the water, -X = screen right)
+const V3 = (a) => new THREE.Vector3(a[0], a[1], a[2]);
+function clearObj(k) { if (R[k]) { R[k].parent.remove(R[k]); R[k].traverse(o => { if (o.geometry) o.geometry.dispose(); }); R[k] = null; } }
+function seg(a, b, r0, r1, mat, grp) {
+  const d = new THREE.Vector3().subVectors(b, a), L = d.length(); if (L < 1e-4) return;
+  const g = new THREE.CylinderGeometry(r1, r0, L, 10, 1, false); const m = new THREE.Mesh(g, mat);
+  m.position.copy(a).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); m.castShadow = true; grp.add(m);
+}
+window.handPos = (side) => { const h = R.bones[side + '_Hand'], f = R.bones[side + '_Forearm']; R.model.updateMatrixWorld(true);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(); h.getWorldPosition(a); f.getWorldPosition(b);
+  return a.clone().addScaledVector(a.clone().sub(b).normalize(), 6); };
+window.setRod = (o) => {
+  clearObj('rod'); R.rodTip = null; if (!o) return;
+  const grp = new THREE.Group(); const hp = handPos('R');
+  const d = V3(o.dir).normalize(), bd = V3(o.bend || [0, 0, 1]).normalize(), L = o.len, k = o.k || 0, BU = o.butt ?? .14;   // BU: butt below the hand (fraction of the length)
+  const N = 28, pts = [];
+  for (let i = 0; i <= N; i++) { const u = i / N * (1 + BU) - BU; const uu = Math.max(0, u); pts.push(hp.clone().addScaledVector(d, L * u).addScaledVector(bd, k * L * uu * uu)); }
+  // keep the length roughly constant as it bends
+  const st = o.style || 'pole';
+  // 官方 2026-12-09：竿子細節 — a proper blank (one glossy colour, tapering), rear grip and fore grip, reel seat,
+  // line guides with gold wraps on reel rods, ferrules on the telescopic pole, and the line running up to the tip
+  const C = { pole: { blank: '#b31c1c', blank2: '#1c1a19', grip: '#1b1a18', trim: '#d8b04a' },
+              cast: { blank: '#2c4a38', blank2: '#1f2a24', grip: '#16181a', trim: '#d6b048' },
+              lure: { blank: '#23407e', blank2: '#1a2234', grip: '#16181a', trim: '#cdd3da' } }[st];
+  const M = (c, r = .32, m = .3) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+  const mBlank = M(C.blank, .22, .35), mBlank2 = M(C.blank2, .25, .3), mGrip = M(C.grip, .75, .05), mTrim = M(C.trim, .2, .85),
+        mSeat = M('#c9ced4', .18, .9), mCork = M('#c9a46a', .85, 0), mGuide = M('#d9dee4', .15, .95), mLine = M('#f6f8fa', .6, 0);
+  const rad = u => THREE.MathUtils.lerp(1.3, .2, Math.pow(Math.max(0, u), .75));
+  // where along the rod (0 = hand, 1 = tip) the blank changes
+  const U = i => i / N * (1 + BU) - BU;
+  for (let i = 0; i < N; i++) {
+    const u = U(i), u1 = U(i + 1), r0 = rad(u), r1 = rad(u1);
+    let mat;
+    if (st === 'pole') {
+      // telescopic sections, each a shade of the rod colour, with a gold ferrule at every joint
+      const sec = Math.floor(Math.max(0, u) * 6);
+      mat = u < 0 ? mGrip : (u < .03 ? mTrim : (sec % 2 ? mBlank2 : mBlank));
+    } else mat = u < 0 ? mGrip : (u < .02 ? mSeat : mBlank);
+    seg(pts[i], pts[i + 1], r0 * (u < 0 ? 1.15 : 1), r1 * (u1 <= 0 ? 1.15 : 1), mat, grp);
+  }
+  const at = u => { const q = (u + BU) / (1 + BU) * N, i = Math.min(N - 1, Math.max(0, Math.floor(q))); return pts[i].clone().lerp(pts[i + 1], q - i); };
+  const tanAt = u => { const q = (u + BU) / (1 + BU) * N, i = Math.min(N - 1, Math.max(0, Math.floor(q))); return pts[i + 1].clone().sub(pts[i]).normalize(); };
+  const band = (u, w, r, mat) => { const p = at(u), t = tanAt(u); seg(p.clone().addScaledVector(t, -w / 2), p.clone().addScaledVector(t, w / 2), r, r, mat, grp); };
+  if (st === 'pole') {
+    for (let k = 1; k < 6; k++) band(k / 6, 1.6, rad(k / 6) * 1.18, mTrim);   // ferrules
+    band(.04, 3, rad(.04) * 1.2, mTrim);
+  } else {
+    // rear grip below the hand (already the grip colour), a fore grip above the reel seat, trim rings
+    band(.055, 9, rad(.055) * 1.35, st === 'cast' ? mCork : mGrip); band(.1, 1.2, rad(.1) * 1.25, mTrim);
+  }
+  R.rodPts = pts;
+  if (st !== 'pole') {
+    // spinning reel (like the girl's: blue body, silver spool, gold bail), hanging under the rod just ahead of the right hand;
+    // handle on the angler's left (+X), turned to angle o.crank (rest position when not cranking). RS: a little larger than
+    // life so it reads at game size, as in the original art
+    const RS = o.reelScale || 1.55, ca = o.crank ?? 2.2;
+    const fw = d.clone(), side = new THREE.Vector3(1, 0, 0).addScaledVector(fw, -fw.x).normalize(), dn = new THREE.Vector3().crossVectors(fw, side).normalize();
+    if (dn.y > 0) dn.negate();
+    const M = (c, r = .3, m = .6) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+    const blue = M('#1f56c8', .28, .55), blue2 = M('#5d95ff', .25, .6), silver = M('#d7dde3', .18, .9), dark = M('#1d2127', .4, .4), gold = M('#e0b040', .25, .85), cream = M('#f1e8d3', .5, .05), line = M('#f4f7fa', .6, 0);
+    const B = (geo, mat, pos, axis) => { const m = new THREE.Mesh(geo, mat); m.position.copy(pos); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis.clone().normalize()); m.castShadow = true; grp.add(m); return m; };
+    const stemTop = hp.clone().addScaledVector(fw, 6 * RS * .8), body = stemTop.clone().addScaledVector(dn, 5.6 * RS);
+    B(new THREE.BoxGeometry(2.2 * RS, .7 * RS, 6 * RS), blue, stemTop.clone().addScaledVector(dn, .5 * RS), dn).lookAt(stemTop.clone().addScaledVector(fw, 10));   // reel foot on the seat
+    seg(stemTop, body, .75 * RS, .9 * RS, blue, grp);                                                               // stem
+    B(new THREE.CylinderGeometry(2.7 * RS, 2.7 * RS, 3.6 * RS, 26), blue, body, side);                              // gear housing
+    B(new THREE.CylinderGeometry(2.2 * RS, 2.2 * RS, 3.8 * RS, 26), blue2, body, side);                             // housing face ring
+    const rotor = body.clone().addScaledVector(fw, 2.6 * RS);
+    B(new THREE.CylinderGeometry(2.5 * RS, 2.1 * RS, 1.8 * RS, 26), dark, rotor, fw);                               // rotor cup
+    const spool = body.clone().addScaledVector(fw, 4.6 * RS);
+    B(new THREE.CylinderGeometry(2.5 * RS, 2.3 * RS, 2.6 * RS, 26), line, spool, fw);                               // line on the spool
+    B(new THREE.CylinderGeometry(2.75 * RS, 2.75 * RS, .5 * RS, 26), silver, spool.clone().addScaledVector(fw, 1.4 * RS), fw);   // spool lip
+    B(new THREE.CylinderGeometry(1 * RS, 1 * RS, .9 * RS, 16), gold, spool.clone().addScaledVector(fw, 1.9 * RS), fw);           // drag knob
+    const bail = B(new THREE.TorusGeometry(2.9 * RS, .2 * RS, 8, 28, Math.PI * 1.1), gold, rotor.clone().addScaledVector(fw, 1.6 * RS), fw);
+    bail.rotateY(ca * 1.0);                                                                                          // the bail turns with the rotor
+    const hub = body.clone().addScaledVector(side, 2.3 * RS);
+    B(new THREE.CylinderGeometry(.8 * RS, .8 * RS, 1.4 * RS, 14), silver, hub, side);                               // handle hub
+    const r = 4.2 * RS, arm = hub.clone().addScaledVector(dn, r * Math.cos(ca)).addScaledVector(fw, r * Math.sin(ca));
+    seg(hub, arm, .55 * RS, .45 * RS, silver, grp);                                                                  // crank arm
+    const counter = hub.clone().addScaledVector(dn, -1.4 * RS * Math.cos(ca)).addScaledVector(fw, -1.4 * RS * Math.sin(ca));
+    seg(hub, counter, .5 * RS, .4 * RS, silver, grp);
+    const knobC = arm.clone().addScaledVector(side, 1.3 * RS);
+    B(new THREE.CylinderGeometry(.95 * RS, .95 * RS, 2.6 * RS, 16), cream, knobC, side);                            // knob
+    // line guides on the reel side of the blank, shrinking toward the tip, each with a gold wrap; the line runs from the
+    // spool through them to the tip
+    const gd = [.22, .34, .45, .55, .64, .72, .8, .87, .93], linePts = [spool.clone().addScaledVector(dn, -2.3 * RS)];
+    for (const u of gd) {
+      const p = at(u), t = tanAt(u);
+      const side2 = new THREE.Vector3(1, 0, 0).addScaledVector(t, -t.x).normalize(); let down = new THREE.Vector3().crossVectors(t, side2).normalize(); if (down.y > 0) down.negate();
+      const gr = THREE.MathUtils.lerp(3.2, .9, (u - .22) / .71), off = rad(u) + gr + .4;
+      const c = p.clone().addScaledVector(down, off);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(gr, Math.max(.16, gr * .13), 8, 20), mGuide);
+      ring.position.copy(c); ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), t); grp.add(ring);
+      seg(p, c.clone().addScaledVector(down, -gr * .9), .22, .18, mGuide, grp);                       // guide foot
+      band(u, 2.2, rad(u) * 1.25, mTrim);                                                             // wrap
+      linePts.push(c.clone().addScaledVector(down, gr * .55));
+    }
+    linePts.push(pts[N]);
+    for (let i = 0; i < linePts.length - 1; i++) seg(linePts[i], linePts[i + 1], .12, .12, mLine, grp);
+    { const tp = pts[N], t = tanAt(1); const ring = new THREE.Mesh(new THREE.TorusGeometry(.7, .15, 6, 14), mGuide); ring.position.copy(tp); ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), t); grp.add(ring); }
+    R.knob = knobC.toArray(); R.reelBody = body.toArray();
+  }
+  R.scene.add(grp); R.rod = grp; R.rodTip = pts[N].toArray();
+};
+window.setNet = (o) => {
+  clearObj('net'); R.netTop = null; if (!o) return;
+  const grp = new THREE.Group(); const hp = handPos('L'); const d = V3(o.dir).normalize();
+  const steel = new THREE.MeshStandardMaterial({ color: '#d9dde2', roughness: .3, metalness: .7 });
+  const a = hp.clone().addScaledVector(d, -12), b = hp.clone().addScaledVector(d, o.len);
+  seg(a, b, 1.3, 1.1, steel, grp);
+  const rr = o.r || 20, c = b.clone().addScaledVector(d, rr * .9);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(rr, .9, 8, 32), steel);
+  ring.position.copy(c); ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), V3(o.normal || [0, 1, 0]).normalize()); grp.add(ring);
+  const bag = new THREE.Mesh(new THREE.ConeGeometry(rr, o.depth || 34, 24, 1, true), new THREE.MeshStandardMaterial({ color: '#1f7a2c', roughness: .9, side: THREE.DoubleSide, transparent: true, opacity: .93 }));
+  const nrm = V3(o.normal || [0, 1, 0]).normalize();
+  bag.position.copy(c).addScaledVector(nrm, -(o.depth || 34) / 2); bag.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), nrm.clone().negate()); grp.add(bag);
+  R.scene.add(grp); R.net = grp; R.netC = c.toArray(); R.netTop = c.clone().add(new THREE.Vector3(0, rr * .25, 0)).toArray();
+};
+window.ptScreen = (p, w, h) => { const v = V3(p).project(R.cam); return [(v.x * .5 + .5) * w, (-v.y * .5 + .5) * h]; };
+window.shootFix = (o) => {
+  const T = THREE; renderer.setSize(o.w, o.h, false);
+  if (!R.fixC) { const box = new T.Box3().setFromObject(R.model); R.fixC = box.getCenter(new T.Vector3()); R.fixMin = box.min.y; }
+  const cam = new T.PerspectiveCamera(o.fov, o.w / o.h, 10, 5000); const az = o.az * Math.PI / 180, el = o.el * Math.PI / 180, d = o.dist;
+  const tg = new T.Vector3(R.fixC.x, R.fixMin + o.ty, R.fixC.z);
+  cam.position.set(tg.x + Math.sin(az) * Math.cos(el) * d, tg.y + Math.sin(el) * d, tg.z + Math.cos(az) * Math.cos(el) * d); cam.lookAt(tg); R.cam = cam;
+  renderer.render(scene, cam); return canvas.toDataURL('image/png');
+};
+window.feetScreen = (w, h) => ptScreen([R.fixC.x, R.fixMin, R.fixC.z], w, h);
+
+// numeric IK: bone euler offsets for one arm so its palm (or a point on it) reaches target; regularised toward init
+window.palm = (side) => handPos(side);
+window.ikArm = (side, target, init, o = {}) => {
+  const T = THREE, tg = V3(target), names = o.clav ? [side + '_UpperArm', side + '_Forearm', side + '_Clavicle'] : [side + '_UpperArm', side + '_Forearm'];
+  let p = init.slice(); while (p.length < names.length * 3) p.push(0);   // [ua.xyz, fa.xyz, (clav.xyz)]
+  init = p.slice();
+  const apply = q => { const P = {}; names.forEach((n, i) => P[n] = q.slice(i * 3, i * 3 + 3)); pose(P); };
+  const reg = o.reg ?? .004, lock = o.lock || [];
+  const cost = q => { apply(q); let c = palm(side).distanceTo(tg); for (let i = 0; i < q.length; i++) c += reg * (i >= 6 ? 8 : 1) * (q[i] - init[i]) ** 2; return c; };
+  let best = cost(p);
+  for (const step of (o.steps || [12, 6, 3, 1.5, .7, .3])) {
+    for (let it = 0; it < 40; it++) {
+      let improved = false;
+      for (let i = 0; i < p.length; i++) {
+        if (lock.includes(i)) continue;
+        for (const sgn of [1, -1]) { const q = p.slice(); q[i] += sgn * step; const c = cost(q); if (c < best - 1e-4) { best = c; p = q; improved = true; } }
+      }
+      if (!improved) break;
+    }
+  }
+  apply(p); return { p, err: palm(side).distanceTo(tg) };
+};
+window.ready = true;
+</script>
+</body></html>
