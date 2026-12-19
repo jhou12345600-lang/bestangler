@@ -54,7 +54,7 @@
 ## 這一版新增的程式重點
 
 - **碼頭與鏡頭**：`pond.wx` 是自己在碼頭上的位置，`pond.camW` 是鏡頭位置，單位是在碼頭處 1 單位等於 300 像素。全域變數 `CAMX` 讓 `proj()` 依透視平移。背景用鏡像拼接，水面著色器的 `cam` uniform 也會一起平移。
-- **角色**：七位角色在 `CHARS`。`girl` 女主角是原作的圖；`boy` 男主角與五位新角色（`johnson` 強森、`giloria` 格羅麗亞、`anthony` 安東尼、`ruolan` 張若蘭、`kaori` 藤原香織，官方 2026-12-19 select.rar）都是 3D 算圖，用同一組關鍵影格，動作完全同步。新角色的素材：`ang-<id>-H|C|L|CR|LR`、`<id>-idle|fight|catch|walk`、`meta.chars[<id>]`（錨點、手的位置、走路、漁獲姿勢）。原始檔在 `dev/char3d7`（`char7.py` 是每位角色的穿著設定，`run7.sh <id>` 算出全部動作，`tools/chars7_assets.py` 打包）。`charInfo()` 回傳角色的圖、錨點和握竿位置，`drawChar()` 負責畫角色，`charHand()` 負責算出握竿的手的位置。
+- **角色**：七位角色在 `CHARS`。`girl` 女主角是原作的圖；`boy` 男主角與五位新角色（`johnson` 強森、`giloria` 格羅麗亞、`anthony` 安東尼、`ruolan` 張若蘭、`kaori` 藤原香織，官方 2026-12-19 select.rar）都是 3D 算圖，用同一組關鍵影格，動作完全同步。新角色的素材：`ang-<id>-H|C|L|CR|LR`、`<id>-idle|fight|catch|walk`、`meta.chars[<id>]`（錨點、手的位置、走路、漁獲姿勢）。原始檔在 `dev/char3d7`（`char7.py` 是每位角色的穿著設定，照官方 12-19 全身參考圖；服裝步驟在 `outfit7.js`：paint 逐像素重畫原模型貼圖、belt／boots／holster／bracelet／pony／pockets／cuffs，`run7.sh <id>` 算出全部動作，`tools/chars7_assets.py` 打包）。`charInfo()` 回傳角色的圖、錨點和握竿位置，`drawChar()` 負責畫角色，`charHand()` 負責算出握竿的手的位置。
 - **選角**：新玩家（`S.charPicked` 為 false）登入後先到 `charSelectScene`（`goHome()`），從五位新角色選一位，選定後寫入存檔（`charPickedAt`），之後不能更換（只剩「我的角色」查看）。舊帳號保留男主角／女主角。
 - **男主角美術**：在 `dev/tools/char3d/` 用 three.js 算繪。
   - `final.py` 輸出待機、搏魚、結算和頭像。

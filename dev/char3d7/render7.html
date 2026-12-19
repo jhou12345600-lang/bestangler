@@ -65,9 +65,15 @@ window.setup = async (opts) => {
   if (opts.lod) m.traverse(o => { if (o.isMesh && !new RegExp(opts.lod, 'i').test(o.name)) o.visible = false; });
   scene.add(m);
   // lights: sun ahead of the angler (we look at their back), sky fill, warm bounce from the dock
-  const sun = new THREE.DirectionalLight(0xfff1dc, 2.2); sun.position.set(1.5, 4, -5); scene.add(sun);
-  const back = new THREE.DirectionalLight(0xdcefff, 1.15); back.position.set(-2, 3, 5); scene.add(back);
-  const hemi = new THREE.HemisphereLight(0xbfe3ff, 0x8a6a40, 0.9); scene.add(hemi);
+  // natural outdoor light: a warm sun with soft self-shadows (hat brims, vests, hair), cool sky fill, warm ground bounce,
+  // and a faint warm rim from the side for separation
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const sun = new THREE.DirectionalLight(0xfff0d8, 2.35); sun.position.set(150, 400, -500); scene.add(sun);
+  sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6; sun.shadow.radius = 3;
+  Object.assign(sun.shadow.camera, { left: -130, right: 130, top: 230, bottom: -30, near: 100, far: 1200 }); sun.target.position.set(0, 90, 0); scene.add(sun.target); sun.shadow.camera.updateProjectionMatrix();
+  const back = new THREE.DirectionalLight(0xdcefff, 1.0); back.position.set(-2, 3, 5); scene.add(back);
+  const rim = new THREE.DirectionalLight(0xffd6a0, .55); rim.position.set(5, 2, 1); scene.add(rim);
+  const hemi = new THREE.HemisphereLight(0xbfe3ff, 0x8a6a40, 0.82); scene.add(hemi);
   return Object.keys(R.bones);
 };
 

@@ -5,7 +5,7 @@ python3 -I select_1219.py OUT_DIR"""
 import sys, json, os
 from PIL import Image, ImageFilter
 OUT = sys.argv[1].rstrip('/') + '/'
-R = '/home/claude/raw/Bestfisher/images/select1219/'
+R = "/home/claude/raw/Bestfisher/images/select1219/"   # character-2.png: GILORIA → GLORIA (user 2026-12-19), the original kept as character-2.orig.png
 man = json.load(open(OUT + 'assets.json'))
 
 pieces = {}

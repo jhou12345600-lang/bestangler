@@ -19,54 +19,76 @@ LOGO_JS = """(c) => { const T = window.THREE; const cv = document.createElement(
   x.strokeStyle = c.line || '#2f3d1c'; x.lineWidth = 5; x.beginPath(); x.ellipse(118, 56, 80, 30, 0, 0, Math.PI * 2); x.stroke();
   const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; return t; }"""
 
+ARMS = "W(/UpperArm|Forearm|Hand|Finger/) < .1"
+LOWER_FOREARM = "W(/Forearm/) > .3 && W(/Hand|Finger/) < .85 && Math.abs(p[0] - L.Pelvis[0]) > (Math.abs(L.L_Forearm[0]) + Math.abs(L.L_Hand[0])) / 2 - 3"
 CHARS = {
-    # 強森：棕色鱸魚棒球帽、黑髮綁小馬尾、紅格子襯衫、卡其釣魚背心、綠色露指手套、牛仔褲
+    # 強森：棕色鱸魚棒球帽、黑髮、紅格子襯衫（袖子捲起）、卡其釣魚背心、黑色露指手套、橄欖綠工作褲（側口袋）、咖啡色皮靴
     'johnson': {'model': 'rb/Delivery_Male_01/Delivery_Male_01.fbx', 'prefix': 'm112', 'tex': {'head': 'c7/johnson/head.png'},
                 'steps': [
-                    ('vest', {'color': '#84694a', 'pocket': '#7d6243', 'trim': 'rgba(60,40,22,.8)', 'off': 1.4}),
-                    ('gloves', {'color': '#5b6b3c', 'off': .28}),
-                    ('hat', {'kind': 'visor', 'color': '#7b5435', 'under': '#4d3422', 'logo': {'fish': '#5f7a3a'}, 'r': 9.8, 'reach': .9, 'dy': -9.6, 'dz': -.6, 'tilt': -4, 'logoY': 4.4, 'logoZ': 9.9, 'logoTilt': .45}),
+                    ('paint', {'mat': 'body', 'rules': [
+                        {'where': f"p[1] < L.Pelvis[1] + 14 && p[1] > L.bot + 12 && {ARMS}", 'px': "h > 170 && h < 260 && s > 18", 'hsv': {'h': 44, 's': 95, 'vmul': .74, 'vadd': 4}},
+                        {'where': f"p[1] < L.Pelvis[1] + 14 && p[1] > L.bot + 12 && {ARMS}", 'px': "s <= 18 && v > 120", 'hsv': {'h': 44, 's': 70, 'vmul': .8}},
+                        {'where': "p[1] < L.bot + 26", 'px': "v < 95", 'hsv': {'h': 24, 's': 165, 'vmul': 1.7, 'vadd': 28}},
+                        {'where': LOWER_FOREARM, 'fill': [196, 142, 112], 'noise': 6, 'flat': True},
+                    ]}),
+                    ('vest', {'color': '#7d6646', 'pocket': '#76603f', 'trim': 'rgba(55,40,22,.85)', 'off': 1.4}),
+                    ('gloves', {'color': '#1d1c1b', 'off': .28}),
+                    ('cuffs', {'off': .9, 'w': 4.5}),
+                    ('pockets', {'color': '#5f5338', 'top': 22, 'h': 15, 'side': 4.5, 'off': 1.0}),
                     ('tail', {'len': 8.5, 'r0': 1.45, 'r1': .3, 'out': 1.6, 'back': .8, 'dy': -16.2, 'dz': 1.6, 'tilt': 6, 'color': '#0f0e0d', 'hair': '#141210'}),
+                    ('hat', {'kind': 'visor', 'color': '#7b5435', 'under': '#4d3422', 'logo': {'fish': '#5f7a3a'}, 'r': 9.8, 'reach': .9, 'dy': -9.6, 'dz': -.6, 'tilt': -4, 'logoY': 4.4, 'logoZ': 9.9, 'logoTilt': .45}),
                 ]},
-    # 安東尼：黑色牛仔帽、灰白頭髮與鬍子、黑色連帽衫、米色釣魚背心
-    'anthony': {'model': 'rb/Gardener_Male_01/Gardener_Male_01.fbx', 'prefix': 'm106', 'tex': {'body': 'c7/anthony/body.png', 'head': 'c7/anthony/head.png', 'opacity': 'c7/anthony/opacity.png'},
-                'steps': [
-                    ('vest', {'color': '#c9b48b', 'pocket': '#bfa97e', 'trim': 'rgba(95,75,45,.8)', 'off': 1.5}),
-                    ('hat', {'kind': 'cowboy', 'color': '#1d1c1b', 'band': '#6a4a2c', 'dy': -7.8, 'dz': .3, 'tilt': -5, 'sw': 1.0}),
-                ]},
-    # 格羅麗亞：白色牛仔帽（鱸魚標誌、咖啡色帽帶）、金色及肩髮、紅橘花紋綁帶短上衣、牛仔短褲
+    # 格羅麗亞：白色牛仔帽（咖啡色帽帶、鱸魚標誌）、金色長髮、紅橘花紋綁帶短上衣、牛仔短褲、咖啡色皮帶、左大腿皮套、皮手環、咖啡色綁帶長靴
     'giloria': {'model': 'rb/Sports_Female_01/Sports_Female_01.fbx', 'prefix': 'f021', 'tex': {'head': 'c7/giloria/head.png', 'body': 'c7/giloria/body.png'},
                 'steps': [
                     ('drop', {'mat': 'head', 'where': 'p[2] < H[2] - 9.5 && p[1] > H[1] + 1'}),
-                    ('dropuv', {'mat': 'body', 'box': [.27, .165, .73, .25]}),
-                    ('dropcups', {'box': [.27, 0, .73, .166], 'dy': 12}),
-                    ('hair', {'model': 'rb/Female_Adult_15/Female_Adult_15.fbx', 'tex': 'c7/giloria/hair.png', 'volTex': 'c7/giloria/hairvol.png', 'volBoxes': [[.33, 0, 1, .19], [.69, .19, 1, .36], [.1, .13, .33, .35]], 'cut': 20, 'scale': .97, 'noFront': 1.5}),
+                    ('hair', {'model': 'rb/Female_Adult_15/Female_Adult_15.fbx', 'tex': 'c7/giloria/hair.png', 'volTex': 'c7/giloria/hairvol.png', 'volBoxes': [[.33, 0, 1, .19], [.69, .19, 1, .36], [.1, .13, .33, .35]], 'cut': 32, 'scale': .97, 'noFront': 1.5}),
                     ('top', {'tex': 'floral', 'off': .5, 'hemY': 22, 'front': .6, 'back': .66, 'side': .74, 'straps': [.41, .59, .89, .11], 'strapW': .014, 'trim': 'rgba(170,40,30,.9)'}),
-                    ('shorts', {'color': '#4a6f9e', 'off': .6, 'top': 12, 'leg': 15}),
-                    ('shoes', {'h': 22, 'off': .7, 'color': '#7a4a28', 'sole': '#2a1a10', 'stitch': 'rgba(230,200,150,.5)', 'rough': .55}),
+                    ('shorts', {'color': '#34507a', 'off': .6, 'top': 12, 'leg': 15}),
+                    ('belt', {'y': 9.5, 'h': 4, 'off': 1.15, 'color': '#6e4527', 'color2': '#7c5030', 'buckle': '#c2a978'}),
+                    ('holster', {'side': 'L', 'down': 14, 'w': 6, 'h': 11, 'd': 3.2, 'color': '#5b3a22', 'strap': '#4a2f1b', 'turn': .3}),
+                    ('bracelet', {'sides': ['L', 'R'], 'color': '#6b4428', 'r': 2.8, 't': .4}),
+                    ('boots', {'h': 44, 'off': .85, 'color': '#7a4a28', 'color2': '#86552f', 'laces': '#3a2414', 'sole': '#2a1a10', 'smooth': {'h': 8, 'it': 200}}),
                     ('hat', {'kind': 'cowboy', 'color': '#efe9dc', 'band': '#6b4426', 'logo': {'fish': '#6b8a45'}, 'dy': -8.4, 'dz': .2, 'tilt': -5, 'sw': 1.0}),
                 ]},
-    # 張若蘭：米色鱸魚棒球帽、紅色長馬尾、黑色背心、咖啡格紋短裙、黑色露指手套
+    # 安東尼：黑色牛仔帽、灰白頭髮與鬍子、黑色襯衫、米色釣魚背心、咖啡色皮帶、黑色牛仔褲、黑色皮靴
+    'anthony': {'model': 'rb/Gardener_Male_01/Gardener_Male_01.fbx', 'prefix': 'm106', 'tex': {'body': 'c7/anthony/body.png', 'head': 'c7/anthony/head.png', 'opacity': 'c7/anthony/opacity.png'},
+                'steps': [
+                    ('paint', {'mat': 'body', 'rules': [
+                        {'where': "p[1] < L.bot + 42", 'px': "h < 45 && s > 60", 'hsv': {'s': 18, 'vmul': .42}},
+                        {'where': f"p[1] < L.Pelvis[1] + 6 && p[1] > L.bot + 30 && {ARMS}", 'px': "h > 170 && h < 260", 'hsv': {'s': 20, 'vmul': .62}},
+                    ]}),
+                    ('vest', {'color': '#c9b48b', 'pocket': '#bfa97e', 'trim': 'rgba(95,75,45,.8)', 'off': 1.5}),
+                    ('belt', {'y': 9, 'h': 4, 'off': 1.6, 'color': '#5a3a22', 'color2': '#664328', 'buckle': '#a8a8a0'}),
+                    ('hat', {'kind': 'cowboy', 'color': '#1d1c1b', 'band': '#6a4a2c', 'dy': -7.8, 'dz': .3, 'tilt': -5, 'sw': 1.0}),
+                ]},
+    # 張若蘭：米色鱸魚棒球帽、紅色高馬尾、黑色背心、咖啡色皮帶、咖啡格紋短裙、黑色露指手套、左大腿皮套與綁帶、黑色綁帶長靴
     'ruolan': {'model': 'rb/Sports_Female_01/Sports_Female_01.fbx', 'prefix': 'f021', 'tex': {'head': 'c7/ruolan/head.png', 'body': 'c7/ruolan/body.png'},
                'steps': [
-                   ('dropuv', {'mat': 'body', 'box': [.27, .165, .73, .25]}),
-                    ('dropcups', {'box': [.27, 0, .73, .166], 'dy': 12}),
-                   ('hair', {'model': 'rb/Female_Adult_15/Female_Adult_15.fbx', 'tex': 'c7/ruolan/hair.png', 'volTex': 'c7/ruolan/hairvol.png', 'volBoxes': [[.33, 0, 1, .19], [.69, .19, 1, .36], [.1, .13, .33, .35]], 'gather': .6, 'scale': .97, 'capCut': 8.5, 'capSlope': .37, 'noFront': 1.5}),
-                   ('top', {'tex': 'rib', 'color': '#18181a', 'hi': .05, 'off': .45, 'hemY': 8, 'front': .8, 'back': .8, 'side': .8, 'straps': [.37, .63, .87, .13], 'strapW': .05, 'neckY': -1, 'trim': 'rgba(10,10,12,1)'}),
-                   ('skirt', {'top': 10, 'len': 25, 'flare': 9, 'pleats': 18, 'ease': 1.6, 'base': '#6d4e33',
-                              'bands': [['30,22,14', .55, 20, 26], ['210,180,120', .35, 70, 6], ['30,22,14', .4, 140, 12], ['150,40,30', .25, 200, 5]]}),
+                   ('top', {'tex': 'rib', 'color': '#18181a', 'hi': .05, 'off': .5, 'hemY': 8, 'front': .95, 'back': .9, 'side': .8, 'straps': [.37, .63, .87, .13], 'strapW': .05, 'neckY': -1, 'trim': 'rgba(10,10,12,1)'}),
+                   ('hair', {'model': 'rb/Female_Adult_15/Female_Adult_15.fbx', 'tex': 'c7/ruolan/hair.png', 'volTex': 'c7/ruolan/hairvol.png', 'volBoxes': [[.33, 0, 1, .19], [.69, .19, 1, .36], [.1, .13, .33, .35]], 'cut': 4, 'nape': [2, -3.5], 'scale': .97, 'capCut': 8.5, 'capSlope': .37, 'noFront': 1.5}),
+                   ('skirt', {'top': 10, 'len': 22, 'flare': 9, 'pleats': 18, 'ease': 1.6, 'base': '#5f5236',
+                              'bands': [['28,24,14', .55, 20, 26], ['200,175,120', .35, 70, 6], ['28,24,14', .4, 140, 12], ['120,60,30', .3, 200, 5]]}),
+                   ('belt', {'y': 10, 'h': 3.6, 'off': 2.4, 'color': '#5f3d22', 'color2': '#6b4628', 'buckle': '#9a9a92'}),
                    ('gloves', {'color': '#1c1c1e', 'off': .28}),
-                   ('shoes', {'h': 9, 'off': .7, 'color': '#efefec', 'sole': '#3a3a3c', 'stitch': 'rgba(60,60,70,.35)', 'rough': .7}),
+                   ('holster', {'side': 'R', 'down': 28, 'w': 6.5, 'h': 11, 'd': 3.6, 'color': '#1f1f21', 'strap': '#18181a', 'turn': -.25, 'straps': [3.2, -1.2]}),
+                   ('boots', {'h': 40, 'off': .85, 'color': '#1c1c1e', 'color2': '#26262a', 'laces': '#5a5a5e', 'sole': '#0e0e10', 'smooth': {'h': 8, 'it': 200}}),
                    ('crown', {'color': '#b8a37b', 'seam': 'rgba(100,82,55,.6)', 'off': 1.9, 'rim': 9.5, 'slope': .37, 'bun': True}),
-                   ('hat', {'kind': 'visor', 'color': '#cdb994', 'under': '#8c7a5a', 'logo': {'fish': '#6b5a3a'}, 'r': 9.2, 'reach': .85, 'dy': -9.3, 'dz': -.4, 'tilt': -4, 'logoY': 4.6, 'logoZ': 9.6, 'logoTilt': .5}),
+                   ('hat', {'kind': 'visor', 'color': '#b8a37b', 'under': '#8c7a5a', 'logo': {'fish': '#6b5a3a'}, 'r': 9.2, 'reach': .85, 'dy': -9.3, 'dz': -.4, 'tilt': -4, 'logoY': 4.6, 'logoZ': 9.6, 'logoTilt': .5}),
+                   ('pony', {'color': '#8e1c22', 'hi': '255,120,120', 'y': 3.0, 'z': -.2, 'len': 52, 'r0': 3.3, 'r1': .6, 'out': .8, 'flat': 1.05, 'gap': .4}),
                ]},
-    # 藤原香織：草帽（米白緞帶蝴蝶結）、棕色長髮、藍色 T 恤
+    # 藤原香織：草帽（米白緞帶蝴蝶結）、棕色長髮、藍色 T 恤、咖啡色皮帶、卡其短褲、咖啡色綁帶長靴
     'kaori': {'model': 'rb/Female_Adult_08/Female_Adult_08.fbx', 'prefix': 'f008', 'tex': {'body': 'c7/kaori/body.png', 'head': 'c7/kaori/head.png', 'opacity': 'c7/kaori/opacity.png'},
               'steps': [
+                  ('paint', {'mat': 'body', 'rules': [
+                      {'where': f"p[1] < L.Pelvis[1] + 9 && p[1] >= L.Pelvis[1] - 15 && {ARMS}", 'px': "h > 170 && h < 260", 'hsv': {'h': 38, 's': 85, 'vmul': 1.05, 'vadd': 45}},
+                      {'where': f"p[1] < L.Pelvis[1] - 15 && p[1] > L.bot + 24 && {ARMS}", 'fillFrom': "W(/Forearm/) > .8 && W(/Hand/) < .05", 'fillMul': .86, 'noise': 3, 'keepShade': .6, 'shadeRef': 'auto', 'blurShade': 7, 'flat': True},
+                  ]}),
+                  ('belt', {'y': 7, 'h': 3.6, 'off': 1.2, 'color': '#6e4527', 'color2': '#7c5030', 'buckle': '#c2a978'}),
+                  ('boots', {'h': 36, 'off': 1.0, 'color': '#7a4a28', 'color2': '#86552f', 'laces': '#3a2414', 'sole': '#2a1a10'}),
                   ('hat', {'kind': 'straw', 'ribbon': '#f3ecd8', 'dy': -7.6, 'dz': .2, 'tilt': -8, 'sw': 1.05}),
               ]},
 }
-
 
 def tex_url(cid, p): return p if p.startswith('c7/') or p.startswith('rb/') else p
 
@@ -77,6 +99,7 @@ def build(pg, cid):
     pg.evaluate('O.landmarks()')
     for kind, o in c['steps']:
         STEP[kind](pg, o)
+    s_finish(pg)
     pg.evaluate('resetPose()')
 
 
@@ -141,8 +164,10 @@ def s_top(pg, o):
       const base = o.tex === 'floral' ? O.TEX.floral({}) : O.TEX.rib({ color: o.color, hi: o.hi });
       const tex = O.TEX.cutTop(base, Object.assign({ rep: o.tex === 'floral' ? [3, 2] : [10, 3] }, o)); tex.offset.x = .5;
       O.shell({ name: 'top', off: o.off, uv: 'cyl', cx, cz, y0, y1, seamFront: false, mats: [/body/i, /head/i],
-        keep: (p, W) => p[1] >= y0 - 1 && p[1] <= y1 + 1 && W(/UpperArm|Forearm|Hand|Finger/) < .35 && W(/Head/) < .2 && (o.neckY == null || W(/Neck/) < .3),
-        mat: new THREE.MeshStandardMaterial({ map: tex, roughness: o.rough || .85, side: THREE.DoubleSide, alphaTest: .5 }) }); }""", o)
+        // the back may reach up the nape (big low-poly triangles there would otherwise leave a hole); the texture's own neckline cut trims it
+        keep: (p, W) => { const back = o.backUp && p[2] < L.Neck[2] - 1; return p[1] >= y0 - 1 && p[1] <= y1 + (back ? o.backUp : 1) && W(/UpperArm|Forearm|Hand|Finger/) < .35 && W(/Head/) < .2 && (o.neckY == null || back || W(/Neck/) < .3 || p[1] < y1 - 1); },
+        mat: new THREE.MeshStandardMaterial({ map: tex, roughness: o.rough || .85, side: THREE.DoubleSide, alphaTest: .5 }) });
+      O.fillHoles(R.extras[R.extras.length - 1], 40); }""", o)
 
 
 def s_shorts(pg, o):
@@ -177,7 +202,107 @@ def s_shoes(pg, o):
       } }""", o)
 
 
-STEP = {'shoes': s_shoes, 'dropcups': s_dropcups, 'dropuv': s_dropuv, 'crown': s_crown, 'vest': s_vest, 'gloves': s_gloves, 'hat': s_hat, 'tail': s_tail, 'drop': s_drop, 'hair': s_hair, 'top': s_top, 'shorts': s_shorts, 'skirt': s_skirt}
+def s_paint(pg, o):
+    """repaint parts of the avatar's own maps; rule fields are JS source: where = '(p, W) => …', px = '(r,g,b,h,s,v) => …'"""
+    pg.evaluate("""o => O.paint(new RegExp(o.mat, 'i'), o.rules.map(r => Object.assign({}, r, {
+        where: new Function('p', 'W', 'L', 'return ' + r.where),
+        px: r.px ? new Function('r', 'g', 'b', 'h', 's', 'v', 'return ' + r.px) : null,
+        fillFrom: r.fillFrom ? new Function('p', 'W', 'L', 'return ' + r.fillFrom) : null })))""", o)
+
+
+def s_belt(pg, o):
+    pg.evaluate("""o => { const L = R.L, y0 = L.Pelvis[1] + o.y, y1 = y0 + o.h, cx = L.Pelvis[0], cz = L.Pelvis[2];
+      const t = O.TEX.leather({ color: o.color, color2: o.color2, stitch: 'rgba(240,210,160,.45)', buckle: o.buckle || '#b8a170', loops: 6 }); t.wrapT = THREE.ClampToEdgeWrapping;
+      O.shell({ name: 'belt', off: o.off, uv: 'cyl', cx, cz, y0, y1, mats: [/body/i],
+        keep: (p, W) => p[1] >= y0 - .5 && p[1] <= y1 + .5 && W(/UpperArm|Forearm|Hand|Finger/) < .1,
+        mat: new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 1.2, roughness: .55, side: THREE.DoubleSide }) }); }""", o)
+
+
+def s_boots(pg, o):
+    """lace-up boots from the sole to just under the knee"""
+    pg.evaluate("""o => { const L = R.L, ground = L.bot, top = ground + o.h;
+      for (const side of ['L', 'R']) {
+        // the shaft's top edge is cut by the texture (a clean level line), not by the leg's big triangles
+        const ext = 8, frac = o.h / (o.h + ext), lt = O.TEX.leather({ color: o.color, color2: o.color2, laces: o.laces, sole: o.sole, stitch: 'rgba(240,210,160,.3)' });
+        const t = O.TEX.cutTop(lt, { front: frac, back: frac, side: frac, rep: [1, 1], trim: 'rgba(30,18,10,.55)' }); t.wrapT = THREE.ClampToEdgeWrapping; t.offset.x = 0;
+        const sideOK = p => Math.sign(p[0] - L.Pelvis[0]) === (side === 'L' ? 1 : -1);
+        O.shell({ name: 'boot' + side, off: o.smooth ? (p => p[1] < ground + o.smooth.h ? o.off + .8 : o.off) : o.off, uv: 'cyl', cx: L[side + '_Calf'][0], cz: L[side + '_Calf'][2] + 2, y0: ground, y1: top + ext,
+          keep: (p, W) => p[1] <= top && sideOK(p) && W(/UpperArm|Forearm|Hand|Finger/) < .1 && (W(new RegExp(side + '_(Foot|Toe|Calf)')) > .45),
+          loose: 1, hard: (p, W) => p[1] <= top + ext && sideOK(p) && W(/UpperArm|Forearm|Hand|Finger/) < .1 && W(new RegExp(side + '_(Foot|Toe|Calf|Thigh)')) > .6,
+          mat: new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 1.4, roughness: o.rough ?? .5, side: THREE.DoubleSide, alphaTest: .5 }) });
+        // bare-foot avatars: melt the toes into one boot toe-cap (shrink-free smoothing of the foot only)
+        if (o.smooth) O.smoothShell(R.extras[R.extras.length - 1], p => p[1] < ground + o.smooth.h, o.smooth.it || 24);
+      } }""", o)
+
+
+def s_holster(pg, o):
+    """a leather pouch on a thigh strap"""
+    pg.evaluate("""o => { const L = R.L, side = o.side, cx = L[side + '_Thigh'][0], cz = L[side + '_Thigh'][2], y = L.Pelvis[1] - o.down;
+      const ang = (side === 'L' ? 1 : -1) * Math.PI / 2 + (o.turn || 0);
+      const p = O.surfaceAt(y, ang, cx, cz, O.legFilter(side));
+      const grp = new THREE.Group(); const lt = O.TEX.leather({ color: o.color, stitch: 'rgba(240,210,160,.4)' });
+      const M = c => new THREE.MeshStandardMaterial({ map: lt, color: c || 0xffffff, bumpMap: lt, bumpScale: 1, roughness: .55 });
+      const box = new THREE.Mesh(new THREE.BoxGeometry(o.w, o.h, o.d), M()); grp.add(box);
+      const flap = new THREE.Mesh(new THREE.BoxGeometry(o.w + .4, o.h * .35, o.d + .4), M(0xcccccc)); flap.position.y = o.h * .33; grp.add(flap);
+      const snap = new THREE.Mesh(new THREE.CylinderGeometry(.45, .45, .3, 12), new THREE.MeshStandardMaterial({ color: 0xc9b07a, metalness: .7, roughness: .3 })); snap.rotation.x = Math.PI / 2; snap.position.set(0, o.h * .2, o.d / 2 + .3); grp.add(snap);
+      grp.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; } });
+      const out = new THREE.Vector3(Math.sin(ang), 0, Math.cos(ang));
+      grp.lookAt(out); const pos = new THREE.Vector3(...p).addScaledVector(out, o.d / 2 + .6);
+      O.attachBone(side + '_Thigh', grp, pos.toArray(), [grp.rotation.x, grp.rotation.y, grp.rotation.z]);
+      if (o.strap) {   // the strap round the thigh, just above and below the pouch
+        const t = O.TEX.leather({ color: o.strap, stitch: 'rgba(200,200,200,.25)' }); const sm = new THREE.MeshStandardMaterial({ map: t, color: 0xdddddd, roughness: .5, side: THREE.DoubleSide });
+        for (const dy of o.straps || [o.h * .3, -o.h * .3]) O.band(side + '_Thigh', O.legFilter(side), cx, cz, y + dy, 2.2, .35, sm);
+      } }""", o)
+
+
+def s_bracelet(pg, o):
+    pg.evaluate("""o => { for (const side of o.sides) {
+      const fa = R.bones[side + '_Forearm'], hd = R.bones[side + '_Hand']; resetPose(); R.model.updateMatrixWorld(true);
+      const a = new THREE.Vector3(), b = new THREE.Vector3(); fa.getWorldPosition(a); hd.getWorldPosition(b);
+      const p = a.clone().lerp(b, o.at || .88), dir = b.clone().sub(a).normalize();
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(o.r || 2.9, o.t || .35, 8, 28), new THREE.MeshStandardMaterial({ color: o.color, roughness: .45, metalness: o.metal || 0 }));
+      ring.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir); ring.castShadow = true;
+      O.attachBone(side + '_Forearm', ring, p.toArray(), [ring.rotation.x, ring.rotation.y, ring.rotation.z]);
+    } }""", o)
+
+
+def s_pony(pg, o):
+    pg.evaluate("""o => { const L = R.L, H = L.Head, t = O.TEX.hair({ color: o.color, hi: o.hi }); t.repeat.set(2, 1);
+      O.ponytail({ y0: H[1] + o.y, z0: (R.skull ? R.skull.d0 : H[2] - 10) + o.z, len: o.len, r0: o.r0, r1: o.r1, out: o.out, flat: o.flat, gap: o.gap,
+        mat: new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 1, roughness: .55, side: THREE.DoubleSide }) }); }""", o)
+
+
+def s_pockets(pg, o):
+    """cargo pockets on the outer thighs (patches of the leg surface, pushed out)"""
+    pg.evaluate("""o => { const L = R.L;
+      for (const side of ['L', 'R']) {
+        const cx = L[side + '_Thigh'][0], cz = L[side + '_Thigh'][2], y1 = L.Pelvis[1] - o.top, y0 = y1 - o.h, sg = side === 'L' ? 1 : -1;
+        const t = O.TEX.vest({ color: o.color, pocket: o.color, trim: 'rgba(40,35,20,.6)', hemV: -1, open: -1 });
+        O.shell({ name: 'pocket' + side, off: o.off, uv: 'planar', cx, cz, y0, y1,
+          keep: (p, W) => p[1] >= y0 && p[1] <= y1 && W(new RegExp(side + '_Thigh')) > .5 && (p[0] - cx) * sg > o.side,
+          mat: new THREE.MeshStandardMaterial({ map: O.TEX.felt({ color: o.color, n: .08, seams: 0 }), roughness: .9, side: THREE.DoubleSide }) });
+      } }""", o)
+
+
+def s_finish(pg, o=None):
+    """fabric relief on every added garment (bump from its own texture)"""
+    pg.evaluate("""() => { for (const e of R.extras) e.traverse(m => { const ms = m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : [];
+      for (const mt of ms) if (mt.map && mt.map.isCanvasTexture && !mt.bumpMap && !mt.transparent) { mt.bumpMap = mt.map; mt.bumpScale = .8; mt.needsUpdate = true; } }); }""")
+
+
+def s_cuffs(pg, o):
+    """rolled-up shirt sleeves: a plaid band round each forearm where the skin starts"""
+    pg.evaluate("""o => { const L = R.L;
+      for (const side of ['L', 'R']) {
+        const mid = (Math.abs(L[side + '_Forearm'][0]) + Math.abs(L[side + '_Hand'][0])) / 2 - 3, a = mid - o.w, cx = L[side + '_Forearm'][0], cz = L[side + '_Forearm'][2];
+        const t = O.TEX.plaid({ base: '#c4262a', bands: [['20,10,10', .75, 0, 34], ['20,10,10', .55, 120, 16], ['255,255,255', .18, 60, 4]], rep: [3, 1] });
+        O.shell({ name: 'cuff' + side, off: o.off, uv: 'planar', cx, cz, y0: L.Pelvis[1], y1: L.Neck[1],
+          keep: (p, W) => { const d = Math.abs(p[0] - L.Pelvis[0]); return d >= a && d <= mid + .5 && W(/Forearm/) > .3 && Math.sign(p[0]) === (side === 'L' ? 1 : -1); },
+          mat: new THREE.MeshStandardMaterial({ map: t, roughness: .85, side: THREE.DoubleSide }) });
+      } }""", o)
+
+
+STEP = {'cuffs': s_cuffs, 'paint': s_paint, 'belt': s_belt, 'boots': s_boots, 'holster': s_holster, 'bracelet': s_bracelet, 'pony': s_pony, 'pockets': s_pockets, 'finish': s_finish, 'shoes': s_shoes, 'dropcups': s_dropcups, 'dropuv': s_dropuv, 'crown': s_crown, 'vest': s_vest, 'gloves': s_gloves, 'hat': s_hat, 'tail': s_tail, 'drop': s_drop, 'hair': s_hair, 'top': s_top, 'shorts': s_shorts, 'skirt': s_skirt}
 
 
 def open_page(p, cid):

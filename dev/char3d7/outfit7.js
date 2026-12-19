@@ -51,7 +51,7 @@ export function bonePos(name) { const v = new THREE.Vector3(); R.bones[name].get
 // body landmarks in the rest pose (cm, world): used to place every garment
 export function landmarks() {
   window.resetPose(); R.model.updateMatrixWorld(true);
-  const L = {}; for (const b of ['Pelvis', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'L_UpperArm', 'R_UpperArm', 'L_Thigh', 'R_Thigh', 'L_Calf', 'R_Calf', 'L_Clavicle', 'R_Clavicle']) if (R.bones[b]) L[b] = bonePos(b).toArray();
+  const L = {}; for (const b of ['Pelvis', 'Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'L_UpperArm', 'R_UpperArm', 'L_Forearm', 'R_Forearm', 'L_Hand', 'R_Hand', 'L_Thigh', 'R_Thigh', 'L_Calf', 'R_Calf', 'L_Foot', 'R_Foot', 'L_Clavicle', 'R_Clavicle']) if (R.bones[b]) L[b] = bonePos(b).toArray();
   const mesh = mainMesh(), rw = restWorld(mesh); let top = -1e9, bot = 1e9;
   for (let i = 1; i < rw.length; i += 3) { top = Math.max(top, rw[i]); bot = Math.min(bot, rw[i]); }
   L.top = top; L.bot = bot; R.L = L; return L;
@@ -108,9 +108,9 @@ export const TEX = {
     if (o.fray) { for (let i = 0; i < 260; i++) { x.strokeStyle = `rgba(235,235,225,${rnd(.4, .9)})`; x.lineWidth = rnd(1, 2.4); const px = Math.random() * w; x.beginPath(); x.moveTo(px, 0); x.lineTo(px + rnd(-3, 3), rnd(8, 30)); x.stroke(); } }
   }, o.rep || [3, 1]),
   floral: (o) => canvasTex(512, 512, (x, w, h) => {   // the red-orange floral print of 格羅麗亞's top
-    const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#e0402a'); g.addColorStop(.5, '#f06a2a'); g.addColorStop(1, '#d9352a'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    const g = x.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#c4281f'); g.addColorStop(.5, '#d4342a'); g.addColorStop(1, '#b8241c'); x.fillStyle = g; x.fillRect(0, 0, w, h);
     const flower = (cx, cy, r, col) => { x.fillStyle = col; for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; x.beginPath(); x.ellipse(cx + Math.cos(a) * r * .55, cy + Math.sin(a) * r * .55, r * .45, r * .25, a, 0, Math.PI * 2); x.fill(); } x.fillStyle = '#ffd27a'; x.beginPath(); x.arc(cx, cy, r * .2, 0, Math.PI * 2); x.fill(); };
-    for (let i = 0; i < 46; i++) flower(Math.random() * w, Math.random() * h, rnd(14, 30), ['rgba(255,170,90,.9)', 'rgba(170,40,120,.75)', 'rgba(255,220,150,.85)', 'rgba(150,30,30,.6)'][i % 4]);
+    for (let i = 0; i < 46; i++) flower(Math.random() * w, Math.random() * h, rnd(14, 30), ['rgba(240,150,90,.85)', 'rgba(120,20,20,.7)', 'rgba(250,215,170,.8)', 'rgba(230,90,60,.7)'][i % 4]);
     noise(x, w, h, 6000, .06);
   }, [3, 2]),
   // a sleeveless top on cyl uv (u: 0 = back centre, .5 = front; v: 0 = hem, 1 = neck): cut away above the neckline except two straps
@@ -128,6 +128,17 @@ export const TEX = {
     x.globalCompositeOperation = 'source-over';
     if (o.trim) { x.fillStyle = o.trim; for (let px = 0; px < w; px++) { const u = px / w; if (strap(u)) continue; const v = lineAt(u); x.fillRect(px, (1 - v) * h, 1, 5); } }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 8; return t; },
+  // leather (belts, holsters, boots): o.color, o.buckle (belt buckle at the front, u .5), o.laces (boot laces at the front)
+  leather: (o) => canvasTex(1024, 256, (x, w, h) => {
+    const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, o.color); g.addColorStop(.5, o.color2 || o.color); g.addColorStop(1, o.color); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    noise(x, w, h, 26000, .09); noise(x, w, h, 900, .18, '255,230,200', '0,0,0', 4);
+    if (o.stitch) { x.strokeStyle = o.stitch; x.setLineDash([6, 5]); x.lineWidth = 2; for (const yy of [h * .14, h * .86]) { x.beginPath(); x.moveTo(0, yy); x.lineTo(w, yy); x.stroke(); } x.setLineDash([]); }
+    if (o.loops) for (let k = 0; k < o.loops; k++) { const px = (k + .5) / o.loops * w; x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(px - 9, 0, 18, h); }
+    if (o.buckle) { const px = w * .5; x.fillStyle = o.buckle; x.fillRect(px - 34, h * .08, 68, h * .84); x.fillStyle = o.color; x.fillRect(px - 22, h * .26, 44, h * .48); x.fillStyle = 'rgba(255,255,255,.45)'; x.fillRect(px - 34, h * .08, 68, 6); x.fillStyle = o.buckle; x.fillRect(px - 3, h * .2, 6, h * .6); }
+    if (o.laces) { const px = w * .5; x.strokeStyle = o.laces; x.lineWidth = 5; for (let yy = h * .08; yy < h * .86; yy += h * .09) { x.beginPath(); x.moveTo(px - 30, yy); x.lineTo(px + 30, yy + h * .07); x.moveTo(px + 30, yy); x.lineTo(px - 30, yy + h * .07); x.stroke(); }
+      x.fillStyle = 'rgba(0,0,0,.35)'; for (let yy = h * .08; yy < h * .9; yy += h * .09) for (const sx of [-34, 34]) { x.beginPath(); x.arc(px + sx, yy, 4, 0, Math.PI * 2); x.fill(); } }
+    if (o.sole) { x.fillStyle = o.sole; x.fillRect(0, h - h * .07, w, h * .07); }
+  }),
   shoe: (o) => canvasTex(512, 256, (x, w, h) => {   // v: 0 = sole … 1 = top of the shoe
     x.fillStyle = o.color; x.fillRect(0, 0, w, h); noise(x, w, h, 9000, .08);
     x.fillStyle = o.sole; x.fillRect(0, h - h * .1, w, h * .1);
@@ -158,7 +169,7 @@ export function shell(o) {
   const pass = new Int8Array(g.attributes.position.count).fill(-1);
   const ok = i => { if (pass[i] < 0) pass[i] = o.keep([rw[i * 3], rw[i * 3 + 1], rw[i * 3 + 2]], re => wOn(mesh, i, re), i) ? 1 : 0; return pass[i] === 1; };
   const tris = [];
-  for (let t = 0; t < idx.length / 3; t++) { if (!mats.includes(tm[t])) continue; const a = idx[t * 3], b = idx[t * 3 + 1], c = idx[t * 3 + 2]; if (ok(a) && ok(b) && ok(c)) tris.push(a, b, c); }
+  for (let t = 0; t < idx.length / 3; t++) { if (!mats.includes(tm[t])) continue; const a = idx[t * 3], b = idx[t * 3 + 1], c = idx[t * 3 + 2]; if (o.loose ? (ok(a) + ok(b) + ok(c) >= o.loose && o.hard([rw[a * 3], rw[a * 3 + 1], rw[a * 3 + 2]], re => wOn(mesh, a, re)) && o.hard([rw[b * 3], rw[b * 3 + 1], rw[b * 3 + 2]], re => wOn(mesh, b, re)) && o.hard([rw[c * 3], rw[c * 3 + 1], rw[c * 3 + 2]], re => wOn(mesh, c, re))) : (ok(a) && ok(b) && ok(c))) tris.push(a, b, c); }
   // compact vertices
   const map = new Map(), verts = []; for (const v of tris) if (!map.has(v)) { map.set(v, verts.length); verts.push(v); }
   const ng = new THREE.BufferGeometry(), P = g.attributes.position, N = g.attributes.normal, UV = g.attributes.uv, SI = g.attributes.skinIndex, SW = g.attributes.skinWeight;
@@ -388,7 +399,7 @@ export async function hairFrom(o) {
       const k = Math.min(1, (-2 - rel.y) / 14) * o.gather; rel.x *= 1 - .78 * k; rel.z = rel.z * (1 - .5 * k) + (-8 * s) * .5 * k;
     }
     if (o.lift) rel.y += o.lift;
-    keepV.push((o.cut == null || rel.y > -o.cut) && (o.capCut == null || rel.y < o.capCut + rel.z * (o.capSlope || .35)) && !(o.noFront && rel.y < -5 && rel.z > -o.noFront));
+    keepV.push((o.cut == null || rel.y > -o.cut) && (o.capCut == null || rel.y < o.capCut + rel.z * (o.capSlope || .35)) && !(o.noFront && rel.y < -5 && rel.z > -o.noFront) && !(o.tuck && rel.y < o.tuck[0] && rel.z > o.tuck[1]) && !(o.nape && rel.y < o.nape[0] && rel.z < o.nape[1]));
     const w = rel.add(rHead).add(new THREE.Vector3(o.dx || 0, o.dy || 0, o.dz || 0)).applyMatrix4(inv);
     pos.push(w.x, w.y, w.z); uv.push(UV.getX(x), UV.getY(x));
     const ids = [], ws = []; for (let k = 0; k < 4; k++) { const ww = SW.getComponent(x, k); if (ww <= 0) continue; const name = nm(dm.skeleton.bones[SI.getComponent(x, k)].name); const j = bi[name] ?? bi['Head']; ids.push(j); ws.push(ww); }
@@ -406,4 +417,186 @@ export async function hairFrom(o) {
   const mats = [new THREE.MeshStandardMaterial({ map: vtex, side: THREE.DoubleSide, roughness: .7 }),
                 new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: o.alphaTest ?? .3, side: THREE.DoubleSide, roughness: .7 })];
   return addSkinned(g, mats, 'hair');
+}
+
+// --------------------------------------------------------------- repaint parts of the avatar's own colour / normal maps
+// rules: [{ where(p, W) per vertex (rest pose), px(r,g,b,h,s,v) optional per pixel, hsv: {h, s, smul, sadd, vmul, vadd} | fill: [r,g,b], noise, flat: true }]
+// the triangles whose three corners pass `where` are rasterised in UV space; only those texels are touched.
+function rgb2hsv(r, g, b) { const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0; if (d) { if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4; h *= 60; if (h < 0) h += 360; } return [h, mx ? d / mx * 255 : 0, mx]; }
+function hsv2rgb(h, s, v) { s /= 255; const c = v * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = v - c; let r, g, b; if (h < 60) [r, g, b] = [c, x, 0]; else if (h < 120) [r, g, b] = [x, c, 0]; else if (h < 180) [r, g, b] = [0, c, x]; else if (h < 240) [r, g, b] = [0, x, c]; else if (h < 300) [r, g, b] = [x, 0, c]; else [r, g, b] = [c, 0, x]; return [r + m, g + m, b + m]; }
+export function paint(matRe, rules) {
+  const mesh = mainMesh(), g = mesh.geometry, idx = ensureIndex(g), tm = triMats(g), UV = g.attributes.uv, rw = restWorld(mesh);
+  const mi = matIndexByName(mesh, matRe)[0], mat = mesh.material[mi];
+  const canv = (img) => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); return c; };
+  const cc = canv(mat.map.image), nc = mat.normalMap ? canv(mat.normalMap.image) : null;
+  const W = cc.width, H = cc.height, cx = cc.getContext('2d'), cd = cx.getImageData(0, 0, W, H), D = cd.data;
+  const nd = nc ? nc.getContext('2d').getImageData(0, 0, W, H) : null;
+  const triVerts = []; for (let t = 0; t < idx.length / 3; t++) if (tm[t] === mi) triVerts.push(idx[t * 3], idx[t * 3 + 1], idx[t * 3 + 2]);
+  for (const r of rules) {
+    // exact per-pixel mask: every texel of every triangle gets the rule evaluated at its own (interpolated) rest position,
+    // so the edge of a painted region (a shorts hem, a rolled sleeve) is a clean line, not the jagged edge of big triangles
+    const M = new Uint8Array(W * H * 4), wcache = new Map();
+    const Wv = v => re => { const k = v + '|' + re.source; let x = wcache.get(k); if (x === undefined) { x = wOn(mesh, v, re); wcache.set(k, x); } return x; };
+    for (let q = 0; q < triVerts.length; q += 3) {
+      const a = triVerts[q], b = triVerts[q + 1], c = triVerts[q + 2];
+      const ax = UV.getX(a) * W, ay = (1 - UV.getY(a)) * H, bx = UV.getX(b) * W, by = (1 - UV.getY(b)) * H, cx2 = UV.getX(c) * W, cy = (1 - UV.getY(c)) * H;
+      const den = (by - cy) * (ax - cx2) + (cx2 - bx) * (ay - cy); if (Math.abs(den) < 1e-9) continue;
+      const x0 = Math.max(0, Math.floor(Math.min(ax, bx, cx2)) - 1), x1 = Math.min(W - 1, Math.ceil(Math.max(ax, bx, cx2)) + 1);
+      const y0 = Math.max(0, Math.floor(Math.min(ay, by, cy)) - 1), y1 = Math.min(H - 1, Math.ceil(Math.max(ay, by, cy)) + 1);
+      const ex = 1.5 / Math.max(4, Math.sqrt(Math.abs(den)));   // ~1.5 px bleed past the triangle's edges (mip / seam safety)
+      for (let py = y0; py <= y1; py++) for (let px = x0; px <= x1; px++) {
+        const X = px + .5, Y = py + .5;
+        const l1 = ((by - cy) * (X - cx2) + (cx2 - bx) * (Y - cy)) / den, l2 = ((cy - ay) * (X - cx2) + (ax - cx2) * (Y - cy)) / den, l3 = 1 - l1 - l2;
+        if (l1 < -ex || l2 < -ex || l3 < -ex) continue;
+        const i = py * W + px; if (M[i * 4 + 3]) continue;
+        const P = [0, 1, 2].map(k => rw[a * 3 + k] * l1 + rw[b * 3 + k] * l2 + rw[c * 3 + k] * l3);
+        const vmax = l1 >= l2 && l1 >= l3 ? a : (l2 >= l3 ? b : c);
+        if (r.where(P, Wv(vmax), R.L)) M[i * 4 + 3] = 255;
+      }
+    }
+    if (r.fillFrom) {   // take the colour from the avatar's own skin elsewhere (median of the texels a where-rule picks)
+      const pick = []; const okS = v => r.fillFrom([rw[v * 3], rw[v * 3 + 1], rw[v * 3 + 2]], Wv(v), R.L);
+      for (let q = 0; q < triVerts.length; q += 3) { const a = triVerts[q], b = triVerts[q + 1], c = triVerts[q + 2]; if (!(okS(a) && okS(b) && okS(c))) continue;
+        for (let k = 0; k < 6; k++) { let l1 = Math.random(), l2 = Math.random(); if (l1 + l2 > 1) { l1 = 1 - l1; l2 = 1 - l2; } const l3 = 1 - l1 - l2;
+          const u = UV.getX(a) * l1 + UV.getX(b) * l2 + UV.getX(c) * l3, w = UV.getY(a) * l1 + UV.getY(b) * l2 + UV.getY(c) * l3;
+          const i = Math.min(H - 1, Math.floor((1 - w) * H)) * W + Math.min(W - 1, Math.floor(u * W)); pick.push([D[i * 4], D[i * 4 + 1], D[i * 4 + 2]]); } }
+      if (pick.length) { const med = k => pick.map(p => p[k]).sort((x, y) => x - y)[pick.length >> 1]; r.fill = [med(0), med(1), med(2)]; }
+      if (r.fill && r.fillMul) r.fill = r.fill.map(q => q * r.fillMul);
+      r.skinSrc = r.fill;
+    }
+    let BL = null; if (r.fill && r.blurShade) { const bc = document.createElement('canvas'); bc.width = W; bc.height = H; const bx = bc.getContext('2d'); bx.filter = `blur(${r.blurShade}px)`; const tc = document.createElement('canvas'); tc.width = W; tc.height = H; tc.getContext('2d').putImageData(cd, 0, 0); bx.drawImage(tc, 0, 0); BL = bx.getImageData(0, 0, W, H).data; }
+    if (r.fill && r.keepShade && r.shadeRef === 'auto') {   // shade relative to the region's own median brightness (keeps folds / muscle shading, not the old garment's darkness)
+      const vs = []; for (let i = 0; i < W * H; i += 7) if (M[i * 4 + 3] >= 128) vs.push(Math.max(D[i * 4], D[i * 4 + 1], D[i * 4 + 2])); vs.sort((a, b) => a - b); r.shadeRef = vs[vs.length >> 1] || 150; }
+    for (let i = 0; i < W * H; i++) {
+      if (M[i * 4 + 3] < 128) continue;
+      const R0 = D[i * 4], G0 = D[i * 4 + 1], B0 = D[i * 4 + 2]; const [h, s, v] = rgb2hsv(R0, G0, B0);
+      if (r.px && !r.px(R0, G0, B0, h, s, v)) continue;
+      let out;
+      if (r.fill) { const vv = BL ? Math.max(BL[i * 4], BL[i * 4 + 1], BL[i * 4 + 2]) : v; const n = (Math.random() - .5) * (r.noise ?? 10), sh = r.keepShade ? 1 + (Math.min(1.25, Math.max(.6, vv / (r.shadeRef || 150))) - 1) * (r.keepShade === true ? 1 : r.keepShade) : 1; out = r.fill.map(q => q * sh + n); }
+      else { const o = r.hsv; out = hsv2rgb(o.h ?? h, Math.min(255, Math.max(0, o.s != null ? o.s : s * (o.smul ?? 1))), Math.min(255, Math.max(0, v * (o.vmul ?? 1) + (o.vadd ?? 0)))); }
+      D[i * 4] = Math.max(0, Math.min(255, out[0])); D[i * 4 + 1] = Math.max(0, Math.min(255, out[1])); D[i * 4 + 2] = Math.max(0, Math.min(255, out[2]));
+      if (r.flat && nd) { nd.data[i * 4] = 128; nd.data[i * 4 + 1] = 128; nd.data[i * 4 + 2] = 255; }
+    }
+  }
+  cx.putImageData(cd, 0, 0);
+  const t = new THREE.CanvasTexture(cc); t.colorSpace = THREE.SRGBColorSpace; t.flipY = mat.map.flipY; t.anisotropy = 8; mat.map = t;
+  if (nd) { nc.getContext('2d').putImageData(nd, 0, 0); const n = new THREE.CanvasTexture(nc); n.colorSpace = THREE.NoColorSpace; n.flipY = mat.normalMap.flipY; mat.normalMap = n; }
+  mat.needsUpdate = true;
+}
+
+// --------------------------------------------------------------- rigid props on any bone (holsters, bracelets, buckles)
+export function attachBone(bone, obj, pos, rot) {
+  window.resetPose(); R.model.updateMatrixWorld(true);
+  obj.position.set(pos[0], pos[1], pos[2]); if (rot) obj.rotation.set(rot[0], rot[1], rot[2]);
+  R.model.add(obj); R.model.updateMatrixWorld(true); R.bones[bone].attach(obj); R.extras.push(obj); return obj;
+}
+// the body's surface point along a ray from a bone, at a height (rest pose), for placing props on the skin
+export function surfaceAt(y, dir, cx, cz, filter) {
+  // low-poly limbs have few vertices at any one height: widen the slab until the ray finds the skin
+  const mesh = mainMesh(), rw = restWorld(mesh), dx = Math.sin(dir), dz = Math.cos(dir);
+  for (const tol of [1.5, 3, 5, 8, 12]) {
+    let best = 0;
+    for (let i = 0; i < rw.length; i += 3) {
+      if (Math.abs(rw[i + 1] - y) > tol) continue; if (filter && !filter(i / 3)) continue;
+      const px = rw[i] - cx, pz = rw[i + 2] - cz, along = px * dx + pz * dz, perp = Math.abs(px * dz - pz * dx);
+      if (along > 0 && perp < 3 + tol * .4) best = Math.max(best, along);
+    }
+    if (best > 0) return [cx + dx * best, y, cz + dz * best];
+  }
+  return [cx, y, cz];
+}
+// an elliptical band (strap, garter) round a limb at height y, sized from the skin, skinned rigidly to a bone
+export function band(bone, filter, cx, cz, y, h, off, mat) {
+  const xs = [surfaceAt(y, Math.PI / 2, cx, cz, filter)[0], surfaceAt(y, -Math.PI / 2, cx, cz, filter)[0]];
+  const zs = [surfaceAt(y, 0, cx, cz, filter)[2], surfaceAt(y, Math.PI, cx, cz, filter)[2]];
+  const mx = (xs[0] + xs[1]) / 2, mz = (zs[0] + zs[1]) / 2, rx = Math.abs(xs[0] - xs[1]) / 2 + off, rz = Math.abs(zs[0] - zs[1]) / 2 + off;
+  const g = new THREE.CylinderGeometry(1, 1, h, 40, 1, true); g.scale(rx, 1, rz);
+  const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true;
+  // a thin rim top and bottom so the strap has thickness
+  for (const sy of [-h / 2, h / 2]) { const t = new THREE.Mesh(new THREE.TorusGeometry(1, .16 / Math.max(rx, rz), 6, 40), mat); t.rotation.x = Math.PI / 2; t.scale.set(rx, rz, 1); t.position.y = sy; m.add(t); }
+  return attachBone(bone, m, [mx, y, mz]);
+}
+// close small holes in a shell (the avatar's own mesh has gaps, e.g. between bikini cups): boundary loops shorter than maxLen get a fan
+export function fillHoles(sm, maxLen) {
+  const g = sm.geometry, P = g.attributes.position; let ix = Array.from(g.index.array); const n = P.count;
+  const key = i => P.getX(i).toFixed(3) + ',' + P.getY(i).toFixed(3) + ',' + P.getZ(i).toFixed(3);
+  const grp = new Map(), rep = new Int32Array(n); for (let i = 0; i < n; i++) { const k = key(i); if (!grp.has(k)) grp.set(k, i); rep[i] = grp.get(k); }
+  const ec = new Map(); const E = (a, b) => a + '_' + b;
+  for (let t = 0; t < ix.length; t += 3) for (let j = 0; j < 3; j++) { const a = rep[ix[t + j]], b = rep[ix[t + (j + 1) % 3]]; ec.set(E(a, b), (ec.get(E(a, b)) || 0) + 1); }
+  const next = new Map(); for (const [k, c] of ec) { const [a, b] = k.split('_').map(Number); if (!ec.has(E(b, a))) next.set(b, a); }   // boundary edge a->b has no twin: walk the hole b->a
+  const seen = new Set(), loops = [];
+  for (const s0 of next.keys()) { if (seen.has(s0)) continue; const L = []; let v = s0, guard = 0; while (v !== undefined && !seen.has(v) && guard++ < 500) { seen.add(v); L.push(v); v = next.get(v); } if (v === s0 && L.length >= 3) loops.push(L); }
+  const attrs = Object.keys(g.attributes); const extra = {}; for (const a of attrs) extra[a] = Array.from(g.attributes[a].array);
+  let added = 0, nv = n; const len = (a, b) => Math.hypot(P.getX(a) - P.getX(b), P.getY(a) - P.getY(b), P.getZ(a) - P.getZ(b));
+  for (const L of loops) {
+    let per = 0; for (let i = 0; i < L.length; i++) per += len(L[i], L[(i + 1) % L.length]); if (per > maxLen) continue;
+    for (const a of attrs) { const it = g.attributes[a].itemSize, arr = extra[a];
+      if (a === 'skinIndex' || a === 'skinWeight') { for (let q = 0; q < it; q++) arr.push(arr[L[0] * it + q]); continue; }
+      for (let q = 0; q < it; q++) { let s = 0; for (const v of L) s += arr[v * it + q]; arr.push(s / L.length); } }
+    for (let i = 0; i < L.length; i++) ix.push(L[i], L[(i + 1) % L.length], nv);
+    nv++; added++;
+  }
+  if (!added) return 0;
+  for (const a of attrs) { const A = g.attributes[a]; g.setAttribute(a, new THREE.BufferAttribute(new Float32Array(extra[a]), A.itemSize)); }
+  g.setIndex(ix); return added;
+}
+// Laplacian smoothing of a shell's vertices (welded by position so seam copies move together)
+export function smoothShell(sm, pred, iters, keepVol) {
+  const g = sm.geometry, P = g.attributes.position, ix = g.index.array, n = P.count;
+  const key = i => P.getX(i).toFixed(3) + ',' + P.getY(i).toFixed(3) + ',' + P.getZ(i).toFixed(3);
+  const grp = new Map(), rep = new Int32Array(n); for (let i = 0; i < n; i++) { const k = key(i); if (!grp.has(k)) grp.set(k, i); rep[i] = grp.get(k); }
+  const nb = new Map(); const add = (a, b) => { a = rep[a]; b = rep[b]; if (a === b) return; if (!nb.has(a)) nb.set(a, new Set()); nb.get(a).add(b); };
+  for (let t = 0; t < ix.length; t += 3) { const a = ix[t], b = ix[t + 1], c = ix[t + 2]; add(a, b); add(b, a); add(b, c); add(c, b); add(a, c); add(c, a); }
+  const pos = new Float32Array(P.array), sel = [], wv = new THREE.Vector3(); sm.updateMatrixWorld(true);
+  for (const r of new Set(rep)) { wv.set(pos[r * 3], pos[r * 3 + 1], pos[r * 3 + 2]).applyMatrix4(sm.matrixWorld); if (pred([wv.x, wv.y, wv.z])) sel.push(r); }
+  for (let it = 0; it < iters; it++) {
+    const lam = it % 2 ? -.53 : .5;   // Taubin: shrink-free smoothing
+    const nxt = new Float32Array(pos);
+    for (const r of sel) { const ns = nb.get(r); if (!ns) continue; let sx = 0, sy = 0, sz = 0; for (const q of ns) { sx += pos[q * 3]; sy += pos[q * 3 + 1]; sz += pos[q * 3 + 2]; } const c = ns.size;
+      nxt[r * 3] += lam * (sx / c - pos[r * 3]); nxt[r * 3 + 1] += lam * (sy / c - pos[r * 3 + 1]); nxt[r * 3 + 2] += lam * (sz / c - pos[r * 3 + 2]); }
+    pos.set(nxt);
+  }
+  for (let i = 0; i < n; i++) { const r = rep[i]; P.setXYZ(i, pos[r * 3], pos[r * 3 + 1], pos[r * 3 + 2]); }
+  P.needsUpdate = true; g.computeVertexNormals();
+  // the avatar mesh is unwelded (every triangle has its own corners): average normals over welded corners for smooth shading
+  const Nn = g.attributes.normal, acc = new Map();
+  for (let i = 0; i < n; i++) { const r = rep[i]; const a = acc.get(r) || [0, 0, 0]; a[0] += Nn.getX(i); a[1] += Nn.getY(i); a[2] += Nn.getZ(i); acc.set(r, a); }
+  for (let i = 0; i < n; i++) { const a = acc.get(rep[i]), l = Math.hypot(a[0], a[1], a[2]) || 1; Nn.setXYZ(i, a[0] / l, a[1] / l, a[2] / l); }
+  Nn.needsUpdate = true;
+}
+export function legFilter(side) { const mesh = mainMesh(); return i => wOn(mesh, i, new RegExp(side + '_(Thigh|Calf)')) > .5; }
+
+// --------------------------------------------------------------- a long ponytail that follows head, neck and back
+export function ponytail(o) {
+  const mesh = mainMesh(), bi = boneIndex(mesh), L = R.L, rw = restWorld(mesh);
+  const inv = new THREE.Matrix4().copy(mesh.matrixWorld).invert();
+  // back surface depth at each height near the spine
+  const backZ = y => { let z = 1e9; for (let i = 0; i < rw.length; i += 3) if (Math.abs(rw[i + 1] - y) < 2 && Math.abs(rw[i]) < 6 && wOn(mesh, i / 3, /UpperArm|Forearm|Hand/) < .1) z = Math.min(z, rw[i + 2]); return z; };
+  const N = 22, RS = 14, pos = [], uv = [], si = [], sw = [], ix = [];
+  const y0 = o.y0, len = o.len;
+  const spineY = [['Head', L.Head[1]], ['Neck', L.Neck[1]], ['Spine2', L.Spine2[1]], ['Spine1', L.Spine1[1]], ['Spine', L.Spine[1]]];
+  const wts = y => { for (let k = 0; k < spineY.length - 1; k++) { const [a, ya] = spineY[k], [b, yb] = spineY[k + 1]; if (y >= yb) { const t = Math.min(1, Math.max(0, (ya - y) / (ya - yb))); return [[bi[a], 1 - t], [bi[b], t]]; } } return [[bi['Spine'], 1], [bi['Spine'], 0]]; };
+  // centre line = a taut string: hangs from the head, may never be inside the back (B), and is otherwise as straight as possible
+  const backZs = y => { let z = 1e9; for (let i = 0; i < rw.length; i += 3) if (Math.abs(rw[i + 1] - y) < 4 && Math.abs(rw[i]) < 7 && wOn(mesh, i / 3, /UpperArm|Forearm|Hand|Clavicle/) < .1) z = Math.min(z, rw[i + 2]); return z; };
+  const B = [], ZS = [];
+  for (let k = 0; k <= N; k++) { const t = k / N, y = y0 - t * len, rr = (o.r0 || 2.6) * Math.pow(1 - t, .55) + (o.r1 || .5) * t;
+    B.push(y < L.Neck[1] + 2 ? backZs(y) - (o.gap || .6) - rr : 1e9); }
+  const zEnd = B[N] < 1e8 ? B[N] : o.z0;
+  for (let k = 0; k <= N; k++) ZS.push(Math.min(B[k], o.z0 + (zEnd - o.z0) * k / N));
+  for (let it = 0; it < 400; it++) for (let k = 1; k < N; k++) ZS[k] = Math.min(B[k], (ZS[k - 1] + ZS[k + 1]) / 2);
+  for (let k = 1; k <= Math.min(4, N); k++) ZS[k] = Math.min(ZS[k], o.z0 - (o.out || 2) * Math.sin(k / 4 * Math.PI / 2));   // leaves the cap going back a little
+  for (let k = 0; k <= N; k++) {
+    const t = k / N, y = y0 - t * len, z = ZS[k];
+    const cx = Math.sin(t * 3) * (o.sway || .6), r = (o.r0 || 2.6) * Math.pow(1 - t, .55) + (o.r1 || .5) * t + (t < .06 ? .7 : 0);
+    const [[b1, w1], [b2, w2]] = wts(y);
+    for (let j = 0; j <= RS; j++) {
+      const a = j / RS * Math.PI * 2, v = new THREE.Vector3(cx + Math.cos(a) * r * (o.flat || 1.25), y, z + Math.sin(a) * r).applyMatrix4(inv);
+      pos.push(v.x, v.y, v.z); uv.push(j / RS * 3, t * 4); si.push(b1, b2, 0, 0); sw.push(w1, w2, 0, 0);
+    }
+  }
+  for (let k = 0; k < N; k++) for (let j = 0; j < RS; j++) { const a = k * (RS + 1) + j, b = a + 1, c = a + RS + 1, d = c + 1; ix.push(a, b, c, b, d, c); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); g.setIndex(ix); g.computeVertexNormals();
+  return addSkinned(g, o.mat, 'ponytail');
 }
