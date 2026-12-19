@@ -6,9 +6,11 @@ import sys, json, base64, io; sys.path.insert(0, '/home/claude/char3d')
 import char7
 from PIL import Image
 from playwright.sync_api import sync_playwright
+import os
 cid = sys.argv[1]; opts = json.load(open('/home/claude/faces/opts.json')).get(cid, {})
+WARP = os.environ.get('FACE_WARP', f'/home/claude/faces/warp_{cid}.png'); OUT = os.environ.get('FACE_OUT', 'head_face')
 F = json.load(open(f'/home/claude/faces/front_{cid}.json')); LM = json.load(open('/home/claude/faces/lm.json'))[f'front_{cid}.png']
-c = char7.CHARS[cid]; c['steps'] = []; c['tex'] = {k: v for k, v in c['tex'].items() if k != 'headN'}
+c = char7.CHARS[cid]; c['steps'] = []; c.pop('toon', None); c.pop('headScale', None); c['tex'] = {k: v for k, v in c['tex'].items() if k != 'headN'}
 c['tex']['head'] = c['tex']['head'].replace('head_face.png', 'head.png')
 if 'body' in c['tex']: c['tex']['body'] = c['tex']['body'].replace('body_face.png', 'body.png')
 if c['tex'].get('body', '').endswith('johnson/body.png'): del c['tex']['body']
@@ -73,12 +75,12 @@ with sync_playwright() as p:
       cc.getContext('2d').putImageData(cd, 0, 0); nc.getContext('2d').putImageData(nd, 0, 0);
       res[which] = { c: cc.toDataURL('image/png'), n: nc.toDataURL('image/png'), nT, W, H }; }
       return res; }""",
-      {'warp': b64(f'/home/claude/faces/warp_{cid}.png'), 'cx': F['cx'], 'cy': F['cy'], 'S': F['S'], 'mouthY': mouthY, 'chinY': chinY,
+      {'warp': b64(WARP), 'cx': F['cx'], 'cy': F['cy'], 'S': F['S'], 'mouthY': mouthY, 'chinY': chinY,
        'shave': opts.get('shave'), 'skin': opts.get('skin', [200, 150, 120]), 'flat': opts.get('flat', .8)})
     b.close()
 d = '/home/claude/char3d/c7/' + cid + '/'
 h = out['head']
-Image.open(io.BytesIO(base64.b64decode(h['c'].split(',')[1]))).convert('RGB').save(d + 'head_face.png')
-Image.open(io.BytesIO(base64.b64decode(h['n'].split(',')[1]))).convert('RGB').save(d + 'head_face_n.png')
+Image.open(io.BytesIO(base64.b64decode(h['c'].split(',')[1]))).convert('RGB').save(d + OUT + '.png')
+Image.open(io.BytesIO(base64.b64decode(h['n'].split(',')[1]))).convert('RGB').save(d + OUT + '_n.png')
 if 'body' in out: Image.open(io.BytesIO(base64.b64decode(out['body']['c'].split(',')[1]))).convert('RGB').save(d + 'body_face.png')
 print(cid, 'baked', h['nT'], h['W'], h['H'], 'body' in out)

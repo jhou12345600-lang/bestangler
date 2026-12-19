@@ -87,7 +87,7 @@ export const TEX = {
     x.globalCompositeOperation = 'destination-out'; x.fillRect(0, hemY, w, h - hemY);
     x.beginPath(); for (let yy = 0; yy <= h; yy += 4) { const v = 1 - yy / h, a = (o.open ?? .035) + Math.max(0, v - (o.vAt ?? .74)) * (o.vk ?? .42); x.lineTo(w * (.5 - a), yy); }
     for (let yy = h; yy >= 0; yy -= 4) { const v = 1 - yy / h, a = (o.open ?? .035) + Math.max(0, v - (o.vAt ?? .74)) * (o.vk ?? .42); x.lineTo(w * (.5 + a), yy); } x.closePath(); x.fill();
-    x.globalCompositeOperation = 'source-over'; x.strokeStyle = o.trim || 'rgba(60,40,20,.6)'; x.lineWidth = 12;
+    x.globalCompositeOperation = 'source-over'; if (o.zip) { x.fillStyle = 'rgba(35,25,15,.9)'; x.fillRect(w * .5 - 5, 0, 10, hemY); x.fillStyle = 'rgba(160,150,130,.8)'; for (let yy = 4; yy < hemY; yy += 10) x.fillRect(w * .5 - 3, yy, 6, 4); } x.strokeStyle = o.trim || 'rgba(60,40,20,.6)'; x.lineWidth = 12;
     for (const sg of [-1, 1]) { x.beginPath(); for (let yy = 0; yy <= hemY; yy += 4) { const v = 1 - yy / h, a = (o.open ?? .035) + Math.max(0, v - (o.vAt ?? .74)) * (o.vk ?? .42); x.lineTo(w * (.5 + sg * (a + .006)), yy); } x.stroke(); }
   }),
   plaid: (o) => canvasTex(512, 512, (x, w, h) => {
@@ -288,13 +288,13 @@ export function hat(o) {
     const band = new THREE.Mesh(new THREE.CylinderGeometry(10.25 * s, 10.45 * s, 2.2 * s, 64, 1, true), M(null, o.band || '#5a3b22', .7)); band.scale.set(1, 1, 1.12); band.position.y = 1.4 * s; grp.add(band);
   } else if (o.kind === 'cap') {
     // baseball cap: a dome with six panel seams, a button, and a visor at the front (+z); an opening at the back for a ponytail
-    const dome = new THREE.SphereGeometry(10.2 * s, 64, 24, 0, Math.PI * 2, 0, Math.PI * .5); dome.scale(1, .78, 1.12);
+    const dome = new THREE.SphereGeometry(10.2 * s, 64, 24, 0, Math.PI * 2, 0, Math.PI * .5); dome.scale(1, o.domeH || .78, 1.12);
     const dm = new THREE.Mesh(dome, M(o.tex, o.color)); grp.add(dm);
-    const btn = new THREE.Mesh(new THREE.SphereGeometry(.9 * s, 12, 8), M(null, o.seam || '#3c2a18')); btn.position.y = 7.9 * s; grp.add(btn);
+    const btn = new THREE.Mesh(new THREE.SphereGeometry(.9 * s, 12, 8), M(null, o.seam || '#3c2a18')); btn.position.y = 10.1 * (o.domeH || .78) * s; grp.add(btn);
     const visor = new THREE.CylinderGeometry(10.6 * s, 10.6 * s, .5 * s, 40, 1, false, -Math.PI * .38, Math.PI * .76);
     const vp = visor.attributes.position; for (let i = 0; i < vp.count; i++) { const x = vp.getX(i), z = vp.getZ(i); const r = Math.max(1e-3, Math.hypot(x, z)); const k = 1 + 0.75 * Math.max(0, z / r); vp.setX(i, x * (1 + .05)); vp.setZ(i, z * k * 1.12); vp.setY(i, vp.getY(i) - Math.max(0, z) / (10.6 * s) * 1.6 * s); }
     visor.computeVertexNormals(); const vm = new THREE.Mesh(visor, M(o.tex, o.visor || o.color)); vm.position.y = .2 * s; grp.add(vm);
-    if (o.logo) { const lg = new THREE.Mesh(new THREE.PlaneGeometry(6 * s, 2.6 * s), new THREE.MeshStandardMaterial({ map: o.logo, transparent: true, roughness: .8 })); lg.position.set(0, 4.8 * s, 10.6 * s); lg.rotation.x = -.42; grp.add(lg); }
+    if (o.logo) { const lg = new THREE.Mesh(new THREE.PlaneGeometry(6 * s, 2.6 * s), new THREE.MeshStandardMaterial({ map: o.logo, transparent: true, roughness: .8 })); lg.position.set(0, 4.8 * s * (o.domeH || .78) / .78, 10.6 * s * (o.logoOut || 1)); lg.rotation.x = -.42; grp.add(lg); }
   } else if (o.kind === 'visor') {
     // only the bill of a cap (the crown is the avatar's own knit cap, repainted): a stiff curved bill at the forehead
     const bill = new THREE.CylinderGeometry(o.r || 9.6, o.r || 9.6, .55, 48, 1, false, -Math.PI * .36, Math.PI * .72);
@@ -605,4 +605,37 @@ export function ponytail(o) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4)); g.setIndex(ix); g.computeVertexNormals();
   return addSkinned(g, o.mat, 'ponytail');
+}
+
+// ---- anime look: cel shading (3 flat tones) + black ink outline (inverted hull), for every mesh of the character ----
+export function toonify(o = {}) {
+  const steps = o.steps || [.62, .84, 1];
+  const gd = new Uint8Array(steps.length * 4); steps.forEach((v, i) => { gd.set([v * 255, v * 255, v * 255, 255], i * 4); });
+  const grad = new THREE.DataTexture(gd, steps.length, 1, THREE.RGBAFormat); grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.generateMipmaps = false; grad.needsUpdate = true;
+  const ink = new THREE.Color(o.ink || '#2a1d16'), meshes = [];
+  R.model.traverse(m => { if (m.isMesh && !m.userData.outline) meshes.push(m); });
+  const ws = new THREE.Vector3();
+  for (const m of meshes) {
+    const arr = Array.isArray(m.material) ? m.material : [m.material];
+    const toon = arr.map(mt => {
+      const t = new THREE.MeshToonMaterial({ map: mt.map || null, color: mt.color ? mt.color.clone() : new THREE.Color(1, 1, 1), gradientMap: grad,
+        transparent: !!mt.transparent, opacity: mt.opacity ?? 1, alphaTest: mt.alphaTest || 0, side: mt.side, alphaMap: mt.alphaMap || null });
+      if (mt.emissive) t.emissive = mt.emissive.clone();
+      t.name = mt.name; return t; });
+    m.material = Array.isArray(m.material) ? toon : toon[0];
+    if (o.noOutline && o.noOutline(m)) continue;
+    // outline: same geometry pushed out along its normals, back faces only, ink colour (cut-out garments keep their cut via the map's alpha)
+    m.updateWorldMatrix(true, false); m.getWorldScale(ws); const sc = Math.abs(ws.x) || 1, w = (m.userData.outlineW ?? o.width ?? .22) / sc;
+    const omats = arr.map(mt => { const om = new THREE.MeshBasicMaterial({ color: ink, side: THREE.BackSide, map: (mt.alphaTest || mt.transparent) ? mt.map : null, alphaTest: mt.alphaTest || (mt.transparent ? .5 : 0) });
+      if (om.map) om.color = ink; om.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(normal) * ' + w.toFixed(5) + ';'); };
+      if (om.map) { om.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(normal) * ' + w.toFixed(5) + ';');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = diffuse;'); }; }
+      return om; });
+    if (!m.geometry.attributes.normal) continue;
+    const out = m.isSkinnedMesh ? new THREE.SkinnedMesh(m.geometry, Array.isArray(m.material) ? omats : omats[0]) : new THREE.Mesh(m.geometry, Array.isArray(m.material) ? omats : omats[0]);
+    out.userData.outline = true; out.castShadow = false; out.receiveShadow = false; out.frustumCulled = false;
+    if (m.isSkinnedMesh) { out.bindMode = m.bindMode; out.bind(m.skeleton, m.bindMatrix); m.parent.add(out); out.position.copy(m.position); out.quaternion.copy(m.quaternion); out.scale.copy(m.scale); }
+    else m.add(out);
+  }
+  return meshes.length;
 }
