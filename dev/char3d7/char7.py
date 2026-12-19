@@ -21,6 +21,17 @@ LOGO_JS = """(c) => { const T = window.THREE; const cv = document.createElement(
 
 ARMS = "W(/UpperArm|Forearm|Hand|Finger/) < .1"
 LOWER_FOREARM = "W(/Forearm/) > .3 && W(/Hand|Finger/) < .85 && Math.abs(p[0] - L.Pelvis[0]) > (Math.abs(L.L_Forearm[0]) + Math.abs(L.L_Hand[0])) / 2 - 3"
+# 2026-12-20: the five use the full-body GLB models from 角色.zip (Rocketbox Bip01 rig, same rest skeleton as the FBX bases, PBR colour materials);
+# they are posed by the same keyframes as the boy / girl, so every action stays in step with the game. The earlier outfit recipes stay in
+# char7_anime_backup.py / char7_realistic_backup.py.
+GLB_DROP = 'Fishing_rod|Spinning_reel|Reel_crank|RodGrip|RodTip'
+CHARS_GLB = {cid: {'model': f'glb/{cid}.glb', 'glbScale': 100, 'drop': GLB_DROP, 'steps': []} for cid in ['johnson', 'giloria', 'anthony', 'ruolan', 'kaori']}
+# skin / face / eyes / hair triangles get the Rocketbox colour+normal maps back (face = the official full-body art, projected)
+_RB = {'johnson': ('Delivery_Male_01', 'm112'), 'giloria': ('Sports_Female_01', 'f021'), 'anthony': ('Gardener_Male_01', 'm106'), 'ruolan': ('Sports_Female_01', 'f021'), 'kaori': ('Female_Adult_08', 'f008')}
+for _c, (_d, _p) in _RB.items():
+    CHARS_GLB[_c]['skin'] = {'fbx': f'rb/{_d}/{_d}.fbx', 'body': (f'c7/{_c}/body.png' if _c != 'johnson' else f'rb/{_d}/{_p}_body_color.png'), 'bodyN': f'rb/{_d}/{_p}_body_normal.png',
+                             'footBoot': {'giloria': {'y': 12, 'color': '#4a2f1d'}, 'ruolan': {'y': 12, 'color': '#121214'}}.get(_c),
+                             'head': f'c7/{_c}/head_face.png', 'headN': f'c7/{_c}/head_face_n.png', 'clothTex': _c == 'johnson'}
 CHARS = {
     # 強森：棕色鱸魚棒球帽、黑髮、紅格子襯衫（袖子捲起）、卡其釣魚背心、黑色露指手套、橄欖綠工作褲（側口袋）、咖啡色皮靴
     # 強森（照原版選角卡）：咖啡色棒球帽＋鱸魚徽章（取自卡片）、黑髮低馬尾、紅格子襯衫袖子捲起、白色內衣、卡其棕多口袋背心、
@@ -103,12 +114,15 @@ CHARS = {
               ]},
 }
 
+CHARS_OUTFIT = CHARS          # the previous (rebuilt-from-Rocketbox) versions
+CHARS = dict(CHARS_GLB)
+
 def tex_url(cid, p): return p if p.startswith('c7/') or p.startswith('rb/') else p
 
 
 def build(pg, cid):
     c = CHARS[cid]
-    pg.evaluate('o => setup(o)', {'model': c['model'], 'prefix': c['prefix'], 'tex': c.get('tex', {})})
+    pg.evaluate('o => setup(o)', {'model': c['model'], 'prefix': c.get('prefix'), 'tex': c.get('tex', {}), 'glbScale': c.get('glbScale'), 'drop': c.get('drop'), 'skin': c.get('skin')})
     if c.get('scale'):   # body height relative to the others, as in the official full-body art
         pg.evaluate('f => { R.model.scale.multiplyScalar(f); R.model.updateMatrixWorld(true); }', c['scale'])
     pg.evaluate('O.landmarks()')

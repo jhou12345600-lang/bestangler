@@ -1,0 +1,27 @@
+<!doctype html><html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script></head>
+<body style="margin:0;background:#467"><canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true, alpha: true });
+renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true;
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight(0xdfefff, 0x6a5a48, 1.1));
+const sun = new THREE.DirectionalLight(0xfff2dd, 2.4); sun.position.set(2, 4, 3); scene.add(sun);
+const back = new THREE.DirectionalLight(0xddeeff, 1.0); back.position.set(-2, 3, -4); scene.add(back);
+window.G = {};
+window.load = async url => { const g = await new GLTFLoader().loadAsync(url); G.gltf = g; G.root = g.scene; scene.add(g.scene);
+  G.mixer = new THREE.AnimationMixer(g.scene); const box = new THREE.Box3().setFromObject(g.scene);
+  const info = { clips: g.animations.map(a => [a.name, +a.duration.toFixed(2), a.tracks.length]), box: [box.min.toArray(), box.max.toArray()], meshes: [], mats: [], nodes: [] };
+  g.scene.traverse(o => { if (o.isMesh) { info.meshes.push([o.name, o.isSkinnedMesh, o.geometry.attributes.position.count]); const ms = Array.isArray(o.material) ? o.material : [o.material]; ms.forEach(m => info.mats.push([m.name, m.type, !!m.map, '#' + (m.color ? m.color.getHexString() : '')])); }
+    if (/Rod|Hand|Toe/.test(o.name)) info.nodes.push(o.name); });
+  return info; };
+window.pose = (clip, t) => { G.mixer.stopAllAction(); const a = G.gltf.animations.find(x => x.name === clip); if (!a) return false; const act = G.mixer.clipAction(a); act.reset().play(); G.mixer.setTime(t); G.root.updateMatrixWorld(true); return true; };
+window.shot = (w, h, az, el, fov, ty, dist) => { renderer.setSize(w, h, false); const box = new THREE.Box3().setFromObject(G.root); const c = box.getCenter(new THREE.Vector3()); const H = box.max.y - box.min.y;
+  const cam = new THREE.PerspectiveCamera(fov, w / h, .01, 100); const r = dist || H * 2.6, a = az * Math.PI / 180, e = el * Math.PI / 180;
+  const tgt = new THREE.Vector3(c.x, box.min.y + H * (ty ?? .5), c.z); cam.position.set(tgt.x + Math.sin(a) * Math.cos(e) * r, tgt.y + Math.sin(e) * r, tgt.z + Math.cos(a) * Math.cos(e) * r); cam.lookAt(tgt);
+  renderer.render(scene, cam); return canvas.toDataURL('image/png'); };
+import * as T3 from 'three'; window.THREE = T3; window.ready = true;
+</script></body></html>

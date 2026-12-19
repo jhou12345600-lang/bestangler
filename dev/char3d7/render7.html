@@ -25,6 +25,88 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
 window.R = { THREE, renderer, scene, model: null, bones: {}, cam: null, extras: [] };
 
+// The GLB bodies are the Rocketbox meshes with flat vertex colours. Their skin, eyes and hair triangles get the real Rocketbox
+// colour + normal maps back (the character's own face texture: projected from the official full-body art), matched triangle by
+// triangle against the FBX of the same avatar (identical rest positions). Texels that are not skin (e.g. jeans painted on the legs
+// of the base texture) keep the GLB's own colour.
+async function skinFromFBX(m, o) {
+  const fbx = await new FBXLoader().loadAsync(o.fbx); fbx.updateMatrixWorld(true);
+  let fm = null; fbx.traverse(x => { if (x.isSkinnedMesh && (!fm || x.geometry.attributes.position.count > fm.geometry.attributes.position.count)) fm = x; });
+  const fg = fm.geometry, fP = fg.attributes.position, fUV = fg.attributes.uv, fIdx = fg.index ? fg.index.array : null;
+  const fmat = (Array.isArray(fm.material) ? fm.material : [fm.material]).map(x => /head/i.test(x.name || '') ? 1 : 0);
+  const v = new THREE.Vector3(), key = (x, y, z) => Math.round(x * 5) + ',' + Math.round(y * 5) + ',' + Math.round(z * 5);
+  const fpos = i => { fm.getVertexPosition(i, v); v.applyMatrix4(fm.matrixWorld); return [v.x, v.y, v.z]; };
+  const VK = new Map();   // position -> list of {mat, uv}
+  const groups = fg.groups.length ? fg.groups : [{ start: 0, count: (fIdx ? fIdx.length : fP.count), materialIndex: 0 }];
+  for (const gr of groups) for (let t = gr.start; t < gr.start + gr.count; t++) { const i = fIdx ? fIdx[t] : t; const p = fpos(i), k = key(...p);
+    let l = VK.get(k); if (!l) VK.set(k, l = []); l.push({ mat: fmat[gr.materialIndex] ?? 0, u: fUV.getX(i), w: fUV.getY(i) }); }
+  const tl = new THREE.TextureLoader(); const ld = async (path, srgb) => { const t = await tl.loadAsync(path); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = true; t.anisotropy = 8; return t; };
+  const [bc, bn, hc, hn] = await Promise.all([ld(o.body, 1), ld(o.bodyN), ld(o.head, 1), ld(o.headN)]);
+  // body texture pixels, to tell skin from painted clothes
+  const cv = document.createElement('canvas'); cv.width = bc.image.width; cv.height = bc.image.height; const cx = cv.getContext('2d'); cx.drawImage(bc.image, 0, 0); const BD = cx.getImageData(0, 0, cv.width, cv.height).data;
+  const skinAt = (u, w) => { const X = Math.min(cv.width - 1, Math.max(0, Math.floor(u * cv.width))), Y = Math.min(cv.height - 1, Math.max(0, Math.floor((1 - w) * cv.height))), j = (Y * cv.width + X) * 4;
+    const r = BD[j] / 255, g = BD[j + 1] / 255, b = BD[j + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), s = mx ? (mx - mn) / mx : 0;
+    let h = 0; if (mx !== mn) h = mx === r ? ((g - b) / (mx - mn)) * 60 : mx === g ? (2 + (b - r) / (mx - mn)) * 60 : (4 + (r - g) / (mx - mn)) * 60; if (h < 0) h += 360;
+    return (h < 42 || h > 345) && s > .12 && s < .62 && mx > .28 && r > g && g > b && g / r > .52; };
+  // where the base texture paints clothes over skin the GLB shows bare skin (short sleeves, shorts): repaint those texels with the
+  // texture's own median skin tone (light noise), so every skin triangle can use the textured material
+  { const W = cv.width, H = cv.height, sk = []; for (let j = 0; j < W * H; j += 13) { const u = (j % W + .5) / W, w = 1 - (Math.floor(j / W) + .5) / H; if (skinAt(u, w)) sk.push([BD[j * 4], BD[j * 4 + 1], BD[j * 4 + 2]]); }
+    const med = c => sk.map(x => x[c]).sort((a, b) => a - b)[sk.length >> 1] || 180, S = [med(0), med(1), med(2)];
+    const img = cx.getImageData(0, 0, W, H), D = img.data;
+    for (let j = 0; j < W * H; j++) { const u = (j % W + .5) / W, w = 1 - (Math.floor(j / W) + .5) / H; if (D[j * 4 + 3] < 10 || skinAt(u, w)) continue; const n = (Math.random() - .5) * 6; D[j * 4] = S[0] + n; D[j * 4 + 1] = S[1] + n; D[j * 4 + 2] = S[2] + n; }
+    cx.putImageData(img, 0, 0); const nt = new THREE.CanvasTexture(cv); nt.colorSpace = THREE.SRGBColorSpace; nt.flipY = true; nt.anisotropy = 8; o._skinBody = nt; }
+  const MC = new THREE.MeshStandardMaterial({ map: bc, normalMap: bn, roughness: .85 });
+  const MS = new THREE.MeshStandardMaterial({ map: o._skinBody || bc, roughness: .7 });
+  const MF = new THREE.MeshStandardMaterial({ color: (o.footBoot && o.footBoot.color) || '#3a2a1c', roughness: .45, metalness: .05 });   // bare skin where the base texture had clothes: no cloth relief
+  const MB = new THREE.MeshStandardMaterial({ map: o._skinBody || bc, normalMap: bn, roughness: .72 }), MH = new THREE.MeshStandardMaterial({ map: hc, normalMap: hn, roughness: .6 });
+  const re = new RegExp(o.meshes || '^(Mesh|Mesh_1|Mesh_2|Mesh_3|Mesh_4)$');
+  const texRGB = (u, w) => { const X = Math.min(cv.width - 1, Math.max(0, Math.floor(u * cv.width))), Y = Math.min(cv.height - 1, Math.max(0, Math.floor((1 - w) * cv.height))), j = (Y * cv.width + X) * 4; return [BD[j], BD[j + 1], BD[j + 2]]; };
+  const hsv = c => { const r = c[0] / 255, g = c[1] / 255, b = c[2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; let h = 0;
+    if (d) h = mx === r ? ((g - b) / d) * 60 : mx === g ? (2 + (b - r) / d) * 60 : (4 + (r - g) / d) * 60; if (h < 0) h += 360; return [h, mx ? d / mx : 0, mx]; };
+  // a fine canvas weave as normal map for the GLB's flat-coloured cloth and leather
+  const weave = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = 'rgb(128,128,255)'; x.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 256; i += 4) { x.fillStyle = 'rgba(160,128,255,.5)'; x.fillRect(i, 0, 2, 256); x.fillStyle = 'rgba(128,160,255,.5)'; x.fillRect(0, i, 256, 2); }
+    for (let i = 0; i < 2500; i++) { x.fillStyle = `rgba(${100 + Math.random() * 56},${100 + Math.random() * 56},255,.35)`; x.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(14, 14); t.colorSpace = THREE.NoColorSpace; return t; })(); const todo = []; m.traverse(x => { if (x.isSkinnedMesh && re.test(x.name)) todo.push(x); });
+  const stats = { matched: 0, missed: 0, clothes: 0 };
+  for (const g0 of todo) {
+    const G = g0.geometry, idx = G.index ? G.index.array : null, n = idx ? idx.length : G.attributes.position.count;
+    const names = Object.keys(G.attributes), out = {}; names.forEach(a => out[a] = []); const UVn = [], tri = [];
+    for (let t = 0; t < n; t += 3) {
+      const vs = [0, 1, 2].map(k => idx ? idx[t + k] : t + k);
+      const hits = vs.map(i => { g0.getVertexPosition(i, v); v.applyMatrix4(g0.matrixWorld); return VK.get(key(v.x, v.y, v.z)) || null; });
+      let mat = -1, uvs = null;
+      if (hits.every(h => h)) {   // a material all three corners agree on (seams carry one entry per side)
+        for (const cand of [1, 0]) { const pick = hits.map(h => h.find(e => e.mat === cand)); if (pick.every(e => e)) { mat = cand; uvs = pick; break; } }
+      }
+      if (mat < 0) { stats.missed++; } else stats.matched++;
+      const cloth = /^Mesh_[12]$/.test(g0.name);
+      if (mat === 0 && cloth && o.clothTex) {   // cloth: the texture's own fabric (plaid, denim seams...) only where its colour agrees with the GLB's colour
+        const cu = (uvs[0].u + uvs[1].u + uvs[2].u) / 3, cw = (uvs[0].w + uvs[1].w + uvs[2].w) / 3, tc = hsv(texRGB(cu, cw));
+        const CA = G.attributes.color, vc = CA ? hsv([0, 1, 2].map(c => Math.pow(CA.getComponent(vs[0], c), 1 / 2.2) * 255)) : null;
+        const dh = vc ? Math.min(Math.abs(tc[0] - vc[0]), 360 - Math.abs(tc[0] - vc[0])) : 999;
+        if (!(vc && ((tc[1] > .3 && vc[1] > .3 && dh < 22) || (tc[1] <= .2 && vc[1] <= .2 && Math.abs(tc[2] - vc[2]) < .25)))) mat = -1; else stats.clothTex = (stats.clothTex || 0) + 1;
+      } else if (cloth) mat = -1;
+      else if (mat === 0) { const cu = (uvs[0].u + uvs[1].u + uvs[2].u) / 3, cw = (uvs[0].w + uvs[1].w + uvs[2].w) / 3; if (!skinAt(cu, cw)) { stats.clothes++; mat = 3; } }
+      for (let k = 0; k < 3; k++) { const i = vs[k]; for (const a of names) { const A = G.attributes[a]; for (let c = 0; c < A.itemSize; c++) out[a].push(A.array[i * A.itemSize + c]); }
+        UVn.push(uvs ? uvs[k].u : 0, uvs ? uvs[k].w : 0); }
+      // bare feet under boot shafts (a GLB defect on two models): the foot becomes the boot's leather
+      if (o.footBoot && g0.name === 'Mesh' && vs.every(i => { g0.getVertexPosition(i, v); v.applyMatrix4(g0.matrixWorld); return v.y < o.footBoot.y; })) mat = 4;
+      tri.push(mat);
+    }
+    const NG = new THREE.BufferGeometry();
+    for (const a of names) { const A = G.attributes[a]; NG.setAttribute(a, new THREE.BufferAttribute(new A.array.constructor(out[a]), A.itemSize, A.normalized)); }
+    NG.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(UVn), 2));
+    // group triangles by material: 0 body texture, 1 head texture, 2 the GLB's own colour
+    const order = [0, 1, -1, 3, 4]; let start = 0; const perm = [];
+    for (const mm of order) { const list = tri.map((x, i) => x === mm ? i : -1).filter(i => i >= 0); if (list.length) NG.addGroup(start * 3, list.length * 3, mm === -1 ? 2 : mm); start += list.length; perm.push(...list); }
+    const ix = new Uint32Array(perm.length * 3); perm.forEach((tIdx, j) => { ix[j * 3] = tIdx * 3; ix[j * 3 + 1] = tIdx * 3 + 1; ix[j * 3 + 2] = tIdx * 3 + 2; }); NG.setIndex(new THREE.BufferAttribute(ix, 1));
+    const own = g0.material; if (/^Mesh_[12]$/.test(g0.name)) { own.normalMap = weave; own.normalScale = new THREE.Vector2(.35, .35); own.needsUpdate = true; }
+    g0.geometry = NG; g0.material = [/^Mesh_[12]$/.test(g0.name) ? MC : MB, MH, own, MS, MF];
+  }
+  if (o.footBoot) for (const g0 of todo) if (g0.name === 'Mesh') O.smoothShell(g0, p => p[1] < o.footBoot.y - 3, 220);   // boot toe-cap instead of toes
+  R.skinStats = stats; return stats;
+}
 window.setup = async (opts) => {
   let m;
   if (/\.fbx$/i.test(opts.model)) {
@@ -55,6 +137,16 @@ window.setup = async (opts) => {
   } else {
     const gltf = await new GLTFLoader().loadAsync(opts.model);
     m = gltf.scene; R.gltf = gltf;
+    // full-body character GLBs (角色.zip): Rocketbox Bip01 rig in metres -> the pipeline's centimetres; their own prototype rod/reel
+    // is taken out (the game draws its own rods, bending with the fish); materials stay PBR
+    // scaled inside an unscaled wrapper: props the pipeline adds to R.model in world centimetres (gripper, net...) keep their size
+    if (opts.glbScale) { m.scale.setScalar(opts.glbScale); const wrap = new THREE.Group(); wrap.name = 'glbWrap'; wrap.add(m); m = wrap; }
+    if (opts.drop) { const re = new RegExp(opts.drop, 'i'), gone = []; m.traverse(o => { if (o.isMesh && re.test(o.name)) gone.push(o); }); gone.forEach(o => o.parent.remove(o)); }
+    R.matInfo = [];
+    m.traverse(o => { if (!o.isMesh) return; const mats = Array.isArray(o.material) ? o.material : [o.material]; o.userData.matNames = mats.map(mt => mt.name || '');
+      mats.forEach(mt => { if (mt.map) mt.map.anisotropy = 8; if (/hair/i.test(mt.name)) mt.side = THREE.DoubleSide; }); });
+    m.updateMatrixWorld(true);
+    if (opts.skin) await skinFromFBX(m, opts.skin);
   }
   R.model = m;
   m.traverse(o => {
