@@ -97,6 +97,7 @@ window.dress = async (o) => {
         if (wt > 0) acc.multiplyScalar(1 / wt); else acc.copy(v);
         if (isHead) acc.sub(headP).multiplyScalar(headS).add(headP);
         else if (o.fit !== false) acc.copy(fitPt(v));
+        if (o.brim && new RegExp(o.brim.re, 'i').test(m.name)) { const dx = Math.abs(acc.x - headP.x) - o.brim.r0; if (dx > 0) acc.y += o.brim.k * dx * dx; }
         if (ofs) { if (ofs.s) { const c = ofs.c ? new THREE.Vector3(...ofs.c) : headP; acc.sub(c).multiply(new THREE.Vector3(...ofs.s)).add(c); } if (ofs.t) acc.add(new THREE.Vector3(...ofs.t)); }
         P.set([acc.x, acc.y, acc.z], i * 3);
         let tw = SW[i*4] + SW[i*4+1] + SW[i*4+2] + SW[i*4+3]; if (tw > 0) for (let j = 0; j < 4; j++) SW[i*4+j] /= tw; else { SI[i*4] = gIdx.Head; SW[i*4] = 1; }
@@ -106,6 +107,20 @@ window.dress = async (o) => {
       ng.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); ng.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4)); ng.computeVertexNormals();
       let mat = m.material.clone(); if (o.recolor && o.recolor[m.name]) mat.color = new THREE.Color(o.recolor[m.name]);
       if (o.matColor) for (const [k, c] of Object.entries(o.matColor)) if (new RegExp(k, 'i').test(m.name)) mat.color = new THREE.Color(c);
+      if (o.plaid && new RegExp(o.plaid.re, 'i').test(m.name)) {   // a tartan on the skirt (cylindrical UVs round the waist)
+        const cv = document.createElement('canvas'); cv.width = cv.height = 256; const x = cv.getContext('2d'), Q = o.plaid;
+        x.fillStyle = Q.base; x.fillRect(0, 0, 256, 256);
+        for (const [pos, w, c, a] of Q.bands) { x.globalAlpha = a; x.fillStyle = c; x.fillRect(pos, 0, w, 256); x.fillRect(0, pos, 256, w); }
+        x.globalAlpha = .18; x.fillStyle = '#000'; for (let i = 0; i < 256; i += 2) { x.fillRect(0, i, 256, 1); }   // twill
+        x.globalAlpha = 1;
+        const tx = new THREE.CanvasTexture(cv); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.colorSpace = THREE.SRGBColorSpace;
+        let cx = 0, cz = 0; for (let i = 0; i < n; i++) { cx += P[i * 3]; cz += P[i * 3 + 2]; } cx /= n; cz /= n;
+        const UV = new Float32Array(n * 2);
+        for (let i = 0; i < n; i++) { UV[i * 2] = (Math.atan2(P[i * 3 + 2] - cz, P[i * 3] - cx) / (2 * Math.PI) + .5) * Q.rep; UV[i * 2 + 1] = P[i * 3 + 1] * Q.rep * 2.2; }
+        for (let t = 0; t < n; t += 3) { const us = [UV[t * 2], UV[t * 2 + 2], UV[t * 2 + 4]]; const mx = Math.max(...us); for (let k = 0; k < 3; k++) if (mx - us[k] > Q.rep / 2) UV[(t + k) * 2] += Q.rep; }
+        ng.setAttribute('uv', new THREE.BufferAttribute(UV, 2));
+        mat = new THREE.MeshStandardMaterial({ map: tx, roughness: .85, metalness: 0, side: THREE.DoubleSide });
+      }
       const nm = new THREE.SkinnedMesh(ng, mat); nm.name = 'acc_' + m.name; bm.parent.add(nm); nm.bind(bm.skeleton, bm.bindMatrix.clone());
       info.moved.push([m.name, n, unm]);
     }

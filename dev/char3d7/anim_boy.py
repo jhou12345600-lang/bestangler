@@ -71,6 +71,11 @@ KEY = {
     118: (P(IDLE, R_UpperArm=[0, -30, 2], R_Forearm=[0, 0, -22]), {'dir': [.04, .57, .82], 'bend': [0, -1, .3], 'k': .06}, None),
     124: (IDLE, ROD_IDLE, None),
 }
+import charenv as _ce, g1 as _g1
+G1C = _ce.CID if _ce.CID in _g1.G1 else None
+if G1C:   # 2026-12-25 D 方案: the girl1 bodies get their own 大魚 end and 撈魚 sequence
+    for _k in [78, 79, 80, 82, 83, 84]: KEY.pop(_k, None)
+    KEY.update(_g1.keys(IDLE, FIGHT, P, ROD_FIGHT))
 BUTT = {'pole': .06, 'cast': .14, 'lure': .14}
 FAMILY = {'H': {'len': 165, 'style': 'pole'}, 'C': {'len': 185, 'style': 'cast'}, 'L': {'len': 145, 'style': 'lure'}}
 SEQ = {'idle': (1, 32, 4), 'pull': (33, 56, 2), 'fight': (57, 63, 1), 'big': (64, 70, 2), 'get': (71, 85, 1), 'throw': (86, 124, 2)}
@@ -94,6 +99,7 @@ def state_at(n, fam):
     # 2026-12-15: the butt below the fist is short on the pole (no black stub hanging under the forearm while fighting)
     bd = BUTT[FAMILY[fam]['style']] if (a, b) != SEQ['throw'][:2] else .03   # the throw: the butt stays in the fist (none sticking out at the hip as it ends)
     rod['butt'] = lerp(A[1].get('butt', bd), B[1].get('butt', bd), t)
+    if G1C: pose = _g1.add(pose, _g1.body(n, G1C))
     net = None
     if A[2] and B[2]:
         net = {'dir': [lerp(A[2]['dir'][i], B[2]['dir'][i], t) for i in range(3)], 'len': lerp(A[2]['len'], B[2]['len'], t), 'normal': [0, 1, 0],
@@ -117,6 +123,7 @@ def open_page(p):
 def render(pg, st):
     pg.evaluate('resetPose()')
     pg.evaluate('p => pose(p)', st['pose'])
+    if G1C: pg.evaluate('plant()')
     pg.evaluate('o => setRod(o)', st.get('rod'))
     pg.evaluate('o => setNet(o)', st.get('net'))
     url = pg.evaluate('o => shootFix(o)', {**CAM, 'az': st.get('az', 180)})

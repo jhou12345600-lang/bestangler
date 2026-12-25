@@ -151,7 +151,7 @@ elif CID == 'kaori':
     put(logo & (noise(1.0, 1, 31) > -.2), col('#dfe8f2'), .85)
     hem = .80; shorts = (Y >= hem) & (Y < 1.075) & ~hand & ~fingers & ~forearm & ~upperarm & ~head
     put(legs & (Y < hem), SK)
-    recolor(shorts & JEANS, col('#b49866'), .8); put(shorts & ~JEANS, tone(col('#b49866'), .3, 17))
+    recolor(shorts & JEANS, col('#b49866'), .3); put(shorts & ~JEANS, tone(col('#b49866'), .3, 17))
     put(shorts & (Y < hem + .012), col('#8f7650'), .8)
     boots = legs & (Y < .16); put(boots, tone(col('#6a4026'), .5, 18)); put(legs & (Y < .025), col('#2a1a10'))
     hair_col = col('#5a3a28')

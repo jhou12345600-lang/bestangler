@@ -239,7 +239,7 @@ window.gripInFist = (blend = .5, fa = .5, ha = 0) => {
   R.model.updateMatrixWorld(true); R.bones.R_Hand.attach(g);
 };
 window.objScreen = (obj, w, h) => { const v = new THREE.Vector3(); obj.getWorldPosition(v); v.project(R.cam); return [(v.x * 0.5 + 0.5) * w, (-v.y * 0.5 + 0.5) * h]; };
-window.resetPose = () => { for (const b of Object.values(R.bones)) if (b.userData.q0) b.quaternion.copy(b.userData.q0); R.model.updateMatrixWorld(true); };
+window.resetPose = () => { for (const b of Object.values(R.bones)) if (b.userData.q0) b.quaternion.copy(b.userData.q0); if (R.plant0) R.model.position.set(0, 0, 0); R.model.updateMatrixWorld(true); };
 
 // camera: w x h pixels, looking from (az degrees around Y, el degrees up), framing the box
 window.shoot = (o) => {
@@ -411,6 +411,79 @@ window.ikArm = (side, target, init, o = {}) => {
     }
   }
   apply(p); return { p, err: palm(side).distanceTo(tg) };
+};
+
+// ---- 2026-12-25 D 方案 (girl1 bodies): boot heels and foot planting ----
+// heels: the girl1 foot is modelled on tiptoe; with the ankle turned up (G1 FOOT) the heel hangs above the ground, so a
+// heel block (boot / wedge colour) is fixed to each foot bone under the heel, its bottom level with the toe's sole
+window.addHeels = (o) => {
+  const T = THREE; R.model.updateMatrixWorld(true);
+  const meshes = []; R.model.traverse(m => { if (m.isSkinnedMesh) meshes.push(m); });
+  const out = {};
+  for (const side of ['L', 'R']) {
+    const fb = R.bones[side + '_Foot'], fp = new T.Vector3(); fb.getWorldPosition(fp);
+    const pts = [];
+    for (const m of meshes) {
+      const bi = m.skeleton.bones.indexOf(fb); if (bi < 0) continue;
+      const si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, v = new T.Vector3();
+      for (let i = 0; i < si.count; i++) {
+        let w = 0; for (let k = 0; k < 4; k++) if (si.getComponent(i, k) === bi) w += sw.getComponent(i, k);
+        if (w < .5) continue;
+        m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); pts.push(v.clone());
+      }
+    }
+    if (!pts.length) continue;
+    const ground = Math.min(...pts.map(p => p.y));
+    const zmin = Math.min(...pts.map(p => p.z)), zmax = Math.max(...pts.map(p => p.z));
+    const rear = pts.filter(p => p.z < zmin + (zmax - zmin) * .3);
+    const hb = Math.min(...rear.map(p => p.y)), cx = rear.reduce((a, p) => a + p.x, 0) / rear.length;
+    const xs = rear.map(p => p.x), wx = Math.max(2.4, (Math.max(...xs) - Math.min(...xs)) * .72);
+    const h = Math.max(.3, hb - ground + .6), d = Math.max(2.6, (zmax - zmin) * .26);
+    const g = new T.BoxGeometry(wx, h, d); g.translate(0, -h / 2, 0);
+    // a slightly tapered heel
+    const pa = g.attributes.position; for (let i = 0; i < pa.count; i++) if (pa.getY(i) < -h * .5) { pa.setX(i, pa.getX(i) * .86); pa.setZ(i, pa.getZ(i) * .86); }
+    g.computeVertexNormals();
+    const mat = new T.MeshStandardMaterial({ color: o.color || '#4a2e1c', roughness: o.rough ?? .62, metalness: 0 });
+    const mesh = new T.Mesh(g, mat); mesh.castShadow = true;
+    const wp = new T.Vector3(cx, hb + .6, zmin + d * .55);
+    fb.add(mesh); mesh.position.copy(fb.worldToLocal(wp.clone()));
+    const q = new T.Quaternion(); fb.getWorldQuaternion(q); mesh.quaternion.copy(q.invert());
+    // fix scale (the GLB wrapper is scaled): undo the bone's world scale
+    const sc = new T.Vector3(); fb.getWorldScale(sc); mesh.scale.set(1 / sc.x, 1 / sc.y, 1 / sc.z);
+    R['heel' + side] = mesh; out[side] = { ground: +ground.toFixed(2), heelBottom: +hb.toFixed(2), h: +h.toFixed(2) };
+  }
+  return out;
+};
+// plant(): keep the feet on the ground after a pose: the lowest contact point (toes, heel blocks) sits at the neutral
+// height, and the feet's mid point keeps its neutral x/z (the support foot does not slide)
+window.contactPts = () => {
+  const T = THREE, v = n => { const p = new T.Vector3(); R.bones[n].getWorldPosition(p); return p; };
+  const pts = [v('L_Toe0'), v('R_Toe0')];
+  for (const s of ['L', 'R']) if (R['heel' + s]) { const p = new T.Vector3(0, -R['heel' + s].geometry.parameters.height, 0); R['heel' + s].localToWorld(p); pts.push(p); }
+  return pts;
+};
+window.plantRef = () => { R.model.position.set(0, 0, 0); R.model.updateMatrixWorld(true); const c = contactPts(), lf = new THREE.Vector3(), rf = new THREE.Vector3();
+  R.bones.L_Foot.getWorldPosition(lf); R.bones.R_Foot.getWorldPosition(rf); R.plant0 = { ys: c.map(p => p.y), mid: lf.add(rf).multiplyScalar(.5) }; return R.plant0; };
+window.plant = (o = {}) => {
+  if (!R.plant0) return null;
+  R.model.position.set(0, 0, 0); R.model.updateMatrixWorld(true);
+  const c = contactPts(); let dy = Infinity; c.forEach((p, i) => dy = Math.min(dy, p.y - R.plant0.ys[i]));
+  const lf = new THREE.Vector3(), rf = new THREE.Vector3(); R.bones.L_Foot.getWorldPosition(lf); R.bones.R_Foot.getWorldPosition(rf);
+  const lock = o.lock === 'L' ? lf : o.lock === 'R' ? rf : lf.clone().add(rf).multiplyScalar(.5);
+  const ref = o.lock === 'L' ? R.plant0.L || lf : o.lock === 'R' ? R.plant0.R || rf : R.plant0.mid;
+  R.model.position.set(ref.x - lock.x, -dy, ref.z - lock.z); R.model.updateMatrixWorld(true);
+  return [R.model.position.x, R.model.position.y, R.model.position.z];
+};
+
+// expressions (D 方案): swap the body texture for one painted with another face (girl/<cid>_tex_<expr>.png)
+window.setFaceTex = async (url) => {
+  let body = null; R.model.traverse(m => { if (m.isSkinnedMesh && m.material && m.material.map && m.material.map.image && m.material.map.image.width >= 2048 && !body) body = m; });
+  if (!body) return 'no body';
+  if (!R.tex0) R.tex0 = body.material.map;
+  if (!url) { body.material.map = R.tex0; body.material.needsUpdate = true; return 'reset'; }
+  R.texCache = R.texCache || {};
+  if (!R.texCache[url]) { const t = await new THREE.TextureLoader().loadAsync(url); t.flipY = R.tex0.flipY; t.colorSpace = R.tex0.colorSpace; t.wrapS = R.tex0.wrapS; t.wrapT = R.tex0.wrapT; t.anisotropy = R.tex0.anisotropy; R.texCache[url] = t; }
+  body.material.map = R.texCache[url]; body.material.needsUpdate = true; return 'ok';
 };
 window.ready = true;
 </script>

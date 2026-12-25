@@ -45,3 +45,22 @@
    - `final.py` 的漁獲姿勢對 girl1 身體把拳頭放低到胸前。
    - 打包：`dev/tools/girl1_dress_assets.py`，接著跑 `rod_bend_assets.py`、`version_assets.py`。
    - 遊戲裡女主角用 heroine 這組圖；沒有這組圖時退回原 2D 圖。
+
+
+## 2026-12-25（晚上）D 方案：表情、腳、全身動作、轉身、展示表演
+- 表情：`dress/expr.py <id>` 在頭部正面圖上清理臉部，畫上眼瞼和嘴型，再寫回貼圖。
+  - 放鬆版存成 `girl/<id>_tex.png`，其他存成 `_tex_<表情>.png`。
+  - 原本卡面投影的貼圖留在 `_tex_src.png`。
+  - 改了 paint 或 face 之後，要先把結果複製成 `_tex_src.png`，再重跑 expr.py 和 normals.py。
+- 服裝：`dress.html` 新增兩個選項。
+  - `brim`：帽簷兩側上捲；
+  - `plaid`：裙子用圓柱展開的格紋貼圖。
+  - 角色設定在 `dress/<id>.json`。
+- 算圖：`dev/char3d7/run_g1.sh <id>` 一次算完 H、C、L 三種釣竿、CR 和 LR 捲線器圖集、站立與搏魚、展示表演、走路和轉身，任何一步失敗就回傳非 0。
+  - 共用部分在 `g1.py`：腳踝角度、鞋跟、全身動作層、撈網關鍵格。
+  - `catch_g1.py`：展示表演。
+  - `turn_g1.py`：轉身。
+- 打包：`girl1_dress_assets.py` 會先刪掉舊圖，所以只能在完整的暫存副本執行。
+  1. 先把整個專案（不含 .git）複製到 /tmp/stage；
+  2. 對 /tmp/stage 依序跑 girl1_dress_assets、rod_bend_assets、version_assets；
+  3. 比對新舊 assets.json 後，再把 img/、assets.json、index.html 複製回專案。

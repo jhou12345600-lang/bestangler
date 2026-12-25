@@ -2141,10 +2141,11 @@ function charInfo(c) {
   if (m) return { key: k, A0: m.anchor, idle: k + '-idle', fight: k + '-fight', hand: [m.handIdle, m.handFight], walk: m.walk, walkKey: 'img:' + k + '-walk' };
   return { key: 'girl', A0: A.man.meta.girlAnchor, idle: 'girl-idle', fight: 'girl-fight', hand: [HAND_IDLE, HAND_FIGHT], walk: A.man.meta.girlWalk || null, walkKey: 'img:girl-walk' };
 }
-function charAssets(c) { const k = charKey(c); return ['img:' + k + '-idle', 'img:' + k + '-fight', 'img:' + k + '-walk']; }
+function charAssets(c) { const k = charKey(c), m = charMeta(c); return ['img:' + k + '-idle', 'img:' + k + '-fight', 'img:' + k + '-walk'].concat(m && m.turn ? ['img:' + k + '-turn'] : []); }
 // the 漁獲 pose: a single rendered image (with its grip point), or the original girl's 24-frame loop
-function catchArt(c) { const k = charKey(c); return k === 'girl' ? { anim: 'catchgirl' } : { img: k + '-catch', m: charMeta(c) }; }
-function catchAssets(c) { const a = catchArt(c); return [a.img ? 'img:' + a.img : 'anim:' + a.anim]; }
+// D 方案 (2026-12-25): the girl1 girls play a rendered performance (<key>-catchA: entry once, then a loop), feet on the boards
+function catchArt(c) { const k = charKey(c), m = charMeta(c); return k === 'girl' ? { anim: 'catchgirl' } : { img: k + '-catch', m, perf: m && m.catchAnim ? k + '-catchA' : null }; }
+function catchAssets(c) { const a = catchArt(c); return a.perf ? ['img:' + a.perf, 'img:' + a.img] : [a.img ? 'img:' + a.img : 'anim:' + a.anim]; }
 function walkRate(c) { const w = charInfo(c ?? S.char).walk; return (w && w.rate) || 1.25 / 1.15; }
 // the official girl walk frames carry no rod: it is put away while she walks
 function walkNoRod(c, walk) { const w = walk && walk.dir && charInfo(c).walk; return !!(w && w.noRod && A.tex[charInfo(c).walkKey]); }
@@ -2160,8 +2161,19 @@ function charHand(c, o) {
   const h = ci.hand[o.fight ? 1 : 0];
   return [o.x + (h[0] - BODY[0]) * sc, o.feet + (h[1] - BODY[1]) * sc];
 }
+// D 方案: turning between walking side-on and standing (rendered; row L = from walking left, R = from walking right)
+function turnArt(c) { const m = charMeta(c), k = charKey(c); return m && m.turn && A.tex['img:' + k + '-turn'] ? { T: m.turn, tex: A.tex['img:' + k + '-turn'] } : null; }
+function drawTurn(c, o) {
+  const ta = turnArt(c); if (!ta) return false;
+  const { T: W, tex } = ta, sc = o.sc ?? 1, i = clamp(Math.round(o.turn.i), 0, W.n - 1), row = o.turn.side === 'R' ? 1 : 0;
+  const sw = tex.width / W.n, sh = tex.height / 2;
+  img('girl-shadow', o.x - 112 * sc, o.feet - 46 * sc, { s: .9 * sc, a: .5 });
+  ctx.drawImage(tex, i * sw, row * sh, sw, sh, o.x - W.cx[o.turn.side][i] * sc, o.feet - W.fy[o.turn.side][i] * sc, W.fw * sc, W.fh * sc);
+  return true;
+}
 function drawChar(c, o) {
   const ci = charInfo(c), sc = o.sc ?? 1, A0 = ci.A0;
+  if (o.turn && drawTurn(c, o)) return;
   img('girl-shadow', o.x - 112 * sc, o.feet - 46 * sc, { s: .9 * sc, a: .5 });
   if (o.walk && o.walk.dir) {
     const ph = o.walk.ph;
@@ -2185,6 +2197,7 @@ function drawChar(c, o) {
 /* angler animation frames (神釣手 original order): idle 1-32, 揚竿 pull 33-56, 搏魚 fight 57-63,
    大魚中鉤 big 64-70, 撈魚 get 71-85, 拋竿 throw 86-124. One atlas per angler + rod code (rod drawn in the frame). */
 const ANG_FPS = 24;
+let DEBUG_ANG = null;   // tests: set to [] to log, per drawn frame, the state, set key, requested and drawn frame and draws
 // the reel-cranking loops (125-140 收線, 141-156 搏魚) live in their own atlas: ang-…R, for rods with a reel
 function reelKey(key, code) {
   const rd = RODS_BY_CODE[code]; if (!key || !rd || rd.kind === 'pole') return null;
@@ -2354,7 +2367,7 @@ const pond = {
     // coming back from the catch card (售出 / 保留) or from the lobby: nothing of the last pose carries over, so no
     // ghost of the landing rod fades out over the angler as the dock fades in
     this.act = null;   // the end of the landing (paused while the catch card was up) does not play on after it
-    this._angLast = null; this._bentLast = null; this._xf = null;
+    this._angLast = null; this._bentLast = null; this._xf = null; this.turn = null; this._nf = null;
     this._rodTen = 0; this._rodD = null; this._rodSw = null; this._rodSide = 0; this._idle0 = 0;
     this.bet = p.bet ? clamp(S.bet[p.id] ?? 1, 1, BET_MAX) : 1;
     this.gold = { casts: 0, set: goldCycle(), log: [] }; this.goldCast = false; this._roomAsked = false; this.lureStrike = null; this.N = 0;
@@ -2428,6 +2441,15 @@ const pond = {
       const ph0 = this.walk.ph; this.wx = nx; this.walk.ph = (ph0 + dt * walkRate()) % 1; this.follow = true;
       if (Math.floor(this.walk.ph * 2) !== Math.floor(ph0 * 2)) audio.tone(140 + rnd(30), .05, 'triangle', .05);   // a footfall at each heel strike
     }
+    // D 方案: stopping, starting and reversing turn the body round (the steering itself answers at once)
+    const pd = this.walk.dir;
+    if (turnArt(S.char) && pd !== dir) {
+      const sd = d => d < 0 ? 'L' : 'R';
+      if (pd && !dir) this.turn = { mode: 'stop', side: sd(pd), t: 0, dur: .24 };
+      else if (!pd && dir) this.turn = { mode: 'start', side: sd(dir), t: 0, dur: .18 };
+      else if (pd && dir) this.turn = { mode: 'flip', side: sd(pd), to: sd(dir), t: 0, dur: .24 };
+    }
+    if (this.turn) { this.turn.t += dt; if (this.turn.t >= this.turn.dur || (st !== 'idle' && this.turn.mode === 'stop')) this.turn = null; }
     this.walk.dir = dir;
     // other players glide to where they report standing
     for (const { pe } of peers) {
@@ -3102,7 +3124,7 @@ const pond = {
     try { navigator.vibrate && navigator.vibrate([40, 40, 80]); } catch (e) {}
     save();
   },
-  land() { this.setState('land'); this.view = 'surface'; audio.splash(1.1); audio.reelSet(false); audio.play('net', .8); },
+  land() { this._landFromReel = !!reelKey(angKey(S.char, this.rod().code), this.rod().code); this._nf = null; this.setState('land'); this.view = 'surface'; audio.splash(1.1); audio.reelSet(false); audio.play('net', .8); },
 
   // the reel control's centre: on narrow (portrait) screens it moves right so it clears 返回 / 漁獲 (官方：捲線器擋住漁獲)
   // wide screens: to the right of the angler so it never covers him or the fish coming in
@@ -3460,19 +3482,37 @@ const pond = {
     const key = angKey(S.char, this.rod().code); if (!key) return null;
     if (!A.tex['img:' + key]) { ensure(['img:' + key]); return null; }
     const ACT = { pull: [33, 56, 24], strike: [33, 41, 30], throw: [86, 124, 24], big: [64, 70, 24], landEnd: [78, 85, 14] };
-    if (this.st === 'land') return { key, n: Math.min(77, 71 + Math.floor(this.stT * 9)) };   // hold the net out beside her
+    const rk0 = reelKey(key, this.rod().code), cm = charMeta(S.char), land2 = !!(cm && cm.land2);
+    const hasR = n => rk0 && A.man.meta.ang[rk0].fr[String(n)];
+    if (this.st === 'land') {
+      if (!land2) return { key, n: Math.min(77, 71 + Math.floor(this.stT * 9)) };   // hold the net out beside her
+      // D 方案 撈魚: (reel rods: let go of the handle) reach - sink the net - lead the head in - lift - then the load comes off:
+      // the rod goes down, the elbow brings the net in, her eyes go to the fish; then she holds it
+      let t = this.stT;
+      if (this._landFromReel && hasR(165)) { if (t < .17) return { key: rk0, n: 165 + Math.floor(t / .17 * 4) }; t -= .17; }
+      if (t < .9) return { key, n: 71 + Math.min(6, Math.floor(t / .9 * 7)) };
+      if (t < 1.05) return { key, n: 77 };
+      return { key, n: Math.min(85, 78 + Math.floor((t - 1.05) / .7 * 8)) };
+    }
     const a = this.act;
-    const rk0 = reelKey(key, this.rod().code);
     if (a && a.seq === 'toReel') {   // the lure is in the water: raise the rod and bring both hands to the reel
       if (rk0 && A.man.meta.ang[rk0].fr['157']) { const n = 157 + Math.floor(a.t * 22); if (n <= 164) return { key: rk0, n }; }
       this.act = null;
     } else if (a && a.seq === 'reelIn') {   // 收竿 with a reel: wind the line in
-      if (rk0 && a.t < 1.1) return { key: rk0, n: 125 + Math.floor(a.t * 16 * 2.2) % 16 };
+      if (hasR(173)) {   // D 方案: exactly two turns of the handle, then the hands come off the reel into the standing pose
+        const tw = 32 / 35.2;
+        if (a.t < tw) return { key: rk0, n: 125 + Math.floor(a.t * 35.2) % 16 };
+        const n = 173 + Math.floor((a.t - tw) * 24); if (n <= 176) return { key: rk0, n };
+      } else if (rk0 && a.t < 1.1) return { key: rk0, n: 125 + Math.floor(a.t * 16 * 2.2) % 16 };
+      this.act = null; this._idle0 = this.t;
+    } else if (a && a.seq === 'strikeReel') {   // D 方案: after the strike the left hand comes onto the reel (into 141)
+      const n = 169 + Math.floor(a.t * 24); if (hasR(169) && n <= 172) return { key: rk0, n };
       this.act = null;
     } else if (a) {
-      const q = ACT[a.seq], n = q[0] + Math.floor(a.t * q[2]);
+      const q = land2 && a.seq === 'landEnd' ? [85, 85, 14] : ACT[a.seq], n = q[0] + Math.floor(a.t * q[2]);
       if (n <= q[1]) return { key, n };
       this.act = null; this._idle0 = this.t;   // the standing loop picks up from its first frame
+      if (a.seq === 'strike' && hasR(169) && (this.st === 'hookset' || this.st === 'fight')) { this.act = { seq: 'strikeReel', t: 0 }; return { key: rk0, n: 169 }; }
     }
     // rods with a reel: turn the handle while retrieving the lure and while fighting (官方：路亞竿不能用手竿的動作)
     const rk = reelKey(key, this.rod().code), cn = Math.floor((this.crank || 0) * 16) % 16;
@@ -3481,22 +3521,28 @@ const pond = {
     if (this.st === 'hookset' || this.st === 'fight') return { key, n: 57 + Math.floor(this.t * 14) % 7 };
     return { key, n: 1 + Math.floor((this.t - (this._idle0 || 0)) * 12) % 32 };
   },
+  // D 方案: the turning frame now (stop: side-on -> standing, start: the reverse, reverse: half round and back out)
+  turnPose() {
+    const tr = this.turn, ta = turnArt(S.char); if (!tr || !ta) return null;
+    const n1 = ta.T.n - 1, u = clamp(tr.t / tr.dur, 0, 1);
+    if (tr.mode === 'stop') return { side: tr.side, i: u * n1 };
+    if (tr.mode === 'start') return { side: tr.side, i: (1 - u) * n1 };
+    return u < .5 ? { side: tr.side, i: u * 2 * 3 } : { side: tr.to, i: (1 - u) * 2 * 3 };
+  },
   drawAngler() {
+    const tp = this.turnPose();
+    if (tp) { drawChar(S.char, { x: meX(), feet: BODY[1], turn: tp, t: this.t }); this.tipPos = null; return; }
     const an = this.angNow();
     if (an) {
       const tgt = this.lineTarget();
-      // switching between the normal and the reel-cranking sets: a short cross-fade (the new pose under the old one fading out)
-      const L0 = this._angLast;
-      if (L0 && (L0.key !== an.key || (Math.abs(L0.n - an.n) > 3 && !(L0.n >= 1 && L0.n <= 32 && an.n >= 1 && an.n <= 32) && !(L0.n >= 57 && L0.n <= 63 && an.n >= 57 && an.n <= 63) && !(L0.n >= 125 && an.n >= 125 && L0.n <= 156 && an.n <= 156 && Math.floor((L0.n - 125) / 16) === Math.floor((an.n - 125) / 16)) && !(L0.n >= 86 && L0.n <= 124 && an.n >= 86 && an.n <= 124))))
-        this._xf = { key: L0.key, n: L0.n, t: 0 };
-      this._angLast = an;
+      // 2026-12-25 D 方案：一個人物只畫一次。以前換動作時把上一個完整姿勢淡出疊在新姿勢上（_xf），揚竿那一刻會看到兩隻手、兩支竿；
+      // 現在每一種換接都有算好的過渡格（揚竿接捲線、捲線收竿接站立、捲線搏魚接撈網），不再疊圖
+      this._xf = null; this._angLast = an;
       // the rod's load: it arcs over hard while a fish pulls, eases as line is given, shivers as the fish shakes its head
       const fighting = this.st === 'fight' || this.st === 'hookset', landing = this.st === 'land';
       // 起魚: the fish is at the net and the rod eases off smoothly instead of snapping straight
       const want = landing ? .2 : !fighting ? 0 : this.st === 'hookset' ? .85 : .42 + .58 * clamp(this.line.Td, 0, 1);
       const bendable = (fighting || landing) && rodNear(an.key, an.n);
-      // the bent rod gives way to the painted one (after the landing): fade the last bent frame out over it
-      if (this._bentLast && !bendable && !this._xf) this._xf = { key: this._bentLast.key, n: this._bentLast.n, t: 0, bend: this._bentLast.bend };
       this._bentLast = null;
       // a frame drawn as painted (the strike) has an unloaded rod: the bend always grows from there, never pops in
       if (!bendable) { this._rodTen = 0; this._rodD = null; this._rodSw = null; if (!fighting && !landing) this._rodSide = 0; }
@@ -3504,12 +3550,7 @@ const pond = {
       const bend = (fighting || landing) && tgt && !tgt.flying ? { tgt, ten: this._rodTen, state: this, land: landing, wob: landing ? 0 : Math.sin(this.t * 17) * .025 * this._rodTen + Math.sin(this.t * 3.1) * .04 * this._rodTen } : null;
       let lineDone = false;
       const r = drawAngFrame(an.key, an.n, meX(), BODY[1], { bend, lineBehind: bend ? tip => { this.drawLine(tip, tgt); lineDone = true; } : null });
-      if (bend && bendable) this._bentLast = { key: an.key, n: an.n, bend: { ...bend, peek: true } };
-      if (this._xf) {
-        const X = this._xf; X.t += DTF;
-        if (X.t > .2) this._xf = null;
-        else { ctx.save(); ctx.globalAlpha = 1 - X.t / .2; drawAngFrame(X.key, X.n, meX(), BODY[1], { bend: X.bend || (bend && rodNear(X.key, X.n) ? { ...bend, peek: true } : null) }); ctx.restore(); }
-      }
+      if (DEBUG_ANG) DEBUG_ANG.push({ t: +this.t.toFixed(3), st: this.st, key: an.key, n: an.n, fn: angFrameNo(an.key, an.n), bend: !!(bend && bendable), draws: 1 });
       this.tipPos = r.tip;
       if (tgt && !lineDone) this.drawLine(r.tip, tgt);
       return;
@@ -3620,7 +3661,13 @@ const pond = {
     const n = A.man.anim['under-' + F.sp], art = FISH_ART[F.sp] || {}, mo = art.mouth || [-560, 0];
     const L = Math.min(230, Math.max(F.len * PX_PER_CM, 80 + F.len)), s = n ? L / (art.bodyU || n.fw * .88) : 1;   // small fish drawn a bit larger so they read in the net
     let cx, cy, rot, flip = false;
-    if (r.netKind === 2) {
+    if (r.netKind === 3 || !r.net) {
+      // D 方案: the net is still coming out (not in the water yet): the fish waits at the surface where the fight left it,
+      // easing toward the place the net will go in
+      const ex = r.net ? Math.min(r.net[0], meX() - 150) : meX() - 170;
+      cx = ex - 30 + Math.sin(t * 9) * 6; cy = 1000; rot = Math.sin(t * 11) * .2; flip = true;
+      if (!front && Math.random() < .5) water.ripple(cx, cy + 6, .35);
+    } else if (r.netKind === 2) {
       const sw = Math.sin(t * 6) * .16 * clamp(1.2 - t, 0, 1) + Math.sin(t * 2.3) * .04;
       // head down into the bag, tail up (官方：拉魚回來時魚頭朝下)
       // most of the body (head first) inside the bag, the tail sticking out above the ring
@@ -3631,6 +3678,23 @@ const pond = {
       const ex = r.net ? r.net[0] : meX() - 170;
       cx = ex + 8 + Math.sin(t * 10) * 5; cy = r.net ? Math.min(r.net[1] - 22, 1030) : 992; rot = Math.sin(t * 13) * .22; flip = true;
       if (!front && Math.random() < .6) { water.ripple(cx, cy + 6, .4); if (Math.random() < .35) this.addSplash(cx, cy + 4, .7, .7); }
+    }
+    // D 方案: one continuous fish — position and angle ease toward the pose of this frame (no jump when the net goes from
+    // the water to the bag, no sudden turn); the eased state is shared by the behind- and in-front passes of one frame
+    const cm = charMeta(S.char);
+    if (cm && cm.land2) {
+      // never mirrored mid-lift: in the bag the fish keeps the in-water facing (flipped), head turned down (+90°)
+      if (r.netKind === 2 && !flip) { flip = true; rot = -rot; }
+      const NF = this._nf;
+      if (!front) {
+        if (!NF) this._nf = { x: cx, y: cy, rot, flip, k: r.netKind };
+        else {
+          const kk = clamp(DTF * (r.netKind === 2 ? 9 : 6), 0, 1);
+          let dr = Math.atan2(Math.sin(rot - NF.rot), Math.cos(rot - NF.rot));
+          NF.x = lerp(NF.x, cx, kk); NF.y = lerp(NF.y, cy, kk); NF.rot += dr * kk; NF.k = r.netKind;
+        }
+      }
+      const Q = this._nf; if (Q) { cx = Q.x; cy = Q.y; rot = Q.rot; flip = Q.flip; }
     }
     // in the water: behind the angler; lifted to the net: in front of her, tail in the bag
     // frame 0 is the pose the mouth position (FISH_ART) was measured on, so the line meets the mouth exactly
@@ -4324,9 +4388,11 @@ function drawEye(x, y) {
 /* =====================================================================
    SCENE: catch result
    ===================================================================== */
+// where the performing girls' feet stand in the result screen: on the jetty's top boards, left of the result card
+const CATCH_FEET = [178, 1018];
 const catchScene = {
   r: null, t: 0, done: false,
-  enter(r) { this.r = r; this.t = 0; this.done = false; this.burst = null; audio.ambience(.06); audio.bgm('result'); this._fw = audio.play('fireworks', .45); },
+  enter(r) { this.r = r; this.t = 0; this.done = false; this.burst = null; this.swing = null; audio.ambience(.06); audio.bgm('result'); this._fw = audio.play('fireworks', .45); },
   exit() { audio.stopSrc(this._fw, .4); this._fw = null; },
   update(dt) {
     this.t += dt;
@@ -4367,14 +4433,32 @@ const catchScene = {
     }
   },
   drawPanel(r, t) {
-    img('catch-BG-boat', -10, 690 + Math.sin(t * 1.3) * 4);
+    // the boat art is cut off at its left edge: on a wide screen that edge stays at the screen's left side (never a hard
+    // vertical cut out in the water)
+    img('catch-BG-boat', Math.min(-10, -PX - 10), 690 + Math.sin(t * 1.3) * 4);
     // fireworks
     if (t < 4) for (let i = 0; i < 3; i++) frame('fireworks', t * 18 - i * 9, 120 + i * 170, 200 + (i % 2) * 70, { s: 1 });
     // girl holding the fish (the grip jaw is at (290,458) in the girl frame)
     const art = catchArt(S.char), m = art.anim && A.man.anim[art.anim], boy = art.img && A.tex['img:' + art.img] ? art.img : null;
     const gx = -208;
     let jaw = [gx + 290, 456];
-    if (boy) {
+    const perf = art.perf && A.tex['img:' + art.perf] ? art.m.catchAnim : null;
+    let rot = 0;
+    if (perf) {
+      // D 方案: the feet stand on the boards (the jetty's top edge), the fish hangs from the gripper jaw of the same frame
+      const P = perf, f = Math.floor(t * P.fps), fi = f < P.n ? f : P.entry + (f - P.entry) % (P.n - P.entry), F = P.fr[fi];
+      const tex = A.tex['img:' + art.perf], cw = tex.width / P.cols, ch = tex.height / P.rows;
+      const FX = CATCH_FEET[0], FY = CATCH_FEET[1], ox = FX - F[2], oy = FY - F[3];
+      img('girl-shadow', FX - 110, FY - 40, { s: .9, a: .55 });
+      ctx.drawImage(tex, (fi % P.cols) * cw, Math.floor(fi / P.cols) * ch, cw, ch, ox, oy, P.fw, P.fh);
+      jaw = [ox + F[0], oy + F[1]];
+      // the fish swings from the jaw as the hand moves, then settles (a damped pendulum driven by the hand)
+      const sw = this.swing || (this.swing = { a: 0, v: 0, px: jaw[0], pvx: 0 });
+      const dt = clamp(t - (sw.t ?? t), 0, .05); sw.t = t;
+      if (dt > 0) { const vx = (jaw[0] - sw.px) / dt, ax = (vx - sw.pvx) / dt; sw.px = jaw[0]; sw.pvx = vx;
+        sw.v += (-28 * sw.a - 3.2 * sw.v - ax * .0016) * dt; sw.a = clamp(sw.a + sw.v * dt, -.35, .35); }
+      rot = sw.a;
+    } else if (boy) {
       const bm = art.m || A.man.meta.boy, tip = [Math.max(100, bm.catchTip[0] + 4), 470], bob = Math.sin(t * 1.6) * 2;
       img(boy, tip[0] - bm.catchTip[0], tip[1] - bm.catchTip[1] + bob, { w: bm.catchW, h: bm.catchH });
       jaw = [tip[0], tip[1] + bob];
@@ -4385,7 +4469,7 @@ const catchScene = {
     const hm = A.man.anim['hang-' + r.sp];
     if (hm) {
       const s = clamp(.42 + (r.len - FISH[r.sp].min) / (FISH[r.sp].max - FISH[r.sp].min) * .35 + (r.sp === 'giantgrouper' ? .2 : 0), .4, 1);
-      frame('hang-' + r.sp, t * 10, jaw[0], jaw[1], { axp: hm.ax, ayp: hm.ay, s });
+      frame('hang-' + r.sp, t * 10, jaw[0], jaw[1], { axp: hm.ax, ayp: hm.ay, s, rot });
     }
     // right board (fields are painted into the board art; values go inside them)
     const bx = 360, by = 190;   // below the top currency bars
@@ -5395,7 +5479,7 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 function frameStep(now) {
-  const dt = Math.min(.05, (now - last) / 1000); last = now; DTF = dt; T += dt;
+  const dt = clamp((now - last) / 1000, 0, .05); last = now; DTF = dt; T += dt;   // never negative: a clock that steps back must not run time backwards
   ctx.setTransform(K, 0, 0, K, 0, 0);
   ctx.clearRect(0, 0, LW, LH);
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
@@ -5438,7 +5522,7 @@ function frameStep(now) {
 }
 
 /* ---------------- boot ---------------- */
-const BUILD = '943699e59a';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
+const BUILD = '6add25edf1';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
 (async function boot() {
   // a browser may keep an old copy of this page for a few minutes after an update: if the live build differs,
   // reload once from a fresh address so the newest version is what runs

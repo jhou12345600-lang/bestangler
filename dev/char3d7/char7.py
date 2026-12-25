@@ -137,6 +137,8 @@ def build(pg, cid):
     else:
         s_finish(pg)
     pg.evaluate('resetPose()')
+    import g1
+    if cid in g1.G1: g1.setup(pg, cid)
 
 
 def _hairtex(pg, color, hi='255,255,255'):

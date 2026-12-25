@@ -27,6 +27,10 @@ CATCH_POSE = {'R_UpperArm': [-5, -15, -55], 'R_Forearm': [0, -20, -65], 'L_Upper
 # the girl1 body (2026-12-25) has higher shoulders / longer forearms: the same pose put the fist at her mouth, keep it at the chest
 G1_CATCH = {'R_UpperArm': [-5, -15, -40], 'R_Forearm': [0, -20, -55]}
 if charenv.CID in ('giloria', 'ruolan', 'kaori', 'heroine'): CATCH_POSE = {**CATCH_POSE, **G1_CATCH}
+import g1 as _g1
+G1C = charenv.CID if charenv.CID in _g1.G1 else None
+if G1C:   # D 方案: the stills stand like the animation (weight, knees) and are planted on the boards
+    POSES['idle'] = _g1.add(POSES['idle'], _g1.body(1, G1C)); POSES['fight'] = _g1.add(POSES['fight'], _g1.fight_body(.75, _g1.STYLE[G1C]))
 import os
 MODEL = os.environ.get('MODEL', 'm10/Male_Adult_10.fbx'); PREFIX = os.environ.get('PREFIX', 'm024')
 HAT = None   # the young angler goes bare-headed (the old one wore {'dy': -5.5, 'dz': -0.5, 'tilt': -4, 'scale': 1.17})
@@ -61,6 +65,7 @@ with sync_playwright() as p:
     cam = {'w': W, 'h': H, 'az': 180, 'el': 14, 'dist': 1000, 'fov': 13.5, 'ty': .5}
     for name, ps in POSES.items():
         pg.evaluate('resetPose()'); pg.evaluate('p => pose(p)', ps)
+        if G1C: pg.evaluate('plant()')
         im = grade(shot(pg, cam))
         hand = pg.evaluate(f'boneScreen("R_Hand", {W}, {H})')
         im.save(OUT + f'boy-{name}-full.png')
@@ -75,6 +80,7 @@ with sync_playwright() as p:
     # ---- front view holding the gripper (catch screen)
     pg.evaluate('resetPose()')
     pg.evaluate('p => pose(p)', CATCH_POSE)
+    if G1C: pg.evaluate('plant()')
     pg.evaluate('gripInFist(.5, .2, .15)')   # handle through the fist (官方 2026-11: 手要拿著夾子)
     FW, FH = 900, 1500
     im = grade(shot(pg, {'w': FW, 'h': FH, 'az': 8, 'el': 4, 'dist': 1000, 'fov': 13.5, 'ty': .5}))

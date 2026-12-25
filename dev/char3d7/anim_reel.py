@@ -32,6 +32,9 @@ POSES = {
               'rod': {'dir': [-.68, 1, .3], 'bend': [.3, -.35, 1], 'k': .42}},
 }
 BOB = {'retrieve': 1.0, 'fight': 2.2}
+import charenv as _ce, g1 as _g1
+G1C = _ce.CID if _ce.CID in _g1.G1 else None
+LAST = {}
 
 
 def open_page(p):
@@ -50,7 +53,9 @@ def state(pg, kind, i, fam, prevL, fixL=None):
     bob = BOB[kind]
     body = {k: list(v) for k, v in P['body'].items()}
     body['Spine1'] = [body['Spine1'][0] + math.sin(a) * bob * .6, body['Spine1'][1], body['Spine1'][2] + math.cos(a) * bob * .4]
+    if G1C: body = _g1.add(body, _g1.reel_body(kind, i, G1C))
     pg.evaluate('resetPose()'); pg.evaluate('p => pose(p)', {**body, **GRIP, **LGRIP})
+    if G1C: pg.evaluate('plant()')
     sh = pg.evaluate(BONE, 'R_UpperArm')
     rh = [sh[0] + P['rh'][0], sh[1] + P['rh'][1] + math.sin(a) * bob * .5, sh[2] + P['rh'][2]]
     r = pg.evaluate('a => ikArm("R", a[0], a[1], {reg: .003})', [rh, P['rinit']])
@@ -62,6 +67,7 @@ def state(pg, kind, i, fam, prevL, fixL=None):
         l = pg.evaluate('a => ikArm("L", a[0], a[1], {reg: .0015, clav: true, steps: [3, 1.5, .7, .3, .15]})', [knob, fixL])
         pg.evaluate('q => pose({L_UpperArm: q.slice(0, 3), L_Forearm: q.slice(3, 6), ...(q.length > 6 ? {L_Clavicle: q.slice(6, 9)} : {})})', l['p'])
         pg.evaluate('o => setRod(o)', rod)
+        _rec(body, r, l, rod)
         return r, l
     starts = [prevL] if prevL else []
     starts += [[0, 30, -40, 0, 100, -10], [0, 20, -20, 0, 85, -5], [0, 35, -35, 0, 60, -20], [20, 10, -40, 0, 100, 0], [-20, 30, -10, 0, 70, -30]]
@@ -72,7 +78,34 @@ def state(pg, kind, i, fam, prevL, fixL=None):
         if best['err'] < .6: break
     l = best; pg.evaluate('q => pose({L_UpperArm: q.slice(0, 3), L_Forearm: q.slice(3, 6), ...(q.length > 6 ? {L_Clavicle: q.slice(6, 9)} : {})})', l['p'])
     pg.evaluate('o => setRod(o)', rod)   # rebuild after the final pose (rod follows the right hand)
+    _rec(body, r, l, rod)
     return r, l
+
+
+def _rec(body, r, l, rod):
+    q = l['p']
+    LAST['pose'] = {**body, **GRIP, **LGRIP, 'R_UpperArm': r['p'][:3], 'R_Forearm': r['p'][3:6], 'L_UpperArm': q[:3], 'L_Forearm': q[3:6], **({'L_Clavicle': q[6:9]} if len(q) > 6 else {})}
+    LAST['rod'] = {k: (list(v) if isinstance(v, list) else v) for k, v in rod.items()}
+
+
+def blend_render(pg, A, B, nums, d, meta, fam, net=None, net_from=0):
+    """in-between frames from pose A to pose B (dicts {pose, rod}); u never reaches 0 or 1 (the end frames exist already)"""
+    for j, num in enumerate(nums):
+        u = (j + 1) / (len(nums) + 1); u = u * u * (3 - 2 * u)
+        bones = set(A['pose']) | set(B['pose'])
+        ps = {b: [A['pose'].get(b, [0, 0, 0])[c] + (B['pose'].get(b, [0, 0, 0])[c] - A['pose'].get(b, [0, 0, 0])[c]) * u for c in range(3)] for b in bones}
+        pg.evaluate('resetPose()'); pg.evaluate('p => pose(p)', ps)
+        if G1C: pg.evaluate('plant()')
+        ra, rb = A['rod'], B['rod']
+        ro = {'dir': [ra['dir'][c] + (rb['dir'][c] - ra['dir'][c]) * u for c in range(3)], 'bend': [ra['bend'][c] + (rb['bend'][c] - ra['bend'][c]) * u for c in range(3)],
+              'k': ra['k'] + (rb['k'] - ra['k']) * u, **FAMILY[fam], 'crank': ra.get('crank', 0) if u < .5 else rb.get('crank', 0)}
+        if 'butt' in ra or 'butt' in rb: ro['butt'] = ra.get('butt', rb.get('butt', .14)) + (rb.get('butt', ra.get('butt', .14)) - ra.get('butt', rb.get('butt', .14))) * u
+        pg.evaluate('o => setRod(o)', ro)
+        pg.evaluate('o => setNet(o)', net if (net and j >= net_from) else None)
+        im, tip = shoot(pg); im.save(d + f'{num:04d}.png')
+        nt = pg.evaluate(f'R.netTop ? ptScreen(R.netTop, {W}, {H}) : null')
+        meta['frames'][str(num)] = {'tip': tip, 'net': nt, 'kind': (net or {}).get('kind', 0) if nt else 0, 'errL': 0}
+    pg.evaluate('o => setNet(o)', None)
 
 
 def solve_loop(pg, kind, fam, H_=2):
@@ -163,5 +196,14 @@ if __name__ == '__main__':
                       'k': P0['rod']['k'] + (rod_end['k'] - P0['rod']['k']) * u, **FAMILY[fam], 'crank': 0}
                 pg.evaluate('o => setRod(o)', ro)
                 im, tip = shoot(pg); im.save(d + f'{157 + j:04d}.png'); meta['frames'][str(157 + j)] = {'tip': tip, 'net': None, 'kind': 0, 'errL': 0}
+            if G1C:   # 2026-12-25 D 方案 transitions into / out of the reel sets (no cross-faded double figure in the game)
+                def base(n):
+                    st = state_at(n, fam); return {'pose': st['pose'], 'rod': st['rod'], 'net': st['net']}
+                Lf = solve_loop(pg, 'fight', fam); state(pg, 'fight', 0, fam, None, Lf[0]); F0 = {'pose': dict(LAST['pose']), 'rod': dict(LAST['rod'])}
+                Lr = solve_loop(pg, 'retrieve', fam); state(pg, 'retrieve', N - 1, fam, None, Lr[N - 1]); R15 = {'pose': dict(LAST['pose']), 'rod': dict(LAST['rod'])}
+                b71, b41, b1 = base(71), base(41), base(1)
+                blend_render(pg, F0, b71, [165, 166, 167, 168], d, meta, fam, net=b71['net'], net_from=2)   # crank fight -> reach for the net
+                blend_render(pg, b41, F0, [169, 170, 171, 172], d, meta, fam)                              # strike -> both hands on the reel
+                blend_render(pg, R15, b1, [173, 174, 175, 176], d, meta, fam)                              # wound in -> standing
             json.dump(meta, open(d + 'meta.json', 'w')); print('done', fam, max(v['errL'] for v in meta['frames'].values()))
         b.close()
