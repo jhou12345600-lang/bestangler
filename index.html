@@ -1470,14 +1470,15 @@ const COINFX = {
 };
 function hudTop(o = {}) {
   const y0 = 10;
-  ui('top-UI/girl-head-panel', 4, y0, { s: .9 });
+  const newFrame = !!A.tex['img:head-panel'], hk = headArtReady(S.char);
+  if (newFrame) img('head-panel', 4, y0, { s: .9 }); else ui('top-UI/girl-head-panel', 4, y0, { s: .9 });
   if (hit('acct', { x: 4, y: y0, w: 140, h: 150 }, o.layer ?? 0).click) openModal(NET.mode === 'fire' && FB.user ? accountModal() : charInfoModal());
-  drawHead(S.char, 4 + 74 * .9, y0 + 82 * .9, 66 * .9);
+  if (hk) img(hk, 4 + 8 * .9, y0 + 0 * .9, { s: .9 }); else drawHead(S.char, 4 + 74 * .9, y0 + 82 * .9, 66 * .9);   // 釣魚畫面：頭像在框內 (8, 0)
   // level arc + ball
   const lv = LV(), e0 = epForLv(lv), e1 = epForLv(lv + 1), prog = clamp((S.ep - e0) / Math.max(1, e1 - e0), 0, 1);
   // the LV track is a quarter ring centred on the portrait circle (measured from the original art: ring centre
   // (82, 81.5) in the panel, track centre (94, 8.5) in the LV piece, fill offset (46, 0) on the track)
-  const hs = .9, ccx = 4 + 82 * hs, ccy = y0 + 81.5 * hs, lvx = ccx - 94 * hs, lvy = ccy - 8.5 * hs;
+  const hs = .9, ccx = 4 + (newFrame ? 85.5 : 82) * hs, ccy = y0 + (newFrame ? 84.5 : 81.5) * hs, lvx = ccx - 94 * hs, lvy = ccy - 8.5 * hs;
   ui('top-UI/girl-head-LV', lvx, lvy, { s: hs });
   const a0 = Math.PI * 120 / 180, a1 = a0 - prog * Math.PI * 126 / 180;   // fills from the ball end up to the top
   ctx.save(); ctx.beginPath(); ctx.moveTo(ccx, ccy); ctx.arc(ccx, ccy, 140, a1, a0); ctx.closePath(); ctx.clip();
@@ -1663,7 +1664,7 @@ const charSelectScene = {
     this.busy = true;
     S.char = this.sel; S.charPicked = true; S.charPickedAt = Date.now(); S.charV = 2; save();
     NET.lastJson = ''; try { NET.saveProfile(); } catch (e) {}
-    ensure(charAssets(S.char).concat(catchAssets(S.char)));
+    ensure(charAssets(S.char).concat(catchAssets(S.char), headAssets(S.char)));
     go(lobbyScene);
   },
 };
@@ -2039,10 +2040,11 @@ const lobbyScene = {
 // lobby top bar, laid out on the 1920x1080 design sheet (draw inside the centred UI view)
 function hudLobby() {
   // portrait + name plate: the ring centre sits at (680, 95)
-  const px0 = 680 - 82, py0 = 95 - 81.5;
-  ui('top-UI/girl-head-panel', px0, py0, { s: 1 });
+  const newFrame = !!A.tex['img:head-panel'], hk = headArtReady(S.char);
+  const px0 = 680 - (newFrame ? 85.5 : 82), py0 = 95 - (newFrame ? 84.5 : 81.5);
+  if (newFrame) img('head-panel', px0, py0); else ui('top-UI/girl-head-panel', px0, py0, { s: 1 });
   if (hit('acct', { x: px0, y: py0, w: 160, h: 165 }).click) openModal(NET.mode === 'fire' && FB.user ? accountModal() : charInfoModal());
-  drawHead(S.char, px0 + 74, py0 + 82, 66);
+  if (hk) img(hk, px0 + 13, py0 + 27); else drawHead(S.char, px0 + 74, py0 + 82, 66);
   const lv = LV(), e0 = epForLv(lv), e1 = epForLv(lv + 1), prog = clamp((S.ep - e0) / Math.max(1, e1 - e0), 0, 1);
   const ccx = 680, ccy = 95, lvx = ccx - 94, lvy = ccy - 8.5;
   ui('top-UI/girl-head-LV', lvx, lvy, { s: 1 });
@@ -2341,6 +2343,12 @@ function drawBentRod(R, s, x, feet, k, B) {
   });
   return tip;
 }
+// 官方 2026-12-26 heads.rar: each new character's round avatar (the hat stands out of the ring) and the lobby frame.
+// Placed by the image's top-left corner inside its frame: lobby frame (13, 27); fishing / fighting frame (8, 0).
+const HEAD_ART = { johnson: 'head-johnson', giloria: 'head-giloria', anthony: 'head-anthony', ruolan: 'head-ruolan', kaori: 'head-kaori' };
+function headArtKey(c) { const k = HEAD_ART[charId(c)]; return k && A.man.img[k] ? k : null; }
+function headArtReady(c) { const k = headArtKey(c); return k && A.tex['img:' + k] ? k : null; }
+function headAssets(c) { const k = headArtKey(c); return (k ? ['img:' + k] : []).concat(A.man.img['head-panel'] ? ['img:head-panel'] : []); }
 // portrait in a circle (HUD)
 function drawHead(c, x, y, r) {
   const id = charId(c), key = 'select/head-' + id;
@@ -4330,7 +4338,8 @@ const pond = {
     const F = this.fish;
     // left: angler
     ui('fighting-top-UI/head-base-UI', 6, 8, { s: .95 });
-    drawHead(S.char, 64, 66, 52);
+    const hk = headArtReady(S.char);
+    if (hk) img(hk, 6 + 8 * .95, 8 + 0 * .95, { s: .95 }); else drawHead(S.char, 64, 66, 52);   // 搏魚畫面：頭像在框內 (8, 0)
     const T = this.line.Td;
     const warn = T > .82;
     // (官方畫面：兩條細條在 y 80、粗條在 y 96，閃電和愛心在靠中間的那一頭)
@@ -5522,7 +5531,7 @@ function frameStep(now) {
 }
 
 /* ---------------- boot ---------------- */
-const BUILD = '6add25edf1';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
+const BUILD = '044309c219';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
 (async function boot() {
   // a browser may keep an old copy of this page for a few minutes after an update: if the live build differs,
   // reload once from a fresh address so the newest version is what runs
@@ -5542,7 +5551,7 @@ const BUILD = '6add25edf1';   // stamped at deploy (tools/stamp_build.py); versi
   bootEl.hidden = true;
   scene = titleScene; titleScene.enter();
   requestAnimationFrame(t => { last = t; loop(t); });
-  const first = ['img:lobby-map2', 'img:lobby-topbg', 'img:lobby2-cloud1', 'img:lobby2-cloud2', 'img:lobby2-cloud3', 'img:lobby2-locky', 'img:lobby2-lightwheel', 'anim:bird', 'anim:missionfx', ...A.man.atlas.map((_, i) => 'atlas:' + i), 'img:pond1-bg-water', 'img:pond1-bg-top', 'img:pond1-wood-grass', 'img:girl-idle', 'img:girl-fight', 'img:girl-shadow', ...charAssets(S.char), 'img:boy-head', 'img:select-bg'];
+  const first = ['img:lobby-map2', 'img:lobby-topbg', 'img:lobby2-cloud1', 'img:lobby2-cloud2', 'img:lobby2-cloud3', 'img:lobby2-locky', 'img:lobby2-lightwheel', 'anim:bird', 'anim:missionfx', ...A.man.atlas.map((_, i) => 'atlas:' + i), 'img:pond1-bg-water', 'img:pond1-bg-top', 'img:pond1-wood-grass', 'img:girl-idle', 'img:girl-fight', 'img:girl-shadow', ...charAssets(S.char), ...headAssets(S.char), 'img:boy-head', 'img:select-bg'];
   await ensureProgress(first, v => titleScene.p = v);
   try { await document.fonts.ready; } catch (e) {}
   titleScene.ready = true;
