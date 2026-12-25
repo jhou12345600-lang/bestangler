@@ -26,7 +26,7 @@ with sync_playwright() as p:
     pg.goto(URL); pg.wait_for_function('typeof titleScene !== "undefined" && titleScene.ready', timeout=180000)
     box = ev("(()=>{const r=stage.getBoundingClientRect();return [r.left,r.top,r.width,r.height]})()")
     def tap(x, y): lw, lh = ev('[LW,LH]'); pg.mouse.click(box[0] + x * box[2] / lw, box[1] + y * box[3] / lh)
-    tap(ev('LW') / 2, 900); pg.wait_for_function('scene === charSelectScene && fade === 0', timeout=60000); pg.wait_for_timeout(1200)
+    tap(ev('PX') + 233, 1000); pg.wait_for_function('scene === charSelectScene && fade === 0', timeout=60000); pg.wait_for_timeout(1200)
     px = ev('PX'); c = ev(f"SEL_CARDS.find(c=>c.id==='{PICKCARD}')"); sz = ev(f"uiSize('select/character-{c['n']}')")
     tap(px + c['x'] + sz['w'] / 2, c['y'] + sz['h'] / 2); pg.wait_for_timeout(900); res['selected'] = ev('charSelectScene.sel')
     pg.screenshot(path=f'{RD}/s0_select.jpg', type='jpeg', quality=85)
