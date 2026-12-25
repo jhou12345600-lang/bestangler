@@ -4324,9 +4324,15 @@ const pond = {
   drawFightTop() {
     const F = this.fish;
     // left: angler
-    ui('fighting-top-UI/head-base-UI', 6, 8, { s: .95 });
     const hk = headArtReady(S.char);
-    if (hk) img(hk, 6 + 8 * .95, 8 + 0 * .95, { s: .95 }); else drawHead(S.char, 64, 66, 52);   // 搏魚畫面：頭像在框內 (8, 0)
+    if (A.tex['img:head-panel']) {   // 搏魚畫面：和釣魚畫面同一個大廳頭像框（同位置、同大小），頭像在框內 (8, 0)，名牌上是玩家名字
+      img('head-panel', 4, 10, { s: .9 });
+      if (hk) img(hk, 4 + 8 * .9, 10 + 0 * .9, { s: .9 }); else drawHead(S.char, 4 + 74 * .9, 10 + 82 * .9, 66 * .9);
+      text(S.name, 160, 10 + 32, { size: 26, weight: 900, stroke: '#0b2f4a', color: '#fff', maxW: 170 });
+    } else {
+      ui('fighting-top-UI/head-base-UI', 6, 8, { s: .95 });
+      if (hk) img(hk, 6 + 8 * .95, 8 + 0 * .95, { s: .95 }); else drawHead(S.char, 64, 66, 52);
+    }
     const T = this.line.Td;
     const warn = T > .82;
     // (官方畫面：兩條細條在 y 80、粗條在 y 96，閃電和愛心在靠中間的那一頭)
