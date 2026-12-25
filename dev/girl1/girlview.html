@@ -1,0 +1,28 @@
+<!doctype html><html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script></head>
+<body style="margin:0;background:#556"><canvas id="c"></canvas>
+<script type="module">
+import * as THREE from 'three';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+window.THREE=THREE;
+const canvas=document.getElementById('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:!location.search.includes('id'),preserveDrawingBuffer:true,alpha:true});
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene(); scene.add(new THREE.HemisphereLight(0xffffff,0x445566,1.2)); const d=new THREE.DirectionalLight(0xffffff,2); d.position.set(2,4,5); scene.add(d);
+window.G={};
+window.load=async(url,tex,uvbin)=>{ const m=await new FBXLoader().loadAsync(url); G.m=m; scene.add(m);
+  const t=await new THREE.TextureLoader().loadAsync(tex); t.colorSpace=THREE.SRGBColorSpace; t.flipY=true; t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping; t.anisotropy=8;
+  const info={meshes:[],bones:[],anims:m.animations.map(a=>[a.name,a.duration,a.tracks.length])};
+  m.traverse(o=>{ if(o.isMesh){ info.meshes.push([o.name,o.type,o.geometry.attributes.position.count,(Array.isArray(o.material)?o.material.map(x=>x.name):[o.material.name])]); o.material=new THREE.MeshStandardMaterial({map:t,roughness:.7,side:THREE.DoubleSide,alphaTest:.3}); o.frustumCulled=false;}
+    if(o.isBone) info.bones.push(o.name); });
+  if(uvbin){ const buf=await (await fetch(uvbin)).arrayBuffer(); const a=new Float32Array(buf); m.traverse(o=>{ if(o.isMesh) o.geometry.setAttribute('uv',new THREE.BufferAttribute(a,2)); }); }
+  const box=new THREE.Box3().setFromObject(m); info.box=[box.min.toArray(),box.max.toArray()]; return info; };
+window.idmode=async()=>{ const a=new Float32Array(await (await fetch('girl/polyid.bin')).arrayBuffer()); const col=new Float32Array(a.length*3); for(let i=0;i<a.length;i++){const v=a[i]+1; col[i*3]=(v%256)/255; col[i*3+1]=Math.floor(v/256)/255; col[i*3+2]=0;} G.m.traverse(o=>{ if(o.isMesh){ o.geometry.setAttribute('color',new THREE.BufferAttribute(col,3)); o.material=new THREE.MeshBasicMaterial({vertexColors:true}); }}); renderer.outputColorSpace=THREE.LinearSRGBColorSpace; renderer.setClearColor(0x000000,1); renderer.toneMapping=THREE.NoToneMapping; };
+window.shot=(w,h,az,anim,t,zoom,ty)=>{ renderer.setSize(w,h,false);
+  if(anim!=null && G.m.animations[anim]){ G.mix=G.mix||new THREE.AnimationMixer(G.m); G.mix.stopAllAction(); const a=G.mix.clipAction(G.m.animations[anim]); a.play(); G.mix.setTime(t||0);} 
+  G.m.updateMatrixWorld(true);
+  const box=new THREE.Box3().setFromObject(G.m,true); const c=box.getCenter(new THREE.Vector3()), s=box.getSize(new THREE.Vector3());
+  const cam=new THREE.PerspectiveCamera(25,w/h,1,1e5); const r=Math.max(s.x,s.y,s.z)*2.6/(zoom||1); if(ty!=null) c.y=box.min.y+s.y*ty;
+  cam.position.set(c.x+Math.sin(az)*r,c.y,c.z+Math.cos(az)*r); cam.lookAt(c); renderer.render(scene,cam); return canvas.toDataURL(location.search.includes('id')?'image/png':'image/jpeg',.9); };
+window.ready=true;
+</script></body></html>

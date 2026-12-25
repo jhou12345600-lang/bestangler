@@ -116,6 +116,8 @@ CHARS = {
 
 CHARS_OUTFIT = CHARS          # the previous (rebuilt-from-Rocketbox) versions
 CHARS = dict(CHARS_GLB)
+# 2026-12-25 girl1.rar: the original game's girl angler model (re-rigged on Bip01 by retarget.html) for every female character
+CHARS['girl3d'] = {'model': 'glb/girl3d.glb', 'glbScale': 100, 'drop': GLB_DROP, 'steps': []}
 
 def tex_url(cid, p): return p if p.startswith('c7/') or p.startswith('rb/') else p
 

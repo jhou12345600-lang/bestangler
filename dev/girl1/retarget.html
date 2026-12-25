@@ -1,0 +1,161 @@
+<!doctype html><html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script></head><body>
+<script type="module">
+// girl1.fbx (the original game's girl angler, own 49-joint rig) -> a GLB on the Rocketbox Bip01 rig used by the render pipeline.
+// The girl is posed into the Bip01 rest pose (limb directions + palm / foot orientation), baked, and bound to a Bip01 skeleton that
+// keeps the Bip01 rest orientations (so every pipeline pose, given in Bip01 local euler angles, means the same motion) but the girl's
+// own bone lengths. Her skin weights are carried over joint by joint.
+import * as THREE from 'three';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+window.THREE = THREE;
+const V = () => new THREE.Vector3();
+// girl joint -> Bip01 bone (sides by where the joint actually is: the girl's "_r" arm/leg joints sit on her left)
+const MAP = {
+  joint1: 'Pelvis', joint2: 'Spine', joint3: 'Spine1', joint4: 'Spine2', neck: 'Neck', head: 'Head', joint49: 'Head',
+  joint17: 'L_Clavicle', hand_r: 'L_UpperArm', joint19: 'L_Forearm', plam_r: 'L_Hand',
+  joint25: 'L_Finger0', joint26: 'L_Finger01', joint27: 'L_Finger02', joint28: 'L_Finger02',
+  joint29: 'L_Finger1', joint30: 'L_Finger11', joint31: 'L_Finger12', joint32: 'L_Finger12',
+  joint33: 'L_Finger3', joint34: 'L_Finger31', joint35: 'L_Finger32', joint36: 'L_Finger32',
+  joint21: 'R_Clavicle', hand_l: 'R_UpperArm', joint23: 'R_Forearm', plam_l: 'R_Hand',
+  joint37: 'R_Finger0', joint38: 'R_Finger01', joint39: 'R_Finger02', joint40: 'R_Finger02',
+  joint41: 'R_Finger1', joint42: 'R_Finger11', joint43: 'R_Finger12', joint44: 'R_Finger12',
+  joint45: 'R_Finger3', joint46: 'R_Finger31', joint47: 'R_Finger32', joint48: 'R_Finger32',
+  foot_r: 'L_Thigh', joint9: 'L_Calf', joint10: 'L_Foot', joint11: 'L_Toe0', joint16: 'L_Toe0',
+  foot_l: 'R_Thigh', joint12: 'R_Calf', joint13: 'R_Foot', joint14: 'R_Toe0', joint15: 'R_Toe0',
+};
+// which girl joint is the "end" of each aligned bone (girl child) and the matching Bip child
+const AIM = [
+  ['joint1', 'joint3', 'Pelvis', 'Spine1'],
+  ['joint2', 'joint3', 'Spine', 'Spine1'], ['joint3', 'joint4', 'Spine1', 'Spine2'], ['joint4', 'neck', 'Spine2', 'Neck'],
+  ['neck', 'head', 'Neck', 'Head'],
+  ['joint17', 'hand_r', 'L_Clavicle', 'L_UpperArm'], ['hand_r', 'joint19', 'L_UpperArm', 'L_Forearm'], ['joint19', 'plam_r', 'L_Forearm', 'L_Hand'],
+  ['plam_r', ['joint29', 'joint33'], 'L_Hand', ['L_Finger1', 'L_Finger3'], { palm: ['joint29', 'joint33', 'L_Finger1', 'L_Finger3'] }],
+  ['joint25', 'joint26', 'L_Finger0', 'L_Finger01'], ['joint26', 'joint27', 'L_Finger01', 'L_Finger02'],
+  ['joint29', 'joint30', 'L_Finger1', 'L_Finger11'], ['joint30', 'joint31', 'L_Finger11', 'L_Finger12'],
+  ['joint33', 'joint34', 'L_Finger3', 'L_Finger31'], ['joint34', 'joint35', 'L_Finger31', 'L_Finger32'],
+  ['joint21', 'hand_l', 'R_Clavicle', 'R_UpperArm'], ['hand_l', 'joint23', 'R_UpperArm', 'R_Forearm'], ['joint23', 'plam_l', 'R_Forearm', 'R_Hand'],
+  ['plam_l', ['joint41', 'joint45'], 'R_Hand', ['R_Finger1', 'R_Finger3'], { palm: ['joint41', 'joint45', 'R_Finger1', 'R_Finger3'] }],
+  ['joint37', 'joint38', 'R_Finger0', 'R_Finger01'], ['joint38', 'joint39', 'R_Finger01', 'R_Finger02'],
+  ['joint41', 'joint42', 'R_Finger1', 'R_Finger11'], ['joint42', 'joint43', 'R_Finger11', 'R_Finger12'],
+  ['joint45', 'joint46', 'R_Finger3', 'R_Finger31'], ['joint46', 'joint47', 'R_Finger31', 'R_Finger32'],
+  ['foot_r', 'joint9', 'L_Thigh', 'L_Calf'], ['joint9', 'joint10', 'L_Calf', 'L_Foot'], ['joint10', 'joint11', 'L_Foot', 'L_Toe0', { up: true }],
+  ['foot_l', 'joint12', 'R_Thigh', 'R_Calf'], ['joint12', 'joint13', 'R_Calf', 'R_Foot'], ['joint13', 'joint14', 'R_Foot', 'R_Toe0', { up: true }],
+];
+window.R = {};
+function rotWorld(b, q) { const pq = new THREE.Quaternion(); b.parent.getWorldQuaternion(pq); const inv = pq.clone().invert();
+  b.quaternion.premultiply(inv.multiply(q).multiply(pq)); b.updateMatrixWorld(true); }
+const wp = o => o.getWorldPosition(V());
+window.run = async (opt) => {
+  const gl = await new GLTFLoader().loadAsync('glb/giloria.glb'); const bip = gl.scene; bip.updateMatrixWorld(true);
+  const B = {}; bip.traverse(o => { if (o.isBone) B[o.name.replace(/^Bip01[ _]/, '')] = o; });
+  const bbB = new THREE.Box3(); bip.traverse(o => { if (o.isMesh && /^(Mesh(_\d)?|Scalp__hairstyle)$/.test(o.name)) bbB.expandByObject(o); });
+  const g = await new FBXLoader().loadAsync('girl/girl1.fbx'); g.updateMatrixWorld(true);
+  let sk = null; g.traverse(o => { if (o.isSkinnedMesh) sk = o; });
+  const uv = new Float32Array(await (await fetch(opt.uv)).arrayBuffer()); sk.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  const J = {}; sk.skeleton.bones.forEach(b => J[b.name] = b);
+  const bipPos = n => wp(B[n]);
+  const mid = (arr, f) => arr.reduce((a, n) => a.add(f(n)), V()).multiplyScalar(1 / arr.length);
+  // ---- pose the girl into the Bip01 rest pose, root first
+  const log = [];
+  for (const a of AIM) {
+    const [gj, gc, bb, bc, ex] = a; const jb = J[gj];
+    const gp = wp(jb), gcp = Array.isArray(gc) ? mid(gc, n => wp(J[n])) : wp(J[gc]);
+    const bp = bipPos(bb), bcp = Array.isArray(bc) ? mid(bc, n => bipPos(n)) : bipPos(bc);
+    const d0 = gcp.clone().sub(gp).normalize(), d1 = bcp.clone().sub(bp).normalize();
+    let q = new THREE.Quaternion().setFromUnitVectors(d0, d1);
+    if (ex && ex.palm) {   // second axis: the palm direction (index -> little finger) so the fingers curl the right way
+      const s0 = wp(J[ex.palm[1]]).sub(wp(J[ex.palm[0]])).applyQuaternion(q), s1 = bipPos(ex.palm[3]).sub(bipPos(ex.palm[2]));
+      const proj = (v) => v.clone().sub(d1.clone().multiplyScalar(v.dot(d1))).normalize();
+      const p0 = proj(s0), p1 = proj(s1); const ang = Math.atan2(p0.clone().cross(p1).dot(d1), p0.dot(p1));
+      q = new THREE.Quaternion().setFromAxisAngle(d1, ang).multiply(q);
+    }
+    if (ex && ex.up) {     // feet: keep the sole flat (the girl's foot up axis -> world up, projected)
+      const up0 = new THREE.Vector3(0, 1, 0).applyQuaternion(jb.getWorldQuaternion(new THREE.Quaternion())).applyQuaternion(q);
+      const proj = (v) => v.clone().sub(d1.clone().multiply(new THREE.Vector3(1, 1, 1)).multiplyScalar(v.dot(d1))).normalize();
+      const p0 = proj(up0), p1 = proj(new THREE.Vector3(0, 1, 0)); const ang = Math.atan2(p0.clone().cross(p1).dot(d1), p0.dot(p1));
+      if (Math.abs(ang) < 1.2) q = new THREE.Quaternion().setFromAxisAngle(d1, ang).multiply(q);
+    }
+    rotWorld(jb, q);
+    log.push([gj, +(d0.angleTo(d1) * 180 / Math.PI).toFixed(1)]);
+  }
+  g.updateMatrixWorld(true);
+  // ---- bake the posed mesh (world space)
+  const geo = sk.geometry, n = geo.attributes.position.count, P = new Float32Array(n * 3), v = V();
+  for (let i = 0; i < n; i++) { v.fromBufferAttribute(geo.attributes.position, i); sk.applyBoneTransform(i, v); v.applyMatrix4(sk.matrixWorld); P.set([v.x, v.y, v.z], i * 3); }
+  // scale to Gloria's height (top of the hair), feet on the ground, centred
+  let ymin = 1e9, ymax = -1e9, xs = 0, zs = 0; for (let i = 0; i < n; i++) { ymin = Math.min(ymin, P[i*3+1]); ymax = Math.max(ymax, P[i*3+1]); }
+  const targetH = opt.height || (bbB.max.y - bbB.min.y);
+  const S = targetH / (ymax - ymin);
+  const pel = wp(J.joint1);
+  const T = new THREE.Vector3(-pel.x, -ymin, -pel.z);
+  const xf = p => p.clone().add(T).multiplyScalar(S);
+  for (let i = 0; i < n; i++) { const p = xf(new THREE.Vector3(P[i*3], P[i*3+1], P[i*3+2])); P.set([p.x, p.y, p.z], i * 3); }
+  // ---- Bip01 skeleton with the girl's joint positions and the Bip01 rest orientations
+  const gpos = {}; for (const [gj, bn] of Object.entries(MAP)) if (!gpos[bn] && !/joint(28|32|36|40|44|48|49|15|16)$/.test(gj)) gpos[bn] = xf(wp(J[gj]));
+  const order = []; B.Pelvis.traverse(o => { if (o.isBone && /^Bip01/.test(o.name)) order.push(o); });
+  const keep = order.filter(o => { const k = o.name.replace(/^Bip01[ _]/, ''); return /^(Pelvis|Spine\d?|Neck|Head|[LR]_(Clavicle|UpperArm|Forearm|Hand|Finger\d+|Thigh|Calf|Foot|Toe0))$/.test(k); });
+  const NB = {}, worldPos = {}, worldQ = {};
+  for (const o of keep) {
+    const k = o.name.replace(/^Bip01[ _]/, '');
+    worldQ[k] = o.getWorldQuaternion(new THREE.Quaternion());
+    if (gpos[k]) worldPos[k] = gpos[k];
+    else {   // bones the girl lacks (middle / ring finger): place them like Gloria's, relative to the nearest mapped parent, scaled
+      let par = o.parent; while (par && !gpos[par.name.replace(/^Bip01[ _]/, '')] && !worldPos[par.name.replace(/^Bip01[ _]/, '')]) par = par.parent;
+      const pk = par.name.replace(/^Bip01[ _]/, ''); const off = wp(o).sub(wp(par));
+      const sc = (k.startsWith('L_Finger') || k.startsWith('R_Finger')) ? (gpos[k[0] + '_Hand'].distanceTo(gpos[k[0] + '_Finger1']) / bipPos(k[0] + '_Hand').distanceTo(bipPos(k[0] + '_Finger1'))) : S * 1;
+      worldPos[k] = (worldPos[pk] || gpos[pk]).clone().add(off.multiplyScalar(sc));
+    }
+  }
+  const root = new THREE.Group(); root.name = 'Armature';
+  for (const o of keep) {
+    const k = o.name.replace(/^Bip01[ _]/, ''); const b = new THREE.Bone(); b.name = o.name; NB[k] = b;
+    let par = o.parent; while (par && !keep.includes(par)) par = par.parent;
+    const pk = par ? par.name.replace(/^Bip01[ _]/, '') : null;
+    const pW = pk ? new THREE.Matrix4().compose(worldPos[pk], worldQ[pk], new THREE.Vector3(1, 1, 1)) : new THREE.Matrix4();
+    const W = new THREE.Matrix4().compose(worldPos[k], worldQ[k], new THREE.Vector3(1, 1, 1));
+    const L = pW.clone().invert().multiply(W); L.decompose(b.position, b.quaternion, b.scale);
+    (pk ? NB[pk] : root).add(b);
+  }
+  root.updateMatrixWorld(true);
+  // ---- skin weights joint by joint
+  const names = Object.keys(NB), idxOf = {}; names.forEach((k, i) => idxOf[k] = i);
+  const gb = sk.skeleton.bones.map(b => b.name), SI = geo.attributes.skinIndex, SW = geo.attributes.skinWeight;
+  const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4); let unmapped = 0;
+  for (let i = 0; i < n; i++) {
+    const m = new Map();
+    for (let j = 0; j < 4; j++) { const w = SW.getComponent(i, j); if (w <= 0) continue; const bn = MAP[gb[SI.getComponent(i, j)]]; if (!bn) { unmapped++; continue; } m.set(idxOf[bn], (m.get(idxOf[bn]) || 0) + w); }
+    const arr = [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4); const tot = arr.reduce((s, x) => s + x[1], 0) || 1;
+    arr.forEach((x, j) => { si[i*4+j] = x[0]; sw[i*4+j] = x[1] / tot; });
+  }
+  const NG = new THREE.BufferGeometry();
+  NG.setAttribute('position', new THREE.BufferAttribute(P, 3)); NG.setAttribute('uv', geo.attributes.uv.clone());
+  NG.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); NG.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+  // smooth normals over the welded surface (the fbx normals were for the old pose)
+  NG.computeVertexNormals();
+  { const N = NG.attributes.normal, acc = new Map(), key = i => Math.round(P[i*3]*1e4) + ',' + Math.round(P[i*3+1]*1e4) + ',' + Math.round(P[i*3+2]*1e4);
+    for (let i = 0; i < n; i++) { const k = key(i), s = acc.get(k) || [0, 0, 0]; s[0] += N.getX(i); s[1] += N.getY(i); s[2] += N.getZ(i); acc.set(k, s); }
+    for (let i = 0; i < n; i++) { const s = acc.get(key(i)); const f = [N.getX(i), N.getY(i), N.getZ(i)]; const d = s[0]*f[0] + s[1]*f[1] + s[2]*f[2]; const u = d > 0 ? s : f; const l = Math.hypot(...u) || 1; N.setXYZ(i, u[0]/l, u[1]/l, u[2]/l); } }
+  NG.computeTangents?.();
+  const tl = new THREE.TextureLoader();
+  const ld = async (p, srgb) => { const t = await tl.loadAsync(p); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; };
+  // glTF textures are not flipped: flip the v coordinates instead
+  { const U = NG.attributes.uv; for (let i = 0; i < U.count; i++) U.setY(i, 1 - U.getY(i)); }
+  const mat = new THREE.MeshStandardMaterial({ name: 'girl1_body', map: await ld(opt.tex, 1), normalMap: await ld(opt.nrm, 0), roughnessMap: await ld(opt.mr, 0), metalnessMap: null, roughness: 1, metalness: 0, side: THREE.DoubleSide });
+  mat.normalScale = new THREE.Vector2(.6, .6);
+  mat.roughnessMap.flipY = false;
+  const mesh = new THREE.SkinnedMesh(NG, mat); mesh.name = 'Girl1_Body';
+  root.add(mesh);
+  const bones = names.map(k => NB[k]);
+  const skel = new THREE.Skeleton(bones); mesh.bind(skel, new THREE.Matrix4());
+  R.scene = new THREE.Scene(); R.scene.add(root);
+  R.info = { S, targetH, unmapped, bones: names.length, log, tris: n / 3 };
+  // export
+  const ab = await new Promise((res, rej) => new GLTFExporter().parse(R.scene, res, rej, { binary: true }));
+  const u8 = new Uint8Array(ab); let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768));
+  R.b64 = btoa(s);
+  return R.info;
+};
+window.ready = true;
+</script></body></html>

@@ -2114,8 +2114,13 @@ const CHAR_IDS = Object.keys(CHARS);
 // any stored / received value → a character id (older clients send b / g)
 function charId(c) { return CHARS[c] ? c : c === 'b' ? 'boy' : 'girl'; }
 // the asset prefix of a character: girl (original art), boy (the first rendered male) or the character's own id
+// 2026-12-25 girl1.rar: every female character (女主角、格羅麗亞、張若蘭、藤原香織) is drawn with the original game's girl angler
+// 3D model (one shared sprite set, girl3d); without that set each falls back to her own art as before
+const FEMALE = new Set(['girl', 'giloria', 'ruolan', 'kaori']);
+const girl3d = () => !!(A.man && A.man.meta.chars && A.man.meta.chars.girl3d);
 function charKey(c) {
   const id = charId(c);
+  if (FEMALE.has(id) && girl3d()) return 'girl3d';
   if (id === 'girl') return 'girl';
   if (id === 'boy') return A.man.meta.boy ? 'boy' : 'girl';
   return A.man.meta.chars && A.man.meta.chars[id] ? id : (A.man.meta.boy ? 'boy' : 'girl');
@@ -2317,7 +2322,8 @@ function drawBentRod(R, s, x, feet, k, B) {
 function drawHead(c, x, y, r) {
   const id = charId(c), key = 'select/head-' + id;
   ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
-  if (A.man.ui[key] && A.tex['atlas:' + A.man.ui[key].a]) { ctx.fillStyle = '#2b4a3a'; ctx.fillRect(x - r, y - r, r * 2, r * 2); ui(key, x, y, { ax: .5, ay: .5, s: r * 2 / 124 * 1.04 }); }
+  if (FEMALE.has(id) && girl3d() && A.tex['img:girl3d-head']) { ctx.fillStyle = '#8fc6d8'; ctx.fillRect(x - r, y - r, r * 2, r * 2); img('girl3d-head', x, y + r * .08, { w: r * 2.15, h: r * 2.15 * 260 / 230, ax: .5, ay: .45 }); }
+  else if (A.man.ui[key] && A.tex['atlas:' + A.man.ui[key].a]) { ctx.fillStyle = '#2b4a3a'; ctx.fillRect(x - r, y - r, r * 2, r * 2); ui(key, x, y, { ax: .5, ay: .5, s: r * 2 / 124 * 1.04 }); }
   else if (id === 'boy' && A.tex['img:boy-head']) { ctx.fillStyle = '#8fc6d8'; ctx.fillRect(x - r, y - r, r * 2, r * 2); img('boy-head', x, y + r * .08, { w: r * 2.15, h: r * 2.15 * 260 / 230, ax: .5, ay: .45 }); }
   else ui('fighting-top-UI/my-UI-head', x, y + r * .1, { ax: .5, ay: .5, s: r / 59 });
   ctx.restore();
@@ -5443,7 +5449,7 @@ const BUILD = '__BUILD__';   // stamped at deploy (tools/stamp_build.py); versio
   bootEl.hidden = true;
   scene = titleScene; titleScene.enter();
   requestAnimationFrame(t => { last = t; loop(t); });
-  const first = ['img:lobby-map2', 'img:lobby-topbg', 'img:lobby2-cloud1', 'img:lobby2-cloud2', 'img:lobby2-cloud3', 'img:lobby2-locky', 'img:lobby2-lightwheel', 'anim:bird', 'anim:missionfx', ...A.man.atlas.map((_, i) => 'atlas:' + i), 'img:pond1-bg-water', 'img:pond1-bg-top', 'img:pond1-wood-grass', 'img:girl-idle', 'img:girl-fight', 'img:girl-shadow', ...charAssets(S.char), 'img:boy-head', 'img:select-bg'];
+  const first = ['img:lobby-map2', 'img:lobby-topbg', 'img:lobby2-cloud1', 'img:lobby2-cloud2', 'img:lobby2-cloud3', 'img:lobby2-locky', 'img:lobby2-lightwheel', 'anim:bird', 'anim:missionfx', ...A.man.atlas.map((_, i) => 'atlas:' + i), 'img:pond1-bg-water', 'img:pond1-bg-top', 'img:pond1-wood-grass', 'img:girl-idle', 'img:girl-fight', 'img:girl-shadow', ...charAssets(S.char), 'img:boy-head', 'img:girl3d-head', 'img:select-bg'];
   await ensureProgress(first, v => titleScene.p = v);
   try { await document.fonts.ready; } catch (e) {}
   titleScene.ready = true;
