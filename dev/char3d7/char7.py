@@ -419,3 +419,8 @@ def preview(cid, out, poses=None):
 
 if __name__ == '__main__':
     if sys.argv[1] == 'prev': preview(sys.argv[2], sys.argv[3])
+
+# 2026-12-25 girl1.rar: the girls on the original game's girl angler body (girl1, re-rigged on Bip01), each dressed after her own
+# select card (女主角: the original art) — dress.html (hat / hair / belt / skirt from her GLB) + work/dress/paint.py, face.py
+for _c in ('giloria', 'ruolan', 'kaori', 'heroine'):
+    CHARS[_c] = {'model': f'glb/{_c}_g1.glb', 'glbScale': 100, 'drop': GLB_DROP, 'steps': []}

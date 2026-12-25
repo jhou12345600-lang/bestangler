@@ -1,0 +1,34 @@
+<!doctype html><html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script></head><body style="margin:0">
+<canvas id="c"></canvas>
+<script type="module">
+// front view of the girl1 head: a textured picture (to place landmarks) and, per pixel, the atlas uv it shows (to paint faces back)
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+window.THREE = THREE;
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+window.F = {};
+window.init = async (o) => {
+  const gl = await new GLTFLoader().loadAsync(o.glb); F.scene = new THREE.Scene(); F.scene.add(gl.scene); gl.scene.updateMatrixWorld(true);
+  gl.scene.traverse(x => { if (x.isSkinnedMesh && x.name !== 'Girl1_Body') x.visible = false; if (x.isSkinnedMesh && x.name === 'Girl1_Body') F.body = x; if (x.isBone && /Head$/.test(x.name)) F.head = x; });
+  const nuv = new Float32Array(await (await fetch(o.uv)).arrayBuffer()); F.body.geometry.setAttribute('uv', new THREE.BufferAttribute(nuv, 2));
+  if (o.move) { const mv = await (await fetch(o.move)).json(), P = F.body.geometry.attributes.position; for (const [k, p] of Object.entries(mv)) P.setXYZ(+k, p[0], p[1], p[2]); P.needsUpdate = true; F.body.geometry.computeVertexNormals(); }
+  const t = await new THREE.TextureLoader().loadAsync(o.tex); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace;
+  F.texMat = new THREE.MeshBasicMaterial({ map: t, side: THREE.DoubleSide });
+  const vs = `#include <common>\n#include <skinning_pars_vertex>\nvarying vec2 vUv; varying vec3 vN;\nvoid main(){ vUv = uv; vec3 objectNormal = normal;\n#include <skinbase_vertex>\n#include <skinnormal_vertex>\nvec3 transformed = position;\n#include <skinning_vertex>\n vN = normalize(normalMatrix * objectNormal); gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0); }`;
+  const mk = (ch) => new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: `varying vec2 vUv; varying vec3 vN; uniform int ch; void main(){ float u = ch == 0 ? vUv.x : (ch == 1 ? vUv.y : max(0.0, normalize(vN).z)); float q = floor(clamp(u, 0.0, 1.0) * 65535.0 + 0.5); gl_FragColor = vec4(floor(q / 256.0) / 255.0, mod(q, 256.0) / 255.0, 1.0, 1.0); }`, uniforms: { ch: { value: ch } }, side: THREE.FrontSide });
+  F.uvMat = [mk(0), mk(1), mk(2)];
+  F.scene.background = new THREE.Color(0, 0, 0);
+  return true; };
+window.shot = (w, h, width, mode) => {
+  renderer.setSize(w, h, false); renderer.outputColorSpace = mode === 'tex' ? THREE.SRGBColorSpace : THREE.LinearSRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping;
+  const hp = F.head.getWorldPosition(new THREE.Vector3());
+  const c = hp.clone().add(new THREE.Vector3(0, .085, 0)); const hh = width * h / w;
+  const cam = new THREE.OrthographicCamera(-width / 2, width / 2, hh / 2, -hh / 2, .01, 10); cam.position.set(c.x, c.y, c.z + 2); cam.lookAt(c);
+  F.cam = { c: c.toArray(), width, hh };
+  F.body.material = mode === 'tex' ? F.texMat : F.uvMat[mode];
+  renderer.render(F.scene, cam); return canvas.toDataURL('image/png'); };
+window.ready = true;
+</script></body></html>

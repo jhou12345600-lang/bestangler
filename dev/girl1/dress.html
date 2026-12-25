@@ -1,0 +1,122 @@
+<!doctype html><html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script></head><body>
+<script type="module">
+// Dress the girl1 body (glb/girl3d.glb, Bip01 rig) as one of the girls: her own painted texture on a clean atlas, and her hat /
+// hair / belt / pouch / skirt meshes taken from her character GLB (角色.zip), refitted from that body to the girl1 body bone by bone.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+window.THREE = THREE;
+const V = () => new THREE.Vector3();
+const bname = n => n.replace(/^Bip01[ _]/, '');
+window.R = {};
+async function tex(p, srgb) { const t = await new THREE.TextureLoader().loadAsync(p); t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; }
+window.dress = async (o) => {
+  const body = (await new GLTFLoader().loadAsync('glb/girl3d.glb')).scene; body.updateMatrixWorld(true);
+  let bm = null; body.traverse(x => { if (x.isSkinnedMesh) bm = x; });
+  const G = {}; body.traverse(x => { if (x.isBone) G[bname(x.name)] = x; });
+  // new atlas uvs, painted texture
+  const nuv = new Float32Array(await (await fetch(o.uv)).arrayBuffer());
+  let geo = bm.geometry; geo.setAttribute('uv', new THREE.BufferAttribute(nuv, 2));
+  if (o.move) {   // slim the leather jacket's puffed sleeves / shoulders down to the arm (the girls wear sleeveless tops)
+    const mv = await (await fetch(o.move)).json(), P = geo.attributes.position;
+    for (const [k, p] of Object.entries(mv)) P.setXYZ(+k, p[0], p[1], p[2]);
+    P.needsUpdate = true; geo.computeVertexNormals();
+    const n = P.count, N = geo.attributes.normal, acc = new Map(), key = i => Math.round(P.getX(i)*1e4) + ',' + Math.round(P.getY(i)*1e4) + ',' + Math.round(P.getZ(i)*1e4);
+    for (let i = 0; i < n; i++) { const k = key(i), s = acc.get(k) || [0, 0, 0]; s[0] += N.getX(i); s[1] += N.getY(i); s[2] += N.getZ(i); acc.set(k, s); }
+    for (let i = 0; i < n; i++) { const s = acc.get(key(i)); const f = [N.getX(i), N.getY(i), N.getZ(i)]; const d = s[0]*f[0] + s[1]*f[1] + s[2]*f[2]; const u = d > 0 ? s : f; const l = Math.hypot(...u) || 1; N.setXYZ(i, u[0]/l, u[1]/l, u[2]/l); }
+  }
+  if (o.drop && o.drop.length) {   // triangles to take away (the leather jacket's stand-up collar)
+    const drop = new Set(o.drop), keep = []; const n3 = geo.attributes.position.count / 3;
+    for (let t = 0; t < n3; t++) if (!drop.has(t)) keep.push(t);
+    const ng = new THREE.BufferGeometry();
+    for (const [k, a] of Object.entries(geo.attributes)) { const out = new a.array.constructor(keep.length * 3 * a.itemSize);
+      keep.forEach((t, j) => out.set(a.array.subarray(t * 3 * a.itemSize, (t + 1) * 3 * a.itemSize), j * 3 * a.itemSize)); ng.setAttribute(k, new THREE.BufferAttribute(out, a.itemSize, a.normalized)); }
+    bm.geometry = ng; geo = ng;
+  }
+  bm.material = new THREE.MeshStandardMaterial({ name: 'girl1_' + o.id, map: await tex(o.tex, 1), normalMap: o.nrm ? await tex(o.nrm, 0) : null, roughnessMap: o.mr ? await tex(o.mr, 0) : null, roughness: 1, metalness: 0, side: THREE.DoubleSide });
+  if (bm.material.normalMap) bm.material.normalScale = new THREE.Vector2(.55, .55);
+  // ---- accessories from the character GLB
+  const info = { moved: [] };
+  if (o.glb) {
+    const cs = (await new GLTFLoader().loadAsync(o.glb)).scene; cs.updateMatrixWorld(true);
+    const C = {}; cs.traverse(x => { if (x.isBone) C[bname(x.name)] = x; });
+    const re = new RegExp(o.take, 'i');
+    // head size: vertices mostly bound to the head, both bodies
+    const headBox = (meshes) => { const b = new THREE.Box3(), v = V();
+      for (const m of meshes) { const g = m.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, bones = m.skeleton.bones;
+        for (let i = 0; i < g.attributes.position.count; i++) { let w = 0; for (let j = 0; j < 4; j++) if (bname(bones[si.getComponent(i, j)].name) === 'Head') w += sw.getComponent(i, j);
+          if (w > .6) { v.fromBufferAttribute(g.attributes.position, i); try { m.applyBoneTransform(i, v); } catch (e) { throw new Error("headBox " + m.name + " v" + i + " si " + [0,1,2,3].map(j => si.getComponent(i, j)) + " sw " + [0,1,2,3].map(j => sw.getComponent(i, j)) + " nb " + bones.length); } v.applyMatrix4(m.matrixWorld); b.expandByPoint(v); } } }
+      return b; };
+    const cBody = []; cs.traverse(x => { if (x.isSkinnedMesh && /^Mesh(_\d)?$/.test(x.name)) cBody.push(x); });
+    const hb0 = headBox(cBody), hb1 = headBox([bm]);
+    const s0 = hb0.getSize(V()), s1 = hb1.getSize(V());
+    const headS = o.headScale || ((s1.x / s0.x + s1.z / s0.z) / 2);
+    info.headS = headS; info.headSizes = [s0.toArray(), s1.toArray()];
+    const rt = (b) => { const p = V(), q = new THREE.Quaternion(), s = V(); b.matrixWorld.decompose(p, q, s); return new THREE.Matrix4().compose(p, q, new THREE.Vector3(1, 1, 1)); };   // no scale: the GLB armature is in centimetres x 0.01
+    const Gw = {}, Cw = {}; for (const k in G) Gw[k] = rt(G[k]); for (const k in C) Cw[k] = rt(C[k]);
+    const gIdx = {}; bm.skeleton.bones.forEach((b, i) => gIdx[bname(b.name)] = i);
+    const parts = []; cs.traverse(x => { if (x.isSkinnedMesh && re.test(x.name)) parts.push(x); });
+    // ---- body fit for clothes / belts: landmark height map + torso cross-section scaling (the two rigs place the spine joints differently)
+    const yC = n => C[n].getWorldPosition(V()).y, yG = n => G[n].getWorldPosition(V()).y;
+    const LM = [[0, 0], [yC('L_Calf'), yG('L_Calf')], [yC('L_Thigh'), yG('L_Thigh')], [yC('L_UpperArm'), yG('L_UpperArm')], [yC('Neck'), yG('Neck')], [yC('Head'), yG('Head')], [3, 3 + yG('Head') - yC('Head')]];
+    const ymap = y => { for (let i = 0; i < LM.length - 1; i++) { const [a0, b0] = LM[i], [a1, b1] = LM[i + 1]; if (y <= a1 || i === LM.length - 2) return b0 + (y - a0) * (b1 - b0) / (a1 - a0); } };
+    const ARM = /Clavicle|UpperArm|Forearm|Hand|Finger/;
+    const prof = (meshes) => { const pts = new Map(), v = V();
+      for (const m of meshes) { const g = m.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, bones = m.skeleton.bones;
+        for (let i = 0; i < g.attributes.position.count; i++) { let wa = 0; for (let j = 0; j < 4; j++) if (ARM.test(bones[si.getComponent(i, j)].name)) wa += sw.getComponent(i, j);
+          if (wa > .3) continue; v.fromBufferAttribute(g.attributes.position, i); m.applyBoneTransform(i, v); v.applyMatrix4(m.matrixWorld);
+          const k = Math.round(v.y * 100); if (!pts.has(k)) pts.set(k, []); pts.get(k).push([v.x, v.z]); } }
+      const pct = (a, p) => a[Math.min(a.length - 1, Math.max(0, Math.round(p * (a.length - 1))))];
+      return (y) => { const k = Math.round(y * 100); let xs = [], zs = [];
+        for (let d = -3; d <= 3; d++) for (const q of (pts.get(k + d) || [])) { xs.push(q[0]); zs.push(q[1]); }
+        if (xs.length < 8) return null; xs.sort((a, b) => a - b); zs.sort((a, b) => a - b);
+        return [pct(xs, .03), pct(xs, .97), pct(zs, .03), pct(zs, .97)]; }; };
+    const PC = prof(cBody), PG = prof([bm]);
+    const fitPt = (v) => { const y2 = ymap(v.y), a = PC(v.y), b = PG(y2); if (!a || !b) return new THREE.Vector3(v.x, y2, v.z);
+      const cxa = (a[0] + a[1]) / 2, cza = (a[2] + a[3]) / 2, cxb = (b[0] + b[1]) / 2, czb = (b[2] + b[3]) / 2;
+      const cl = x => Math.min(1.35, Math.max(.8, x)); const sx = cl((b[1] - b[0]) / Math.max(a[1] - a[0], 1e-3)), sz = cl((b[3] - b[2]) / Math.max(a[3] - a[2], 1e-3));
+      return new THREE.Vector3(cxb + (v.x - cxa) * sx, y2, czb + (v.z - cza) * sz); };
+    info.landmarks = LM;
+    const headP = G.Head.getWorldPosition(V()), headC = C.Head.getWorldPosition(V());
+    const off = o.offsets || {};
+    for (const m of parts) {
+      const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); m.geometry = g; const n = g.attributes.position.count;
+      const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, bones = m.skeleton.bones;
+      const P = new Float32Array(n * 3), SI = new Uint16Array(n * 4), SW = new Float32Array(n * 4), v = V(), tmp = V();
+      const isHead = new RegExp(o.headish || 'hat|hair|scalp|temple|cap|visor|brim|crown|straw|band|patch|curl|ribbon|bow', 'i').test(m.name);
+      const mo = Object.entries(off).find(([k]) => new RegExp(k, 'i').test(m.name)); const ofs = mo ? mo[1] : null;
+      let unm = 0;
+      for (let i = 0; i < n; i++) {
+        v.fromBufferAttribute(g.attributes.position, i); m.applyBoneTransform(i, v); v.applyMatrix4(m.matrixWorld);
+        const acc = V(); let wt = 0;
+        for (let j = 0; j < 4; j++) { const w = sw.getComponent(i, j); if (w <= 0) continue; const bn = bname(bones[si.getComponent(i, j)].name);
+          if (!G[bn] || !C[bn]) { unm++; continue; }
+          tmp.copy(v).applyMatrix4(Cw[bn].clone().invert()).applyMatrix4(Gw[bn]); acc.addScaledVector(tmp, w); wt += w;
+          SI[i * 4 + j] = gIdx[bn]; SW[i * 4 + j] = w; }
+        if (wt > 0) acc.multiplyScalar(1 / wt); else acc.copy(v);
+        if (isHead) acc.sub(headP).multiplyScalar(headS).add(headP);
+        else if (o.fit !== false) acc.copy(fitPt(v));
+        if (ofs) { if (ofs.s) { const c = ofs.c ? new THREE.Vector3(...ofs.c) : headP; acc.sub(c).multiply(new THREE.Vector3(...ofs.s)).add(c); } if (ofs.t) acc.add(new THREE.Vector3(...ofs.t)); }
+        P.set([acc.x, acc.y, acc.z], i * 3);
+        let tw = SW[i*4] + SW[i*4+1] + SW[i*4+2] + SW[i*4+3]; if (tw > 0) for (let j = 0; j < 4; j++) SW[i*4+j] /= tw; else { SI[i*4] = gIdx.Head; SW[i*4] = 1; }
+      }
+      const ng = new THREE.BufferGeometry(); ng.setAttribute('position', new THREE.BufferAttribute(P, 3));
+      if (g.attributes.uv) ng.setAttribute('uv', g.attributes.uv.clone()); if (g.attributes.color) ng.setAttribute('color', g.attributes.color.clone());
+      ng.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); ng.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4)); ng.computeVertexNormals();
+      let mat = m.material.clone(); if (o.recolor && o.recolor[m.name]) mat.color = new THREE.Color(o.recolor[m.name]);
+      if (o.matColor) for (const [k, c] of Object.entries(o.matColor)) if (new RegExp(k, 'i').test(m.name)) mat.color = new THREE.Color(c);
+      const nm = new THREE.SkinnedMesh(ng, mat); nm.name = 'acc_' + m.name; bm.parent.add(nm); nm.bind(bm.skeleton, bm.bindMatrix.clone());
+      info.moved.push([m.name, n, unm]);
+    }
+  }
+  body.updateMatrixWorld(true);
+  R.scene = body; R.info = info;
+  if (o.export !== false) {
+    const ab = await new Promise((res, rej) => new GLTFExporter().parse(body, res, rej, { binary: true }));
+    const u8 = new Uint8Array(ab); let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); R.b64 = btoa(s);
+  }
+  return info;
+};
+window.ready = true;
+</script></body></html>

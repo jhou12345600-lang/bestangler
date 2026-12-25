@@ -29,7 +29,7 @@ const MAP = {
 const AIM = [
   ['joint1', 'joint3', 'Pelvis', 'Spine1'],
   ['joint2', 'joint3', 'Spine', 'Spine1'], ['joint3', 'joint4', 'Spine1', 'Spine2'], ['joint4', 'neck', 'Spine2', 'Neck'],
-  ['neck', 'head', 'Neck', 'Head'],
+  ['neck', 'head', 'Neck', 'Head'], ['head', 'joint49', 'Head', '@x'],
   ['joint17', 'hand_r', 'L_Clavicle', 'L_UpperArm'], ['hand_r', 'joint19', 'L_UpperArm', 'L_Forearm'], ['joint19', 'plam_r', 'L_Forearm', 'L_Hand'],
   ['plam_r', ['joint29', 'joint33'], 'L_Hand', ['L_Finger1', 'L_Finger3'], { palm: ['joint29', 'joint33', 'L_Finger1', 'L_Finger3'] }],
   ['joint25', 'joint26', 'L_Finger0', 'L_Finger01'], ['joint26', 'joint27', 'L_Finger01', 'L_Finger02'],
@@ -62,7 +62,7 @@ window.run = async (opt) => {
   for (const a of AIM) {
     const [gj, gc, bb, bc, ex] = a; const jb = J[gj];
     const gp = wp(jb), gcp = Array.isArray(gc) ? mid(gc, n => wp(J[n])) : wp(J[gc]);
-    const bp = bipPos(bb), bcp = Array.isArray(bc) ? mid(bc, n => bipPos(n)) : bipPos(bc);
+    const bp = bipPos(bb), bcp = bc === '@x' ? bp.clone().add(new THREE.Vector3(1, 0, 0).applyQuaternion(B[bb].getWorldQuaternion(new THREE.Quaternion()))) : Array.isArray(bc) ? mid(bc, n => bipPos(n)) : bipPos(bc);
     const d0 = gcp.clone().sub(gp).normalize(), d1 = bcp.clone().sub(bp).normalize();
     let q = new THREE.Quaternion().setFromUnitVectors(d0, d1);
     if (ex && ex.palm) {   // second axis: the palm direction (index -> little finger) so the fingers curl the right way
@@ -149,6 +149,7 @@ window.run = async (opt) => {
   root.add(mesh);
   const bones = names.map(k => NB[k]);
   const skel = new THREE.Skeleton(bones); mesh.bind(skel, new THREE.Matrix4());
+  R.dumpP = Array.from(P); R.dumpUV = Array.from(NG.attributes.uv.array); R.dumpN = Array.from(NG.attributes.normal.array); R.dumpSI = Array.from(si); R.dumpSW = Array.from(sw); R.dumpBones = names;
   R.scene = new THREE.Scene(); R.scene.add(root);
   R.info = { S, targetH, unmapped, bones: names.length, log, tris: n / 3 };
   // export

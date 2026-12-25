@@ -1,0 +1,1 @@
+{"uv": "girl/new_uv.bin", "drop": [], "move": "girl/deflate.json", "id": "kaori", "tex": "girl/kaori_tex.png", "nrm": "girl/kaori_n.png", "mr": "girl/kaori_mr.png", "glb": "glb/kaori.glb", "take": "^(Hat_|Shaped_brim|Woven_straw|Scalp|Sculpted_hair|Temple_curl|Ribbon|Bow)", "matColor": {"Hat_band": "#efe6d2", "Sculpted_hair|Scalp|Temple_curl": "#5a3a28"}}

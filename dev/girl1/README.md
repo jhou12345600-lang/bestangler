@@ -21,3 +21,27 @@
 - 打包：`dev/tools/girl3d_assets.py`（取代格羅麗亞／若蘭／香織原本的素材），接著跑 `rod_bend_assets.py`、`version_assets.py`。
 - 遊戲：`charKey()` 讓女主角、格羅麗亞、張若蘭、藤原香織都用 girl3d；頭像用 girl3d-head。
 - 沒有 girl3d 素材時，各自退回原本的圖。
+
+
+## 2026-12-25（下午）四位女生：girl1 身體＋各自的服裝、配件、臉、髮型
+使用者要求：四位女生（女主角、格羅麗亞、張若蘭、藤原香織）用 girl1 的 3D 模型和 3D 動作，臉、髮型、衣服、配件照各自的官方選角卡（女主角照遊戲原圖）。
+
+1. `dress/atlas.py`：girl1 原本的 UV 島互相重疊，無法分區上色，改用 xatlas 重展一張不重疊的 2048 貼圖。
+   `dress/bake2.py`：把修好的原貼圖、每個貼圖像素對應的身體位置、骨頭、材質烘進新貼圖。
+2. `dress/deflate.py`：調整模型外形，讓她們穿無袖上衣。
+   - 外套立領壓平到脖子，後頸不留破洞；
+   - 外套的蓬袖收細到手臂，肩膀尖角做 Taubin 平滑；
+   - 瀏海稍微抬高，不擋到眼睛。
+3. `dress/paint.py <id>`：依身體部位與高度上色，照卡片畫出各自的服裝：
+   - 格羅麗亞：紅橘花紋細肩帶上衣、毛邊牛仔短褲、咖啡長靴、皮手環；
+   - 張若蘭：黑背心、黑長靴、露指手套；
+   - 藤原香織：藍 T 恤、卡其短褲、短靴；
+   - 女主角：紅底白花繞頸短上衣、牛仔短褲、紅綁帶涼鞋。
+   - 另外調整頭髮底色和眼睛顏色。
+4. `dress/face.py <id>`：把卡片上的臉（眼、鼻、嘴、下巴、臉型）用薄板樣條對到頭部正面圖，再寫回貼圖。女主角保留 girl1 原本的寫實臉，因為原圖臉部太小、太暗。
+   `dress/normals.py`：用最後的貼圖重算法線貼圖，臉部不加凹凸。
+5. `dress.html`＋`dress.py dress/<id>.json`：從各自的 GLB（角色.zip）取出帽子、頭髮、皮帶、腰包、褶裙，依身體地標高度與軀幹截面套到 girl1 身上，頭部配件依頭部大小縮放，輸出 `glb/<id>_g1.glb`。
+6. `char3d7/char7.py` 的 giloria、ruolan、kaori、heroine 改指向 `_g1.glb`，用 `sh run7.sh <id>` 算圖。
+   - `final.py` 的漁獲姿勢對 girl1 身體把拳頭放低到胸前。
+   - 打包：`dev/tools/girl1_dress_assets.py`，接著跑 `rod_bend_assets.py`、`version_assets.py`。
+   - 遊戲裡女主角用 heroine 這組圖；沒有這組圖時退回原 2D 圖。

@@ -2112,6 +2112,7 @@ function roomModal(p, expired) {
 /* ---------------- anglers: seven characters ----------------
    男主角 / 女主角: the two original anglers (old accounts keep theirs).
    強森、格羅麗亞、安東尼、張若蘭、藤原香織 (官方 2026-12-19 select.rar): 3D characters dressed like their cards
+   (2026-12-25: the four girls — 女主角 too — are the girl1.rar 3D body dressed after their card / original art)
    (char3d/char7.py, tools/chars7_assets.py), rendered from the same keyframes as 男主角, so every character's
    cast, strike, fight, reel, net, walk and 漁獲 pose run frame for frame in sync. */
 const CHARS = {
@@ -2129,7 +2130,8 @@ function charId(c) { return CHARS[c] ? c : c === 'b' ? 'boy' : 'girl'; }
 // the asset prefix of a character: girl (original art), boy (the first rendered male) or the character's own id
 function charKey(c) {
   const id = charId(c);
-  if (id === 'girl') return 'girl';
+  // 2026-12-25: 女主角 is the girl1 3D model dressed after her original art (set 'heroine'); without it, the original 2D art
+  if (id === 'girl') return A.man.meta.chars && A.man.meta.chars.heroine ? 'heroine' : 'girl';
   if (id === 'boy') return A.man.meta.boy ? 'boy' : 'girl';
   return A.man.meta.chars && A.man.meta.chars[id] ? id : (A.man.meta.boy ? 'boy' : 'girl');
 }
@@ -5436,7 +5438,7 @@ function frameStep(now) {
 }
 
 /* ---------------- boot ---------------- */
-const BUILD = 'e796b982d2';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
+const BUILD = '943699e59a';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
 (async function boot() {
   // a browser may keep an old copy of this page for a few minutes after an update: if the live build differs,
   // reload once from a fresh address so the newest version is what runs

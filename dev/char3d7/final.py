@@ -24,6 +24,9 @@ POSES = {
 }
 # catch screen: right fist up in front of the chest holding the gripper, left arm hanging at the side (not behind the back)
 CATCH_POSE = {'R_UpperArm': [-5, -15, -55], 'R_Forearm': [0, -20, -65], 'L_UpperArm': [0, 30, -15], 'L_Forearm': [0, 0, -8], **GRIP}
+# the girl1 body (2026-12-25) has higher shoulders / longer forearms: the same pose put the fist at her mouth, keep it at the chest
+G1_CATCH = {'R_UpperArm': [-5, -15, -40], 'R_Forearm': [0, -20, -55]}
+if charenv.CID in ('giloria', 'ruolan', 'kaori', 'heroine'): CATCH_POSE = {**CATCH_POSE, **G1_CATCH}
 import os
 MODEL = os.environ.get('MODEL', 'm10/Male_Adult_10.fbx'); PREFIX = os.environ.get('PREFIX', 'm024')
 HAT = None   # the young angler goes bare-headed (the old one wore {'dy': -5.5, 'dz': -0.5, 'tilt': -4, 'scale': 1.17})

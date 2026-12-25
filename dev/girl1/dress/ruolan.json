@@ -1,0 +1,1 @@
+{"uv": "girl/new_uv.bin", "drop": [], "move": "girl/deflate.json", "id": "ruolan", "tex": "girl/ruolan_tex.png", "nrm": "girl/ruolan_n.png", "mr": "girl/ruolan_mr.png", "glb": "glb/ruolan.glb", "take": "^(Curved_visor|Embroidered_cap_patch|Panelled_cap_crown|Pleated_field_skirt|Scalp|Sculpted_hair|Temple_curl)", "matColor": {"Sculpted_hair|Scalp|Temple_curl": "#7c2620"}}
