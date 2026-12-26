@@ -194,6 +194,30 @@ bpy.ops.nla.bake(frame_start=0, frame_end=int(L * FPS), step=2, only_selected=Tr
 bpy.ops.object.mode_set(mode='OBJECT')
 for o in list(bpy.data.objects):
     if o.type == 'EMPTY': bpy.data.objects.remove(o, do_unlink=True)
+# ---- 6b. pose clips for the V4 title (used additively in the game, relative to 'base'):
+#   base   : the standing base pose (reference for the additive clips)
+#   lookH_low / lookH_high : neck + head turned ~65 deg to her left side (towards the lake), eyes on the water / up at a jumping fish
+#   lookB  : spine and shoulders follow (~25 deg) -- the game blends head first, body after, as a person turns
+#   lean   : a small forward lean (reacting to the fish)
+def pose_action(name, fn):
+    act = bpy.data.actions.new(name); arm.animation_data.action = act
+    for f in (0, 1):
+        set_base(); fn()
+        for pb in PB:
+            pb.keyframe_insert('location', frame=f); pb.keyframe_insert('rotation_quaternion', frame=f); pb.keyframe_insert('scale', frame=f)
+    act.use_fake_user = True
+def head_turn(pitch):
+    rot_world(PB['neck'], X, D(pitch * .3)); rot_world(PB['head'], X, D(pitch * .7))
+    rot_world(PB['neck'], Z, D(24)); rot_world(PB['head'], Z, D(40))
+def body_turn():
+    rot_world(PB['joint2'], Z, D(7)); rot_world(PB['joint3'], Z, D(10)); rot_world(PB['joint4'], Z, D(7))
+def lean():
+    rot_world(PB['joint2'], X, D(4)); rot_world(PB['joint3'], X, D(4)); rot_world(PB['joint4'], X, D(2))
+pose_action('base', lambda: None)
+pose_action('lookH_low', lambda: head_turn(9))
+pose_action('lookH_high', lambda: head_turn(-7))
+pose_action('lookB', body_turn)
+pose_action('lean', lean)
 bpy.data.actions.remove(walk_src)
 for a in bpy.data.actions: a.use_fake_user = True
 print('actions', [(a.name, tuple(a.frame_range)) for a in bpy.data.actions])

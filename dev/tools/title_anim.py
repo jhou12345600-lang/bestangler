@@ -28,7 +28,7 @@ for d in 'RL':
     T['girl' + d] = sheet(sorted(glob.glob(f'{GD}/{d}_*.png')), 6, 'title-girl-' + d, 90)
     T['fish' + d] = sheet(sorted(glob.glob(f'{FD}/{d}_*.png'))[:12], 4, 'title-fish-' + d, 90)   # 第 13 格＝第 1 格：不重複，循環才不會頓一下
 # 原圖座標：女孩 560 高的格子裡腳底約 y=545、身體中線 x=140；魚 560 寬的格子身體中心
-T['girl'] = {'fps': 12, 'footY': 545, 'midX': 140, 'k': .64, 'speed': 97}      # k：原圖→畫面（約 320 px 高，跟 3D 版一樣）；speed：每秒步幅（px，畫面）
+T['girl'] = {'fps': 12, 'footY': 545, 'midX': 140, 'k': .58, 'speed': 100}      # k：原圖→畫面（約 290 px 高，與線上版相同）；speed：每秒步幅（px，畫面）
 T['fish'] = {'fps': 24, 'k': .47}
 pl = Image.open(PLATE).convert('RGB'); assert pl.size == (1440, 2560)
 pl.save(OUT + 'img/title-bg.webp', 'WEBP', quality=86, method=6)

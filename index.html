@@ -33,6 +33,11 @@ body {
 #stage { position: relative; box-shadow: 0 0 0 1px rgba(255,255,255,.06), 0 30px 90px rgba(0,0,0,.55); overflow: hidden; background: #0b2a29; }
 #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #gl { visibility: hidden; }
+.v4boot #stage:not(.ready) { visibility: hidden; }   /* V4: no jump while the stage takes its size */
+.v4boot #stage { background: transparent; }         /* V4: the early HTML poster shows through until the title draws */
+.v4boot #boot { align-items: end; padding-bottom: 8%; text-shadow: 0 1px 3px #000; }
+#v4pre { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+#v4pre img { width: 100%; height: 100%; object-fit: cover; display: block; }
 #boot { position: absolute; inset: 0; display: grid; place-items: center; font: 700 15px var(--ui); color: #cfe; letter-spacing: .08em; pointer-events: none; }
 #boot[hidden] { display: none !important; }
 #nick { position: absolute; display: none; box-sizing: border-box; border: 3px solid #b8752e; border-radius: 14px; background: #fff6e2; color: #3a1a06;
@@ -1404,7 +1409,10 @@ function resize() {
   // the water pass runs at a slightly lower resolution on very dense screens
   const gd = Math.min(DPR, 1.6);
   glc.width = Math.round(cw * gd); glc.height = Math.round(ch * gd);
-  K = Math.max(cv.width / LW, cv.height / LH); CSS = sc;   // the larger scale: the logical page covers every pixel
+  K = Math.max(cv.width / LW, cv.height / LH); CSS = sc;
+  stage.classList.add('ready');
+  stage.style.setProperty('--u', (ch / LH) + 'px');
+  if (typeof V4 !== 'undefined' && V4.on && scene === titleScene) { V4.resize(); V4.syncPanel(true); }   // the larger scale: the logical page covers every pixel
   // a phone narrower than 720:1280 leaves a band above the stage: it continues the top edge of the picture (sky)
   const band = !fits && ch < wrap.height - 1 && cw >= wrap.width - 2 ? wrap.height - ch : 0;
   TOPF.style.display = band > 0 ? 'block' : 'none';
@@ -1544,6 +1552,7 @@ const titleAnim = {
     return 'sprite';            // 3D 由 start3d() 接手
   },
   can3d() {
+    if (!/[?&]v3=1\b/.test(location.search)) return false;   // the v3 real-time title is not used on the site (V4 replaces it at /2/)
     if (this.reducedMotion() || !A.man.meta.title || !A.man.meta.title.glb) return false;
     try { const t = +localStorage.getItem(TITLE3D_OFF) || 0; if (Date.now() - t < 7 * 864e5) return false; } catch (e) {}
     try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
@@ -1665,17 +1674,250 @@ const titleAnim = {
 };
 
 /* =====================================================================
+   登入首頁 V4「晨光・巨魚之約」（/2/ 或網址加 ?v4=1 才開；根目錄維持原版首頁）
+   - 場景：lib/title3d_v4.min.js 畫在隱藏的 #t3，每格貼進遊戲畫布：晨光湖岸、3D 水面、站在石台上的女孩、躍出水面的大海鰱
+   - 遊戲畫布只畫標誌（官方標誌原樣，縮小）；登入面板是 HTML（原生按鈕與表單、鍵盤可用、不被動畫擋住）
+   - 畫質：high → standard → low → static（依裝置與實際影格時間往下降，不往回跳）；static = 同構圖的海報
+   - 減少動態（系統設定或面板上的開關）、沒有 WebGL、WebGL 掉了、素材載入失敗 → static，表單照常可用
+   ===================================================================== */
+const V4 = {
+  on: !!window.TITLE_V4 || /[?&]v4=1\b/.test(location.search),
+  g3: null, canvas: null, state: '', tier: null, layout: null, calm: false, motionOff: false, perf: null, holdT: 0, side: null, panel: null, key: '',
+  essentials: 0, essReady: false,
+  test: /[?&]v4test=1\b/.test(location.search),     // tests: keep the 3D frame buffer, step the clock by hand (V4.freeze)
+  freeze: false,
+  lay() {   // composition for the current stage (logical px; the 3D module takes it as is)
+    if (LW < 1100) {
+      // short phones (stage under ~700 CSS px tall): the panel needs a larger share, so she stands a little higher and smaller
+      const short = LH * CSS < 700, px = PX, rockW = px > 0 ? 620 + Math.min(px, 220) * 1.4 : 620, s = rockW / 720, feet = [px + 250, short ? 770 : 868];
+      return { kind: 'm', short, bgKey: 'title4-bg-m', posterKey: 'title4-poster-m', bg: [px, 0, 720, 1280], side: px > 0, f: 1758, horizon: 610, girlH: short ? 430 : 500, feet, breach: [px + 565, short ? 745 : 785],
+        rock: [feet[0] - 290 * s, feet[1] - 107.4 * s, rockW, 384 * s], logo: { cx: px + 360, y: 40, h: 250 } };
+    }
+    const feet = [520, 1150], s = 1.79;
+    return { kind: 'd', bgKey: 'title4-bg-d', posterKey: 'title4-poster-d', bg: [0, 0, 2275, 1280], side: false, f: 1900, horizon: 760, girlH: 560, feet, breach: [1040, 1000],
+      rock: [feet[0] - 290 * s, feet[1] - 107.4 * s, 720 * s, 384 * s], logo: { x: 80, y: 46, h: 270 } };
+  },
+  reducedMotion() { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } },
+  pickTier() {
+    try { if (localStorage.getItem('ba_motion') === 'off') { this.motionOff = true; return 'static'; } } catch (e) {}
+    if (this.reducedMotion()) return 'static';
+    try { const c = document.createElement('canvas'); if (!(c.getContext('webgl2') || c.getContext('webgl'))) return 'static'; } catch (e) { return 'static'; }
+    const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4, touch = matchMedia('(pointer: coarse)').matches;
+    if (cores <= 2 || mem < 2) return 'low';
+    return touch ? 'standard' : 'high';
+  },
+  boot() {     // what the first title frame needs (small): backdrop, poster, rock, logo
+    const L = this.lay(); return ['img:' + L.bgKey, 'img:' + L.posterKey, 'img:title4-rock', 'img:title4-logo'];
+  },
+  enter() {
+    this.layout = this.lay(); this.tier = this.tier || this.pickTier(); this.calm = false;
+    this.buildPanel(); this.syncPanel(true); this.panel.hidden = false; this.foot.hidden = false; this.syncPanel(true); document.body.classList.add('v4');
+    // the 3D scene starts once the game's essential pictures are in, so it never slows the login buttons on a slow line
+    if (this.tier !== 'static') { if (this.essReady) this.start3d(); else this.pending3d = true; }
+  },
+  exit() { this.stop3d(); if (this.panel) { this.panel.hidden = true; this.foot.hidden = true; } document.body.classList.remove('v4'); },
+  start3d() {
+    if (this.state) return;
+    this.state = 'loading';
+    const M = A.man.meta.title4, v = f => f + (A.man.ver && A.man.ver[f] ? '?v=' + A.man.ver[f] : '');
+    const go = async () => {
+      const L = this.layout = this.lay();
+      await ensure(['img:' + L.bgKey, 'img:title4-rock']);
+      const t3 = this.canvas = document.createElement('canvas');   // a fresh canvas each time (a disposed one keeps a lost context)
+      const g3 = await window.TITLE3D_V4.create({ canvas: t3, girl: v(M.girl), fish: v(M.fish), bg: A.tex['img:' + L.bgKey], bgSide: L.side ? this.sideCanvas() : null,
+        rock: A.tex['img:title4-rock'], tier: this.tier, seed: 7, still: this.test, onLost: () => this.fallback('context lost') });
+      if (scene !== titleScene || this.state !== 'loading') { g3.dispose(); this.state = ''; return; }
+      this.g3 = g3; g3.setLayout(L); this.resize(); this.state = 'on'; this.perf = { t: 0, ema: 1 / 60 }; this.holdT = 0;
+    };
+    const fail = e => { console.warn('title v4 3d', e); this.fallback('load'); };
+    if (window.TITLE3D_V4) { go().catch(fail); return; }
+    const sc = document.createElement('script'); sc.src = v('lib/title3d_v4.min.js'); sc.async = true;
+    sc.onload = () => go().catch(fail); sc.onerror = fail; document.head.appendChild(sc);
+  },
+  stop3d() { if (this.g3) this.g3.dispose(); this.g3 = null; this.canvas = null; this.state = ''; },
+  fallback(why) { this.stop3d(); this.tier = 'static'; this.state = 'static:' + why; this.syncPanel(true); },
+  setTier(t) { this.tier = t; if (t === 'static') { this.stop3d(); this.state = 'static'; return; } if (this.g3) { this.g3.setTier(t); this.resize(); } },
+  resize() {
+    if (!this.g3) return;
+    const r = stage.getBoundingClientRect(), pr = this.tier === 'high' ? Math.min(DPR, 2) : this.tier === 'standard' ? Math.min(DPR, 1.3) : .9;
+    const L = this.lay();
+    if (!this.layout || L.kind !== this.layout.kind) { ensure(['img:' + L.bgKey, 'img:' + L.posterKey]).then(() => { if (this.g3) this.g3.setLayout(Object.assign(L, {}), A.tex['img:' + L.bgKey], L.side ? this.sideCanvas() : null); }); }
+    this.layout = L; this.g3.setLayout(L, A.tex['img:' + L.bgKey] || undefined, L.side ? this.sideCanvas() : null); this.g3.resize(r.width, r.height, LW, LH, pr);
+  },
+  sideCanvas() {   // tablets: the backdrop continues into the stage sides as soft mirrored copies (made once per stage width)
+    if (this.side && this.side.lw === LW) return this.side;
+    const im = A.tex['img:title4-bg-m']; if (!im) return null;
+    const H = 427, k = H / 1280, W = Math.round(LW * k), px = PX * k, bw = 720 * k;
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+    g.drawImage(im, px, 0, bw, H);
+    g.save(); g.translate(px, 0); g.scale(-1, 1); g.drawImage(im, 0, 0, bw, H); g.restore();            // left: mirrored
+    g.save(); g.translate(px + bw * 2, 0); g.scale(-1, 1); g.drawImage(im, 0, 0, bw, H); g.restore();   // right: mirrored
+    const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; const g2 = c2.getContext('2d');
+    g2.filter = 'blur(3px) brightness(.9)'; g2.drawImage(c, 0, 0); g2.filter = 'none'; g2.drawImage(c, px, 0, bw, H, px, 0, bw, H);
+    c2.lw = LW; return (this.side = c2);
+  },
+  update(dt) {
+    if (this.freeze) return;
+    if (this.g3) {
+      // frame-time watchdog: a smoothed frame time above ~26 ms for 3 s steps the quality down one level (never back up)
+      const P = this.perf; P.ema += (dt - P.ema) * .08; this.holdT += dt;
+      if (P.ema > .026 && this.holdT > 3) { P.slow = (P.slow || 0) + dt; if (P.slow > 3) { P.slow = 0; this.holdT = 0; this.setTier({ high: 'standard', standard: 'low', low: 'static' }[this.tier]); } }
+      else if (P) P.slow = 0;
+      const focus = document.activeElement && this.panel && this.panel.contains(document.activeElement) && document.activeElement.tagName === 'INPUT';
+      if (focus !== this.calm) { this.calm = focus; if (this.g3) this.g3.setCalm(focus); }   // typing: the lake stays calm
+      if (this.g3) this.g3.frame(dt);
+    }
+  },
+  draw() {   // on the game canvas: poster (static / while the 3D loads), then the logo
+    const pre = document.getElementById('v4pre'); if (pre) pre.remove();
+    const L = this.layout || this.lay();
+    if (this.g3) ctx.drawImage(this.canvas, 0, 0, LW, LH);   // the 3D frame just rendered (same task)
+    else {
+      const pk = A.tex['img:' + L.posterKey] ? L.posterKey : A.tex['img:' + L.bgKey] ? L.bgKey : null;
+      if (L.side) { const sc = this.sideCanvas(); if (sc) ctx.drawImage(sc, 0, 0, LW, LH); }
+      if (pk) img(pk, L.bg[0], L.bg[1], { w: L.bg[2], h: L.bg[3] });
+    }
+    const lg = A.tex['img:title4-logo'], m = A.man.img['title4-logo'];
+    if (lg && m) { const h = L.logo.h, w = h * m.w / m.h, x = L.logo.cx !== undefined ? L.logo.cx - w / 2 : L.logo.x;
+      ctx.save(); ctx.shadowColor = 'rgba(0,10,14,.35)'; ctx.shadowBlur = 18; ctx.drawImage(lg, x, L.logo.y, w, h); ctx.restore(); }
+  },
+  // ---------------- HTML login panel (keeps every existing AUTH / FB call and the original fields) ----------------
+  buildPanel() {
+    if (this.panel) return;
+    const css = document.createElement('style');
+    css.textContent = `
+#v4p{position:absolute;z-index:5;box-sizing:border-box;color:#fff6ea;font-family:var(--ui);font-size:max(15px,calc(var(--u)*25));
+  background:rgba(8,24,30,.72);-webkit-backdrop-filter:blur(10px) saturate(1.1);backdrop-filter:blur(10px) saturate(1.1);border:1px solid rgba(255,255,255,.14);
+  border-radius:max(14px,calc(var(--u)*22));padding:calc(var(--u)*26) calc(var(--u)*30);overflow:auto;-webkit-user-select:text;user-select:text;touch-action:auto}
+#v4p[hidden]{display:none}
+#v4p.m{left:6%;right:6%;bottom:6.4%;max-height:62%}
+#v4p.m.sel{top:68.5%}
+#v4p.d{left:64%;width:30%;top:50%;transform:translateY(-50%);max-height:86%}
+#v4p .s{display:none}#v4p .s.on{display:block}
+#v4p h2{margin:0 0 .55em;font-size:1.15em;font-weight:900;letter-spacing:.04em;color:#fff3dc}
+#v4p p{margin:.35em 0 .6em;line-height:1.45;color:#dcebf0;font-size:max(14px,.86em)}
+#v4p .row{display:flex;flex-wrap:wrap;gap:.6em;margin-top:.6em}
+#v4p button{white-space:nowrap;font:inherit;font-weight:800;min-height:max(44px,calc(var(--u)*82));border-radius:max(10px,calc(var(--u)*16));cursor:pointer;padding:0 1em;touch-action:manipulation}
+#v4p .pri{width:100%;border:0;color:#2b1600;background:linear-gradient(180deg,#ffd27a,#f0a23a);box-shadow:0 2px 0 #9b5a12;font-size:1.08em}
+#v4p .pri:disabled{filter:saturate(.3) brightness(.85);cursor:default}
+#v4p .sec{flex:1 1 auto;border:1.5px solid rgba(255,226,170,.85);color:#ffe9c2;background:rgba(0,0,0,.18)}
+#v4p .ter{flex:1 1 auto;border:0;color:#cfe9f2;background:transparent;text-decoration:underline;text-underline-offset:.25em}
+#v4p button:focus-visible,#v4p input:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
+#v4p label{display:block;font-size:max(14px,.84em);color:#d6e8ee;margin:.5em 0 .25em}
+#v4p input.field{position:static!important;display:block;width:100%!important;height:max(44px,calc(var(--u)*80))!important;font-size:max(16px,calc(var(--u)*26))!important;border-radius:max(8px,calc(var(--u)*12));border:1.5px solid #9cc3d6}
+#v4p .err{min-height:1.2em;color:#ffd6cc;font-weight:800;font-size:max(14px,.88em);margin:.2em 0}
+#v4p .busy{position:absolute;inset:0;display:none;place-items:center;background:rgba(6,18,24,.6);border-radius:inherit;font-weight:900}
+#v4p.isbusy .busy{display:grid}
+#v4f{position:absolute;z-index:5;left:4%;right:4%;bottom:.6%;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.2em .6em;font:500 max(14px,calc(var(--u)*18)) var(--ui);color:#e2eef2;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+#v4f[hidden]{display:none}
+#v4f span{background:rgba(6,20,26,.62);border-radius:999px;padding:.15em .7em}
+#v4f button{min-height:max(32px,calc(var(--u)*48));font:700 1em var(--ui);border:1px solid rgba(255,255,255,.45);border-radius:999px;background:rgba(6,20,26,.45);color:#f0f7fa;padding:0 .9em;cursor:pointer}
+#v4f button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
+body.v4 #v4f.d{left:64%;right:6%}
+@media (max-width:420px){#v4p.m{bottom:11.5%}#v4f{justify-content:center}}
+#v4p.m.short.sel{top:61%}
+body.v4 #stage{background:#4d6d74}`;
+    document.head.appendChild(css);
+    const p = document.createElement('div'); p.id = 'v4p'; p.hidden = true; p.setAttribute('role', 'region'); p.setAttribute('aria-label', '登入');
+    p.innerHTML = `
+<div class="s" data-s="select"><button class="pri" data-a="new">新手馬上玩</button><p>免註冊，之後可綁定帳號保留進度</p>
+  <div class="row"><button class="sec" data-a="login">一般登入</button><button class="ter" data-a="reg">註冊新帳號</button></div></div>
+<div class="s" data-s="back"><h2 data-t="who">歡迎回來</h2><button class="pri" data-a="enter">進入遊戲</button><div class="row"><button class="ter" data-a="switch">切換帳號</button></div></div>
+<div class="s" data-s="login"><h2>一般登入</h2><label for="fId">帳號</label><div data-slot="id"></div><label for="fPw">密碼</label><div data-slot="pw"></div>
+  <div class="row"><button class="pri" data-a="go">進入遊戲</button></div><div class="row"><button class="sec" data-a="toSel">返回</button><button class="ter" data-a="forgot">忘記密碼</button><button class="ter" data-a="reg">註冊</button></div></div>
+<div class="s" data-s="register"><h2 data-t="regh">註冊新帳號</h2><p data-t="bindp" hidden>綁定後，訪客進度會保留在這個帳號</p>
+  <label for="fId">帳號</label><div data-slot="id"></div><label for="fPw">密碼</label><div data-slot="pw"></div><label for="fPw2">確認密碼</label><div data-slot="pw2"></div><label for="fMail">信箱（選填）</label><div data-slot="mail"></div>
+  <div class="row"><button class="pri" data-a="doReg">確認註冊</button></div><div class="row"><button class="sec" data-a="regBack">返回</button></div></div>
+<div class="s" data-s="forgot"><h2>忘記密碼</h2><p>目前無法線上自動重設密碼。忘記密碼時，請把「帳號」告訴遊戲管理員協助處理。建議用瀏覽器記住密碼。</p><div class="row"><button class="sec" data-a="toLogin">返回</button></div></div>
+<div class="s" data-s="local"><button class="pri" data-a="local">開始遊戲</button></div>
+<div class="s" data-s="wait"><p>連線中…</p></div>
+<div class="err" role="alert" aria-live="assertive"></div>
+<div class="busy">連線中…</div>`;
+    stage.appendChild(p); this.panel = p;
+    const f = document.createElement('div'); f.id = 'v4f'; f.hidden = true;
+    f.innerHTML = `<span>原作美術 © 鳳翔科技　2D 高畫質重製版</span><button data-a="motion" aria-pressed="true">動態效果：開</button>`;
+    stage.appendChild(f); this.foot = f;
+    f.addEventListener('click', e => { const b = e.target.closest('button'); if (b) this.act(b.dataset.a); });
+    for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'mousedown']) f.addEventListener(ev, e => e.stopPropagation());
+    for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'mousedown', 'wheel']) p.addEventListener(ev, e => e.stopPropagation());
+    p.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) this.act(b.dataset.a); });
+    p.addEventListener('keydown', e => { if (e.key === 'Escape') { const m = AUTH.mode; if (m === 'login') this.act('toSel'); else if (m === 'register') this.act('regBack'); else if (m === 'forgot') this.act('toLogin'); } });
+    p.querySelector('form') || null;
+  },
+  early() {
+    this.buildPanel(); this.layout = this.lay(); this.booting = true; this.syncPanel(true); this.panel.hidden = false; this.foot.hidden = false; this.syncPanel(true);
+  },
+  ensureReady() { if (!this.essReady) { this.syncPanel(true); return false; } return true; },
+  act(a) {
+    const enter = (fn, isNew) => { if (this.ensureReady()) AUTH.enterWith(fn, isNew); };
+    switch (a) {
+      case 'new': enter(() => FB.guest(), true); break;
+      case 'login': AUTH.set('login'); break;
+      case 'reg': AUTH.set('register'); break;
+      case 'enter': enter(async () => FB.restored, false); break;
+      case 'switch': FB.restored = null; FB.auth.signOut(); break;
+      case 'go': if (this.ensureReady()) AUTH.submit(); break;
+      case 'toSel': AUTH.set('select'); break;
+      case 'forgot': AUTH.set('forgot'); break;
+      case 'toLogin': AUTH.set('login'); break;
+      case 'doReg': if (this.ensureReady()) AUTH.doRegister(); break;
+      case 'regBack': if (AUTH.bindMode) { AUTH.bindMode = false; hideFields(); go(lobbyScene); } else AUTH.set('select'); break;
+      case 'local': if (this.ensureReady()) goHome(); break;
+      case 'motion': {
+        this.motionOff = !this.motionOff; try { localStorage.setItem('ba_motion', this.motionOff ? 'off' : 'on'); } catch (e) {}
+        if (this.motionOff) this.setTier('static'); else { this.tier = this.reducedMotion() ? 'static' : this.pickTier(); if (this.tier !== 'static') { this.state = ''; this.start3d(); } }
+        break;
+      }
+    }
+    this.syncPanel(true);
+  },
+  syncPanel(force) {
+    const p = this.panel; if (!p) return;
+    if (this.booting && scene === titleScene) this.booting = false;
+    const fire = NET.mode === 'fire', who = fire ? FB.restored : null;
+    let s = this.booting || (fire && FB.restored === undefined) ? 'select' : !fire ? 'local' : AUTH.mode === 'select' ? (who && !AUTH.bindMode ? 'back' : 'select') : AUTH.mode;
+    const pct = Math.round((this.essentials || 0) * 100);
+    const key = [s, this.booting, fire && FB.restored === undefined, AUTH.busy, AUTH.err, who ? who.uid : '', AUTH.bindMode, this.essReady, this.essReady ? 0 : Math.floor(pct / 5), this.layout && this.layout.kind, this.layout && this.layout.short, this.motionOff].join('|');
+    if (!force && key === this.key) return; this.key = key;
+    p.className = (this.layout && this.layout.kind === 'd' ? 'd' : 'm') + (this.layout && this.layout.short ? ' short' : '') + (s === 'select' || s === 'local' || s === 'wait' ? ' sel' : '') + (AUTH.busy ? ' isbusy' : '');
+    for (const el of p.querySelectorAll('.s')) el.classList.toggle('on', el.dataset.s === s);
+    const sec = p.querySelector(`.s[data-s="${s}"]`);
+    // the original inputs move into the section that needs them
+    const slots = { id: F.id, pw: F.pw, pw2: F.pw2, mail: F.mail };
+    for (const [k, el] of Object.entries(slots)) {
+      const slot = sec && sec.querySelector(`[data-slot="${k}"]`);
+      if (slot) { if (el.parentNode !== slot) slot.appendChild(el); el.style.cssText = ''; el.style.display = 'block'; }
+      else el.style.display = 'none';
+    }
+    if (s === 'login') F.pw.setAttribute('autocomplete', 'current-password'); if (s === 'register') F.pw.setAttribute('autocomplete', 'new-password');
+    const whoEl = p.querySelector('[data-t="who"]'); if (whoEl && who) whoEl.textContent = '歡迎回來：' + (who.isAnonymous ? '訪客' : (who.email || '').split('@')[0]);
+    p.querySelector('[data-t="regh"]').textContent = AUTH.bindMode ? '綁定帳號' : '註冊新帳號'; p.querySelector('[data-t="bindp"]').hidden = !AUTH.bindMode;
+    p.querySelector('.err').textContent = AUTH.err || '';
+    // the game must finish loading its essential pictures before a player can enter; the buttons say so
+    const label = { new: '新手馬上玩', enter: '進入遊戲', go: '進入遊戲', doReg: '確認註冊', local: '開始遊戲' };
+    for (const [a, t] of Object.entries(label)) { const b = p.querySelector(`[data-a="${a}"]`); if (!b) continue;
+      const wait = this.booting || (fire && FB.restored === undefined);
+      b.disabled = wait || !this.essReady || AUTH.busy; b.textContent = wait ? '載入中…' : this.essReady ? t : `載入中 ${pct}%`; }
+    for (const b of p.querySelectorAll('button')) if (!label[b.dataset.a]) b.disabled = !!AUTH.busy || !!this.booting;
+    this.foot.className = this.layout && this.layout.kind === 'd' ? 'd' : '';
+    const mb = this.foot.querySelector('[data-a="motion"]'); mb.textContent = this.motionOff ? '動態效果：關' : '動態效果：開'; mb.setAttribute('aria-pressed', String(!this.motionOff));
+  },
+};
+
+/* =====================================================================
    SCENE: boot / title
    ===================================================================== */
 const titleScene = {
   p: 0, ready: false, t: 0,
-  enter() { this.t = 0; audio.ambience(.04); audio.bgm('lobby'); },
-  exit() { hideFields(); titleAnim.stop3d(); },
+  enter() { this.t = 0; audio.ambience(.04); audio.bgm('lobby'); if (V4.on) V4.enter(); },
+  exit() { hideFields(); titleAnim.stop3d(); if (V4.on) V4.exit(); },
   update(dt) {
     this.t += dt;
+    if (V4.on) { V4.update(dt); return; }
     if (titleLive()) titleAnim.update(dt);
   },
   draw() {
+    if (V4.on) { V4.draw(); V4.syncPanel(); return; }
     const bgk = titleBgKey();
     if (PX > 0) { // wide screen: the portrait cover in the middle, a soft blurred copy behind it
       ctx.save(); ctx.filter = 'blur(28px) brightness(.42)'; img(bgk, -40, -40, { w: LW + 80, h: LH + 80 }); ctx.restore();
@@ -5693,13 +5935,19 @@ function frameStep(now) {
     if (fade <= 0 && fadeDir === -1) fadeDir = 0;
   }
   if (fade > 0) { ctx.fillStyle = `rgba(3,14,16,${fade})`; ctx.fillRect(0, 0, LW, LH); }
-  if (TOPF.style.display === 'block') TOPX.drawImage(cv, 0, 0, cv.width, 1, 0, 0, TOPF.width, 2);
+  if (TOPF.style.display === 'block') {
+    if (V4.on && scene === titleScene) {   // V4: one smooth sky colour (the average of the picture's top edge), refreshed now and then
+      if (!(T % 1 < DTF)) {} else { const c = V4.topC || (V4.topC = Object.assign(document.createElement('canvas'), { width: 1, height: 1 })), g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(cv, 0, 0, cv.width, Math.max(1, Math.round(cv.height * .02)), 0, 0, 1, 1); const d = g.getImageData(0, 0, 1, 1).data;
+        TOPX.clearRect(0, 0, TOPF.width, TOPF.height); TOPF.style.background = `rgb(${d[0]},${d[1]},${d[2]})`; }
+    } else { TOPF.style.background = ''; TOPX.drawImage(cv, 0, 0, cv.width, 1, 0, 0, TOPF.width, 2); }
+  }
   P.justDown = false; P.justUp = false;
   if (!P.down && P.cap && !P.justUp) P.cap = null;
 }
 
 /* ---------------- boot ---------------- */
-const BUILD = '6b1940a62b';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
+const BUILD = 'c7dd469aeb';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
 (async function boot() {
   // a browser may keep an old copy of this page for a few minutes after an update: if the live build differs,
   // reload once from a fresh address so the newest version is what runs
@@ -5711,17 +5959,34 @@ const BUILD = '6b1940a62b';   // stamped at deploy (tools/stamp_build.py); versi
     }
   } catch (e) {}
   load(); resize();
+  if (V4.on) V4.early();   // the login panel is on screen at once (buttons wait for the game), before any asset loads
   try { A.man = await (await fetch('assets.json', { cache: 'no-cache' })).json(); }
   catch (e) { bootEl.textContent = '素材讀取失敗，請重新整理頁面。'; return; }
   water.init();
   NET.init();
+  const first = () => ['img:lobby-map2', 'img:lobby-topbg', 'img:lobby2-cloud1', 'img:lobby2-cloud2', 'img:lobby2-cloud3', 'img:lobby2-locky', 'img:lobby2-lightwheel', 'anim:bird', 'anim:missionfx', ...A.man.atlas.map((_, i) => 'atlas:' + i), 'img:pond1-bg-water', 'img:pond1-bg-top', 'img:pond1-wood-grass', 'img:girl-idle', 'img:girl-fight', 'img:girl-shadow', ...charAssets(S.char), ...headAssets(S.char), 'img:boy-head', 'img:select-bg'];
+  if (V4.on && A.man.meta.title4) {
+    // V4: the title needs only its backdrop/poster, the rock and the logo; the login panel is HTML. The game's own pictures
+    // load behind it, and the enter buttons show the progress until the essentials (UI atlases, character select) are in.
+    await ensure(V4.boot());
+    bootEl.hidden = true; scene = titleScene; titleScene.enter();
+    requestAnimationFrame(t => { last = t; loop(t); });
+    await ensureProgress([...A.man.atlas.map((_, i) => 'atlas:' + i), 'img:select-bg', 'anim:loadreel'], v => { V4.essentials = v; });
+    try { await document.fonts.ready; } catch (e) {}
+    V4.essReady = true;
+    if (V4.pending3d && scene === titleScene && V4.tier !== 'static') { V4.pending3d = false; V4.start3d(); }
+    await ensureProgress(first(), v => titleScene.p = v);
+    titleScene.ready = true;
+    return;
+  }
+  if (V4.on) V4.on = false;     // no V4 assets in this build: the normal title
   if (A.man.meta.title) ensure(TITLE_SHEETS);   // 首頁動態：精靈表邊顯示邊載，好了再淡入
   await ensure([A.man.meta.title ? 'img:title-bg' : 'img:cover-bg', 'atlas:0', 'atlas:1', 'atlas:2', 'atlas:3', 'anim:loadreel']);
   bootEl.hidden = true;
   scene = titleScene; titleScene.enter();
   requestAnimationFrame(t => { last = t; loop(t); });
-  const first = ['img:lobby-map2', 'img:lobby-topbg', 'img:lobby2-cloud1', 'img:lobby2-cloud2', 'img:lobby2-cloud3', 'img:lobby2-locky', 'img:lobby2-lightwheel', 'anim:bird', 'anim:missionfx', ...A.man.atlas.map((_, i) => 'atlas:' + i), 'img:pond1-bg-water', 'img:pond1-bg-top', 'img:pond1-wood-grass', 'img:girl-idle', 'img:girl-fight', 'img:girl-shadow', ...charAssets(S.char), ...headAssets(S.char), 'img:boy-head', 'img:select-bg'];
-  await ensureProgress(first, v => titleScene.p = v);
+  const first_ = ['img:lobby-map2', 'img:lobby-topbg', 'img:lobby2-cloud1', 'img:lobby2-cloud2', 'img:lobby2-cloud3', 'img:lobby2-locky', 'img:lobby2-lightwheel', 'anim:bird', 'anim:missionfx', ...A.man.atlas.map((_, i) => 'atlas:' + i), 'img:pond1-bg-water', 'img:pond1-bg-top', 'img:pond1-wood-grass', 'img:girl-idle', 'img:girl-fight', 'img:girl-shadow', ...charAssets(S.char), ...headAssets(S.char), 'img:boy-head', 'img:select-bg'];
+  await ensureProgress(first_, v => titleScene.p = v);
   try { await document.fonts.ready; } catch (e) {}
   titleScene.ready = true;
 })();
