@@ -1508,22 +1508,66 @@ function drawSpeaker(x, y, on) {
 }
 
 /* =====================================================================
-   登入首頁動態（官方 girl1.fbx／大海鰱.fbx，2026-12-26）：乾淨封面底圖上，
-   女孩在左邊石台來回走，大海鰱在右邊急流裡游（照檔案內建的走路、游泳動作）；魚背露在急流的白浪上、魚肚在水裡
+   登入首頁動態（官方 girl1.fbx／大海鰱.fbx）。三種模式，自動選：
+   '3d'     即時 3D（lib/title3d.min.js＋img/title/*.glb，首頁出現後才載入）：女孩走到石台盡頭會停下待機
+            （呼吸、頭部微動、重心轉移、眨眼）再轉身走回；大海鰱浮出、游出畫面、游回、潛水，水花跟著動作
+   'sprite' 精靈表（3D 載入前、沒有 WebGL、或這台裝置跑 3D 太慢時）
+   'static' 系統設定「減少動態」時：只畫靜止的女孩，不畫魚
    ===================================================================== */
 const TITLE_SHEETS = ['img:title-girl-R', 'img:title-girl-L', 'img:title-fish-R', 'img:title-fish-L'];
 const titleBgKey = () => (A.man.meta.title && A.tex['img:title-bg'] ? 'title-bg' : 'cover-bg');
 const titleLive = () => titleBgKey() === 'title-bg';
+const TITLE3D_OFF = 'ba_title3d_off';      // 這台裝置跑 3D 太慢 → 7 天內直接用精靈表
 const titleAnim = {
   gx: 60, gdir: 1, gph: 0, fade: 0,
   fs: 0, ft: 0, fph: 0,        // 魚：fs 0 往右游出畫面、1 停、2 從右邊游回來、3 潛下去停
-  X0: 78, X1: 222,              // 女孩腳的位置（石台上能走的範圍，720 設計座標）
+  X0: 78, X1: 216,              // 女孩腳的位置（石台上能走的範圍，720 設計座標）
   ledgeY(x) { return 849 + x * .18; },   // 石台頂面（往右微微下斜）
   FY: 856, FA: 400, FB: 830, FV: 165,     // 魚在急流裡的高度、潛水點、出畫面點、速度
+  mode: null, g3: null, g3state: '', g3fade: 0, perf: null,
+  reducedMotion() { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } },
+  pickMode() {
+    if (this.reducedMotion()) return 'static';
+    return 'sprite';            // 3D 由 start3d() 接手
+  },
+  can3d() {
+    if (this.reducedMotion() || !A.man.meta.title || !A.man.meta.title.glb) return false;
+    try { const t = +localStorage.getItem(TITLE3D_OFF) || 0; if (Date.now() - t < 7 * 864e5) return false; } catch (e) {}
+    try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
+  },
+  start3d() {
+    if (this.g3state || !this.can3d()) return;
+    this.g3state = 'loading';
+    const M = A.man.meta.title.glb, v = f => f + (A.man.ver && A.man.ver[f] ? '?v=' + A.man.ver[f] : '');
+    const go = () => window.TITLE3D.create({
+      girl: v(M.girl), fish: v(M.fish), blink: v(M.blink), env: A.tex['img:title-bg'],
+      ledgeY: x => this.ledgeY(x), pxPerLogical: () => cv.width / LW, girlPath: [this.X0, this.X1], girlPx: 320,
+      startX: this.gx, startDir: this.gdir, fishY: this.FY, fishA: this.FA, fishB: this.FB, fishV: this.FV, fishPx: 250,
+      quality: (navigator.hardwareConcurrency || 4) <= 2 || (navigator.deviceMemory || 4) < 2 ? 1 : 2,
+    }).then(g3 => {
+      if (scene !== titleScene) { g3.dispose(); this.g3state = ''; return; }
+      this.g3 = g3; this.g3state = 'on'; this.g3fade = 0; this.perf = { t: 0, n: 0, slow: 0 };
+    }).catch(e => { console.warn('title3d', e); this.g3state = 'failed'; });
+    if (window.TITLE3D) { go(); return; }
+    const sc = document.createElement('script'); sc.src = v('lib/title3d.min.js'); sc.async = true;
+    sc.onload = go; sc.onerror = () => { this.g3state = 'failed'; }; document.head.appendChild(sc);
+  },
+  stop3d() { if (this.g3) this.g3.dispose(); this.g3 = null; if (this.g3state === 'on' || this.g3state === 'loading') this.g3state = ''; },
   ready() { return TITLE_SHEETS.every(k => A.tex[k]); },
   update(dt) {
+    if (!this.mode) this.mode = this.pickMode();
     if (!this.ready()) { ensure(TITLE_SHEETS); return; }
     this.fade = Math.min(1, this.fade + dt * 2);
+    if (this.mode === 'static') return;
+    if (!this.g3state) this.start3d();
+    if (this.g3) {
+      this.g3.update(dt); this.g3fade = Math.min(1, this.g3fade + dt * 2.5);
+      // 效能監測：開 3D 後前 4 秒，畫面掉到每秒 24 格以下的比例太高 → 改回精靈表，並記住這台裝置
+      const P = this.perf;
+      if (P && P.t < 4) { P.t += dt; P.n++; if (dt > 1 / 24) P.slow++; if (P.t >= 4 && P.slow / P.n > .5) { this.stop3d(); this.g3state = 'slow'; try { localStorage.setItem(TITLE3D_OFF, Date.now()); } catch (e) {} } }
+      if (this.g3) { const st = this.g3.state().girl; this.gx = st.x; this.gdir = st.dir; }
+      if (this.g3fade >= 1) return;     // 淡入完成後精靈表不再更新
+    }
     const G = A.man.meta.title.girl;
     this.gx += this.gdir * G.speed * dt; this.gph += dt;
     if (this.gx > this.X1) { this.gx = this.X1; this.gdir = -1; }
@@ -1538,26 +1582,8 @@ const titleAnim = {
       cx + (m.ox - ax) * k, cy + (m.oy - ay) * k, m.fw * k, m.fh * k);
   },
   water: null,
-  draw() {
-    if (!this.ready()) return;
-    const T = A.man.meta.title;
-    ctx.save(); ctx.globalAlpha = this.fade;
-    this.drawFish(T);
-    // 女孩：腳底踩在石台上，太陽在她左後方
-    const G = T.girl, d = this.gdir > 0 ? 'R' : 'L', m = T['girl' + d], fy = this.ledgeY(this.gx);
-    ctx.save(); ctx.globalAlpha = this.fade * .32; ctx.fillStyle = '#0b1a0c';
-    ctx.beginPath(); ctx.ellipse(this.gx + 6, fy + 2, 46, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-    this.sheetFrame('title-girl-' + d, m, Math.floor(this.gph * G.fps), this.gx, fy, G.k)(G.midX, G.footY);
-    ctx.restore();
-  },
-  // 魚在急流水面下半身沒在水裡：魚畫進小畫布，再把底圖的水用由上往下漸濃的遮罩疊上去
-  drawFish(T) {
-    const F = T.fish, R = { x: 250, y: 790, w: 470, h: 150 }, S = 2;
-    let x, a = 1, dy = 0, dir;
-    const p = this.ft / [(this.FB - this.FA) / this.FV, 1, (this.FB - this.FA) / this.FV, 1][this.fs];
-    if (this.fs === 0) { dir = 'R'; x = this.FA + (this.FB - this.FA) * p; if (p < .25) { a = p / .25; dy = (1 - a) * 14; } }
-    else if (this.fs === 2) { dir = 'L'; x = this.FB - (this.FB - this.FA) * p; if (p > .75) { a = (1 - p) / .25; dy = (1 - a) * 14; } }
-    else return;
+  waterLayer() {
+    const R = { x: 250, y: 790, w: 470, h: 150 }, S = 2;
     if (!this.water) {
       const w = document.createElement('canvas'); w.width = R.w * S; w.height = R.h * S;
       const g = w.getContext('2d'), bg = A.tex['img:title-bg'], bs = bg.width / 720;
@@ -1567,16 +1593,61 @@ const titleAnim = {
       gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.62)');
       g.fillStyle = gr; g.fillRect(0, 0, w.width, w.height);
       const o = document.createElement('canvas'); o.width = w.width; o.height = w.height;
-      this.water = { w, o, g: o.getContext('2d') };
+      this.water = { w, o, g: o.getContext('2d'), R, S };
     }
-    const { w, o, g } = this.water, m = T['fish' + dir], bob = Math.sin(this.fph * 2.6) * 2.5;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, o.width, o.height);
-    g.setTransform(S, 0, 0, S, -R.x * S, -R.y * S);
+    const L = this.water;
+    L.g.setTransform(1, 0, 0, 1, 0, 0); L.g.globalCompositeOperation = 'source-over'; L.g.globalAlpha = 1; L.g.clearRect(0, 0, L.o.width, L.o.height);
+    L.g.setTransform(L.S, 0, 0, L.S, -L.R.x * L.S, -L.R.y * L.S);
+    return L;
+  },
+  // 魚在急流水面下半身沒在水裡：魚畫進小畫布，再把底圖的水用由上往下漸濃的遮罩疊上去
+  waterOver(L, a) {
+    L.g.setTransform(1, 0, 0, 1, 0, 0); L.g.globalCompositeOperation = 'source-atop'; L.g.drawImage(L.w, 0, 0);
+    ctx.save(); ctx.globalAlpha *= a * .96; ctx.drawImage(L.o, L.R.x, L.R.y, L.R.w, L.R.h); ctx.restore();
+  },
+  draw() {
+    if (!this.ready()) return;
+    const T = A.man.meta.title;
+    ctx.save(); ctx.globalAlpha = this.fade;
+    if (this.mode === 'static') {   // 減少動態：靜止的女孩，不畫魚
+      const st = T.still, t = A.tex['img:title-girl-still'];
+      if (st && t) ctx.drawImage(t, 150 - st.midX * st.k, this.ledgeY(150) - st.footY * st.k, t.width * st.k, t.height * st.k);
+      else if (st) ensure(['img:title-girl-still']);
+      else { const G = T.girl, m = T.girlR; this.sheetFrame('title-girl-R', m, 0, 150, this.ledgeY(150), G.k)(G.midX, G.footY); }
+      ctx.restore(); return;
+    }
+    const k3 = this.g3 ? this.g3fade : 0;
+    if (k3 < 1) {
+      ctx.globalAlpha = this.fade * (1 - k3);
+      this.drawFish(T);
+      const G = T.girl, d = this.gdir > 0 ? 'R' : 'L', m = T['girl' + d], fy = this.ledgeY(this.gx);
+      ctx.save(); ctx.globalAlpha *= .32; ctx.fillStyle = '#0b1a0c';
+      ctx.beginPath(); ctx.ellipse(this.gx + 6, fy + 2, 46, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      this.sheetFrame('title-girl-' + d, m, Math.floor(this.gph * G.fps), this.gx, fy, G.k)(G.midX, G.footY);
+    }
+    if (this.g3) {
+      ctx.globalAlpha = this.fade * k3;
+      try {
+        const L = this.waterLayer();
+        if (this.g3.drawFish(L.g, 0, 0)) this.waterOver(L, 1);
+        this.g3.drawFx(ctx);
+        this.g3.drawGirl(ctx);
+      } catch (e) { console.warn('title3d draw', e); this.stop3d(); this.g3state = 'failed'; }
+    }
+    ctx.restore();
+  },
+  drawFish(T) {
+    const F = T.fish;
+    let x, a = 1, dy = 0, dir;
+    const p = this.ft / [(this.FB - this.FA) / this.FV, 1, (this.FB - this.FA) / this.FV, 1][this.fs];
+    if (this.fs === 0) { dir = 'R'; x = this.FA + (this.FB - this.FA) * p; if (p < .25) { a = p / .25; dy = (1 - a) * 14; } }
+    else if (this.fs === 2) { dir = 'L'; x = this.FB - (this.FB - this.FA) * p; if (p > .75) { a = (1 - p) / .25; dy = (1 - a) * 14; } }
+    else return;
+    const L = this.waterLayer(), m = T['fish' + dir], bob = Math.sin(this.fph * 2.6) * 2.5;
     const t = A.tex['img:title-fish-' + dir], i = Math.floor(this.fph * F.fps) % m.n, k = F.k;
-    g.drawImage(t, (i % m.cols) * m.fw, Math.floor(i / m.cols) * m.fh, m.fw, m.fh,
+    L.g.drawImage(t, (i % m.cols) * m.fw, Math.floor(i / m.cols) * m.fh, m.fw, m.fh,
       x + (m.ox - m.W / 2) * k, this.FY + dy + bob + (m.oy - m.H / 2) * k, m.fw * k, m.fh * k);
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.drawImage(w, 0, 0);
-    ctx.save(); ctx.globalAlpha *= a * .96; ctx.drawImage(o, R.x, R.y, R.w, R.h); ctx.restore();
+    this.waterOver(L, a);
   },
 };
 
@@ -1586,7 +1657,7 @@ const titleAnim = {
 const titleScene = {
   p: 0, ready: false, t: 0,
   enter() { this.t = 0; audio.ambience(.04); audio.bgm('lobby'); },
-  exit() { hideFields(); },
+  exit() { hideFields(); titleAnim.stop3d(); },
   update(dt) {
     this.t += dt;
     if (titleLive()) titleAnim.update(dt);
@@ -1601,7 +1672,7 @@ const titleScene = {
   },
   drawPanel() {
     img(titleBgKey(), 0, 0, { w: 720, h: LH });
-    if (titleLive()) titleAnim.draw();
+    if (titleLive()) { titleAnim.draw(); this.grade(); }
     // light sweep
     const g = ctx.createLinearGradient(0, 0, 720, LH);
     g.addColorStop(0, 'rgba(255,240,200,.18)'); g.addColorStop(.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,30,40,.35)');
@@ -1624,6 +1695,21 @@ const titleScene = {
       if (h.click) goHome();
     }
     this.drawRest();
+  },
+  // 湖畔光影：太陽的暖光暈（慢慢呼吸）、遠處薄霧、四周壓暗，把視線帶到石台上的女孩
+  grade() {
+    const t = this.t, still = titleAnim.mode === 'static';
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const a = .16 + (still ? 0 : .04 * Math.sin(t * .7));
+    let g = ctx.createRadialGradient(100, 268, 10, 100, 268, 300);
+    g.addColorStop(0, `rgba(255,214,150,${a})`); g.addColorStop(.45, `rgba(255,190,120,${a * .35})`); g.addColorStop(1, 'rgba(255,180,110,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 720, 700);
+    ctx.globalCompositeOperation = 'source-over';
+    g = ctx.createLinearGradient(0, 470, 0, 640); g.addColorStop(0, 'rgba(255,236,210,0)'); g.addColorStop(.5, 'rgba(255,236,210,.07)'); g.addColorStop(1, 'rgba(255,236,210,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 470, 720, 170);
+    g = ctx.createRadialGradient(250, 700, 260, 360, 640, 900); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(4,14,16,.34)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 720, LH);
+    ctx.restore();
   },
   drawRest() {
     if (this.ready && NET.mode === 'fire' && FB.restored !== undefined) AUTH.draw(this.t);

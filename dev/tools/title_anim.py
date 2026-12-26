@@ -26,13 +26,27 @@ def sheet(paths, cols, name, q):
 T = {}
 for d in 'RL':
     T['girl' + d] = sheet(sorted(glob.glob(f'{GD}/{d}_*.png')), 6, 'title-girl-' + d, 90)
-    T['fish' + d] = sheet(sorted(glob.glob(f'{FD}/{d}_*.png')), 5, 'title-fish-' + d, 90)
+    T['fish' + d] = sheet(sorted(glob.glob(f'{FD}/{d}_*.png'))[:12], 4, 'title-fish-' + d, 90)   # 第 13 格＝第 1 格：不重複，循環才不會頓一下
 # 原圖座標：女孩 560 高的格子裡腳底約 y=545、身體中線 x=140；魚 560 寬的格子身體中心
-T['girl'] = {'fps': 12, 'footY': 545, 'midX': 140, 'k': .58, 'speed': 100}      # k：原圖→畫面（約 290 px 高）；speed：每秒步幅（px，畫面）
+T['girl'] = {'fps': 12, 'footY': 545, 'midX': 140, 'k': .64, 'speed': 97}      # k：原圖→畫面（約 320 px 高，跟 3D 版一樣）；speed：每秒步幅（px，畫面）
 T['fish'] = {'fps': 24, 'k': .47}
 pl = Image.open(PLATE).convert('RGB'); assert pl.size == (1440, 2560)
 pl.save(OUT + 'img/title-bg.webp', 'WEBP', quality=86, method=6)
 man['img']['title-bg'] = {'f': 'img/title-bg.webp', 'w': 720.0, 'h': 1280.0, 's': 2}
 print('title-bg', os.path.getsize(OUT + 'img/title-bg.webp') // 1024, 'KB')
+# 即時 3D 版（dev/title3d/build_girl.py、build_fish.py 產生）：模型與眨眼貼圖
+G3 = os.environ.get('GLB_DIR')
+if G3:
+    import shutil
+    os.makedirs(OUT + 'img/title', exist_ok=True)
+    for a, b in (('girl1.glb', 'img/title/girl1.glb'), ('tarpon.glb', 'img/title/tarpon.glb')): shutil.copy(G3 + '/' + a, OUT + b)
+    Image.open(G3 + '/tex/girl1_eye_blink.png').convert('RGB').save(OUT + 'img/title/girl1_eye_blink.webp', 'WEBP', quality=90)
+    st = Image.open(G3 + '/still.png').convert('RGBA'); al = np.array(st)[:, :, 3]; ys, xs = np.nonzero(al > 4)
+    box = (int(xs.min()) - 4, int(ys.min()) - 4, int(xs.max()) + 5, int(ys.max()) + 5); st = st.crop(box)
+    st.save(OUT + 'img/title-girl-still.webp', 'WEBP', quality=90, alpha_quality=100, method=6)
+    man['img']['title-girl-still'] = {'f': 'img/title-girl-still.webp', 'w': float(st.width), 'h': float(st.height), 's': 1}
+    T['still'] = {'footY': int(ys.max()) - box[1], 'midX': int((xs.min() + xs.max()) / 2) - box[0], 'k': round(320 / (int(ys.max()) - int(ys.min())), 4)}   # 減少動態時的靜止女孩（idle 第 0 格）
+    T['glb'] = {'girl': 'img/title/girl1.glb', 'fish': 'img/title/tarpon.glb', 'blink': 'img/title/girl1_eye_blink.webp'}
+    for f in T['glb'].values(): print(f, os.path.getsize(OUT + f) // 1024, 'KB')
 man['meta']['title'] = T
 json.dump(man, open(OUT + 'assets.json', 'w'), ensure_ascii=False, separators=(',', ':'))
