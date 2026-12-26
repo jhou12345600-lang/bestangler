@@ -4356,25 +4356,34 @@ const pond = {
     text('放', x + 11, top + cell * 15 + 18, { size: 16, weight: 900, align: 'center', color: '#bfe6ff', stroke: '#063247', sw: 3 });
   },
   drawTackleColumn() {
-    const x = LW - 90, y0 = 330;   // the slots (90 wide) sit flush with the right edge
     const rod = S.equip.rod, ln = S.equip.line, fl = S.equip.float, bt = S.equip.bait;
+    // [icon, count or null, slot art with a count tab?]
     const items = [['tackle-icons/rods/' + rod, null], [lineIcon(ln), null]];
     if (!this.isLure()) items.push(['tackle-icons/floats/' + fl, null]);
-    items.push(['tackle-icons/baits/' + bt, BAITS[bt] && BAITS[bt].lure ? null : (S.bait[bt] || 0)]);
+    items.push(['tackle-icons/baits/' + bt, BAITS[bt] && BAITS[bt].lure ? null : (S.bait[bt] || 0), true]);
     if (!A.tex['img:food-8']) ensure(['img:food-8']);
-    items.push(['food-8', Object.values(S.food).reduce((a, n) => a + n, 0)]);   // 食物：點了打開背包裡的食物
+    items.push(['food-8', Object.values(S.food).reduce((a, n) => a + n, 0), true, 'food']);   // 食物：點了打開背包裡的食物
+    // the column runs from under the chat / emote row down to just above the 走動 buttons (they start at y 964):
+    // the slots and the 對話 button shrink together when they would not fit at the official size (.85)
+    const top = 318, bottom = 950, gap = 10, H = it => it[2] ? 130 : 115;
+    const need = items.reduce((a, it) => a + H(it), 0) + 106, k = Math.min(.85, (bottom - top - gap * items.length) / need);
+    const x = LW - 106 * k;   // flush with the right edge
     // while the 透視鏡 is up and reaches over the column, the slots fade out under it (as in the official screen)
     const cover = !S.lensOff && this.lensBox().right > x ? easeOut(this._lensA || 0) : 0, sa = 1 - cover;   // (never on phones now: the lens stops short of the column)
-    if (sa > .02) items.forEach(([icon, count], i) => {
-      const yy = y0 + i * 118;
-      const food = i === items.length - 1, r = ui(i === items.length - 2 ? 'fishing/right_UI-bait' : 'fishing/right_UI', x, yy, { s: .85, a: sa });
-      ui(icon, x + 46, yy + 46, { s: .78, ax: .5, ay: .5, a: sa });
-      ui('fishing/right_UI-blood', x + 8, yy + 86, { s: .85, a: sa });
-      if (count !== null) text(String(count), x + 82, yy + 103, { size: 20, align: 'right', weight: 900, color: '#fff', stroke: '#1a2b3a', a: sa });
-      if (hit('slot' + i, r).click && (food ? ['idle', 'wait'].includes(this.st) : this.st === 'idle')) openModal(food ? foodModal() : tackleModal());
+    let yy = top;
+    items.forEach(([icon, count, tab, kind], i) => {
+      const r = ui(tab ? 'fishing/right_UI-bait' : 'fishing/right_UI', x, yy, { s: k, a: sa });
+      if (sa > .02) {
+        ui(icon, x + 54 * k, yy + 54 * k, { s: .92 * k, ax: .5, ay: .5, a: sa });
+        ui('fishing/right_UI-blood', x + 9.4 * k, yy + 101 * k, { s: k, a: sa });
+        if (count !== null) text(String(count), x + 96 * k, yy + 121 * k, { size: 24 * k, align: 'right', weight: 900, color: '#fff', stroke: '#1a2b3a', a: sa });
+      }
+      const food = kind === 'food';
+      if (sa > .02 && hit('slot' + i, r).click && (food ? ['idle', 'wait'].includes(this.st) : this.st === 'idle')) openModal(food ? foodModal() : tackleModal());
+      yy += H(items[i]) * k + gap;
     });
     // 對話 (官方 2026-12-14): opens the talk bar at the bottom — 現場對話 to everyone on this dock, or 好友對話
-    const ty = y0 + items.length * 118 + 4, canTalk = ['idle', 'wait'].includes(this.st), tb = btn('talkbtn', 'talk/button', LW - 45, ty + 45, { s: .85, glow: this.talkOpen, glowColor: 'rgba(255,230,120,.9)', disabled: !canTalk });
+    const ty = yy - gap + 4, canTalk = ['idle', 'wait'].includes(this.st), tb = btn('talkbtn', 'talk/button', LW - 53 * k, ty + 53 * k, { s: k, glow: this.talkOpen, glowColor: 'rgba(255,230,120,.9)', disabled: !canTalk });
     const unr = NET.unreadAll();
     if (unr) { ctx.save(); ctx.fillStyle = '#ff4a3a'; ctx.beginPath(); ctx.arc(LW - 16, ty + 8, 13, 0, Math.PI * 2); ctx.fill(); ctx.restore(); text(String(Math.min(99, unr)), LW - 16, ty + 9, { size: 15, weight: 900, align: 'center', color: '#fff', baseline: 'middle' }); }
     if (tb.click) {
@@ -4716,17 +4725,17 @@ function staminaModal(kind) {
         staBar('staM', 170, 640, 380, 34, { layer: 1, noTap: true });
         const has = Object.values(S.food).some(n => n > 0);
         if (kind === 'out') {
-          if (textBtn('soBack', '回大廳', 360, 800, 220, 64, { layer: 1, size: 28, colors: ['#ff8a7a', '#c0392b'], edge: '#6a140c' }).click) { closeModal(m); go(lobbyScene); }
+          if (textBtn('soBack', '回大廳', 430, 812, 220, 64, { layer: 1, size: 28, colors: ['#ff8a7a', '#c0392b'], edge: '#6a140c' }).click) { closeModal(m); go(lobbyScene); }
         } else {
-          if (textBtn('soEat', has ? '吃東西' : '買食物', 270, 800, 180, 64, { layer: 1, size: 28, colors: ['#ffd76a', '#e09a1a'], edge: '#6a3a06' }).click) { closeModal(m); openModal(has ? foodModal() : shopModal('food')); }
-          if (textBtn('soNo', kind === 'low' ? '回大廳' : '關閉', 450, 800, 180, 64, { layer: 1, size: 28 }).click) { closeModal(m); if (kind === 'low') go(lobbyScene); }
+          if (textBtn('soEat', has ? '吃東西' : '買食物', 352, 812, 150, 62, { layer: 1, size: 28, colors: ['#ffd76a', '#e09a1a'], edge: '#6a3a06' }).click) { closeModal(m); openModal(has ? foodModal() : shopModal('food')); }
+          if (textBtn('soNo', kind === 'low' ? '回大廳' : '關閉', 516, 812, 150, 62, { layer: 1, size: 28 }).click) { closeModal(m); if (kind === 'low') go(lobbyScene); }
         }
       });
     },
   };
   return m;
 }
-// 食物：背包裡的食物，點一下吃一個
+// 食物：背包裡的食物，點一下吃一個。底板放大 1.15 倍：深色區 (101..619, 422..793) 放體力條和 4x2 格，翻頁在左下角六角的右邊
 function foodModal() {
   ensure(Object.values(FOODS).map(f => 'img:' + f.icon));
   const m = {
@@ -4734,33 +4743,34 @@ function foodModal() {
     draw() {
       dim();
       withPop(m, 360, 640, () => {
-        ui('lobby/pond-board/board', 360, 640, { ax: .5, ay: .5, s: .9 });
-        text('食物', 360, 382, { size: 40, align: 'center', weight: 900, color: '#ffe36a', stroke: '#2f4d0c', sw: 8 });
-        staBar('staF', 150, 440, 420, 34, { layer: 1, noTap: true });
-        const list = Object.keys(FOODS).filter(k => S.food[k] > 0), per = 8;
-        if (m.off >= list.length) m.off = Math.max(0, list.length - per);
+        ui('lobby/pond-board/board', 360, 640, { ax: .5, ay: .5, s: 1.15 });
+        text('食物', 360, 322, { size: 44, align: 'center', weight: 900, color: '#ffe36a', stroke: '#2f4d0c', sw: 8 });
+        staBar('staF', 118, 436, 484, 36, { layer: 1, noTap: true });
+        const list = Object.keys(FOODS).filter(k => S.food[k] > 0), per = 8, pages = Math.max(1, Math.ceil(list.length / per));
+        if (m.off >= list.length) m.off = Math.max(0, (pages - 1) * per);
         if (!list.length) {
-          wrapText('背包裡沒有食物。\n到商店的「食物」可以買。', 360, 560, 420, 40, { size: 26, align: 'center', color: '#fff', weight: 700 });
-          if (textBtn('fdShop', '去商店', 360, 760, 220, 64, { layer: 1, size: 28, colors: ['#ffd76a', '#e09a1a'], edge: '#6a3a06' }).click) { closeModal(m); openModal(shopModal('food')); }
+          wrapText('背包裡沒有食物。\n到商店的「食物」可以買。', 360, 560, 440, 42, { size: 28, align: 'center', color: '#fff', weight: 700 });
+          if (textBtn('fdShop', '去商店', 360, 720, 220, 64, { layer: 1, size: 28, colors: ['#ffd76a', '#e09a1a'], edge: '#6a3a06' }).click) { closeModal(m); openModal(shopModal('food')); }
         }
         for (let i = 0; i < per; i++) {
           const k = list[m.off + i]; if (!k) continue;
-          const x = 177 + (i % 4) * 122, y = 556 + Math.floor(i / 4) * 170, f = FOODS[k];
-          const r = { x: x - 56, y: y - 58, w: 112, h: 160 }, h = hit('fd' + i, r, 1);
-          ctx.save(); roundRect(r.x, r.y, r.w, r.h, 16); ctx.fillStyle = h.held ? 'rgba(255,230,140,.32)' : 'rgba(0,0,0,.22)'; ctx.fill(); ctx.restore();
-          img(f.icon, x, y - 4 + (h.held ? 3 : 0), { ax: .5, ay: .5, s: .78 });
-          text('×' + S.food[k], x + 50, y + 34, { size: 20, align: 'right', weight: 900, color: '#fff', stroke: '#222' });
-          text(k, x, y + 60, { size: 19, align: 'center', weight: 900, color: '#fff', stroke: '#3a1a06', sw: 4, maxW: 108 });
-          text(foodDesc(k), x, y + 84, { size: 15, align: 'center', weight: 700, color: '#ffe9a6', maxW: 108 });
+          const cx = 171 + (i % 4) * 126, cy = 484 + Math.floor(i / 4) * 154, f = FOODS[k];
+          const r = { x: cx - 59, y: cy, w: 118, h: 146 }, h = hit('fd' + i, r, 1), d = h.held ? 2 : 0;
+          ctx.save(); roundRect(r.x, r.y, r.w, r.h, 14); ctx.fillStyle = h.held ? 'rgba(255,230,140,.30)' : 'rgba(0,0,0,.2)'; ctx.fill(); ctx.restore();
+          img(f.icon, cx, cy + 44 + d, { ax: .5, ay: .5, s: .62 });
+          text('×' + S.food[k], r.x + r.w - 8, cy + 76 + d, { size: 19, align: 'right', weight: 900, color: '#fff', stroke: '#222', sw: 4 });
+          text(k, cx, cy + 104, { size: 19, align: 'center', weight: 900, color: '#fff', stroke: '#3a1a06', sw: 4, maxW: r.w - 8 });
+          text(foodDesc(k), cx, cy + 128, { size: 15, align: 'center', weight: 700, color: '#ffe9a6', maxW: r.w - 8 });
           if (h.click) useFood(k);
         }
-        if (list.length > per) {
-          if (textBtn('fdL', '◀', 200, 868, 70, 50, { layer: 1, size: 24 }).click) m.off = Math.max(0, m.off - per);
-          text(`${Math.floor(m.off / per) + 1}/${Math.ceil(list.length / per)}`, 360, 869, { size: 22, align: 'center', weight: 900, color: '#fff', stroke: '#3a1a06' });
-          if (textBtn('fdR', '▶', 520, 868, 70, 50, { layer: 1, size: 24 }).click) m.off = Math.min(list.length - 1, m.off + per);
-        } else if (list.length) text('點一下吃一個', 360, 868, { size: 20, align: 'center', weight: 700, color: 'rgba(255,255,255,.8)' });
+        if (pages > 1) {
+          const pg = Math.floor(m.off / per);
+          if (textBtn('fdL', '◀', 310, 872, 74, 54, { layer: 1, size: 26 }).click) m.off = Math.max(0, m.off - per);
+          text(`${pg + 1}/${pages}`, 430, 873, { size: 26, align: 'center', weight: 900, color: '#fff', stroke: '#3a1a06', sw: 5 });
+          if (textBtn('fdR', '▶', 550, 872, 74, 54, { layer: 1, size: 26 }).click) m.off = Math.min((pages - 1) * per, m.off + per);
+        } else if (list.length) text('點一下吃一個', 430, 873, { size: 22, align: 'center', weight: 900, color: '#fff', stroke: '#3a1a06', sw: 4 });
       });
-      if (btn('fdclose', 'button-close', 640, 352, { s: .8, layer: 1 }).click) closeModal(m);
+      if (btn('fdclose', 'button-close', 664, 300, { s: .8, layer: 1 }).click) closeModal(m);
     },
   };
   return m;
@@ -5736,7 +5746,7 @@ function frameStep(now) {
 }
 
 /* ---------------- boot ---------------- */
-const BUILD = '4ea996d208';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
+const BUILD = 'cf6393ec77';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
 (async function boot() {
   // a browser may keep an old copy of this page for a few minutes after an update: if the live build differs,
   // reload once from a fresh address so the newest version is what runs
