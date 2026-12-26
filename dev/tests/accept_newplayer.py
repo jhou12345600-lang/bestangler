@@ -1,4 +1,4 @@
-# acceptance run for one character, the way a new player does it: title -> 新手馬上玩 -> pick the character -> confirm -> lobby ->
+# acceptance run for one character, the way a new player does it: title -> 新手馬上玩 -> pick the character -> 角色簡介 confirm -> lobby ->
 # pond 1 -> idle, walk right/left, cast, wait, bite + hookset, fight while reeling, landing, catch display. Records an mp4,
 # a contact sheet, the game states seen, page errors and failed requests.
 import subprocess as _sp, sys, time, os, json, functools
@@ -30,7 +30,8 @@ with sync_playwright() as p:
     px = ev('PX'); c = ev(f"SEL_CARDS.find(c=>c.id==='{PICKCARD}')"); sz = ev(f"uiSize('select/character-{c['n']}')")
     tap(px + c['x'] + sz['w'] / 2, c['y'] + sz['h'] / 2); pg.wait_for_timeout(900); res['selected'] = ev('charSelectScene.sel')
     pg.screenshot(path=f'{RD}/s0_select.jpg', type='jpeg', quality=85)
-    tap(px + 360, 1176); pg.wait_for_timeout(700); tap(px + 270, 800)
+    tap(px + 360, 1176); pg.wait_for_function('scene === charIntroScene && fade === 0', timeout=60000); pg.wait_for_timeout(900)   # 角色簡介
+    pg.screenshot(path=f'{RD}/s0b_intro.jpg', type='jpeg', quality=85); tap(px + 238, 1186)
     pg.wait_for_function('scene === lobbyScene && fade === 0', timeout=60000); pg.wait_for_timeout(1000)
     res['saved_char'] = ev('[S.char, S.charPicked]'); pg.screenshot(path=f'{RD}/s1_lobby.jpg', type='jpeg', quality=85)
     if CH == 'heroine': ev("S.char = 'g'; save()"); res['old_save_char'] = ev('[S.char, charId(S.char), charKey(S.char)]')

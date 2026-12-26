@@ -172,18 +172,19 @@ const PONDS = [
     rules: ['本池限用手竿及投竿釣組。', '每釣 10 分鐘收金幣 1000 元。', '可以無限丟出竿。', '不得使用誘餌。', '采金：白石鱸 500、眼斑擬石首魚 700、點帶石斑 1000、龍膽石斑 3000 金幣。'],
     fish: ['whitegrunt', 'corvina', 'grouper', 'giantgrouper'], pin: [1575, 740], btn: 'lobby/button-pond4' },
 ];
-// 裝備-釣竿: cast = 拋投距離 (1 nearest … 5 farthest), line = 釣線長度 (m), minCm~maxCm = 魚體尺寸限制（官方 2026-12-16 改成範圍）. len/kind are for drawing.
+// 裝備-釣竿: cast = 拋投距離 (1 nearest … 5 farthest), line = 釣線長度 (m), minCm~maxCm = 魚體尺寸限制（官方 2026-12-16 改成範圍）, sta = 每拋投一次消耗的體力
+// （數值表 2026-12-26；MH 不在表上，暫定 7）. len/kind are for drawing.
 const RODS_BY_CODE = {};
 const RODS = {
-  '5feet':  { name: '5 尺手竿',  code: 'SR', kind: 'pole', cast: 1, line: 15, minCm: 5, maxCm: 15, len: 260, price: [500, 's'] },
-  '12feet': { name: '12 尺手竿', code: 'H1', kind: 'pole', cast: 1, line: 36, minCm: 10, maxCm: 30, len: 300, price: [0, 's'] },
-  '15feet': { name: '15 尺手竿', code: 'H2', kind: 'pole', cast: 2, line: 45, minCm: 15, maxCm: 50, len: 340, price: [1000, 's'] },
-  '18feet': { name: '18 尺手竿', code: 'H3', kind: 'pole', cast: 3, line: 54, minCm: 20, maxCm: 80, len: 380, price: [3000, 's'] },
-  'C300':   { name: '輕投竿',    code: 'C300', kind: 'cast', cast: 4, line: 500, minCm: 30, maxCm: 100, len: 330, price: [500, 'g'] },
-  'C360':   { name: '重投竿',    code: 'C360', kind: 'cast', cast: 5, line: 900, minCm: 40, maxCm: 169, len: 360, price: [1000, 'g'] },
-  'UL':     { name: '微拋路亞竿', code: 'UL', kind: 'lure', cast: 4, line: 300, minCm: 15, maxCm: 60, len: 300, price: [300, 'g'] },
-  'ML':     { name: '鱒魚竿',    code: 'ML', kind: 'lure', cast: 5, line: 500, minCm: 20, maxCm: 99, len: 320, price: [500, 'g'] },
-  'MH':     { name: '重型路亞竿', code: 'MH', kind: 'lure', cast: 5, line: 700, minCm: 25, maxCm: 120, len: 340, price: [800, 'g'] },   // 不在官方釣竿表，深水魚假餌需要（估）
+  '5feet':  { name: '5 尺手竿',  code: 'SR', kind: 'pole', cast: 1, line: 15, minCm: 5, maxCm: 15, sta: 1, len: 260, price: [500, 's'] },
+  '12feet': { name: '12 尺手竿', code: 'H1', kind: 'pole', cast: 1, line: 36, minCm: 10, maxCm: 30, sta: 2, len: 300, price: [0, 's'] },
+  '15feet': { name: '15 尺手竿', code: 'H2', kind: 'pole', cast: 2, line: 45, minCm: 15, maxCm: 50, sta: 3, len: 340, price: [1000, 's'] },
+  '18feet': { name: '18 尺手竿', code: 'H3', kind: 'pole', cast: 3, line: 54, minCm: 20, maxCm: 80, sta: 4, len: 380, price: [3000, 's'] },
+  'C300':   { name: '輕投竿',    code: 'C300', kind: 'cast', cast: 4, line: 500, minCm: 30, maxCm: 100, sta: 7, len: 330, price: [500, 'g'] },
+  'C360':   { name: '重投竿',    code: 'C360', kind: 'cast', cast: 5, line: 900, minCm: 40, maxCm: 169, sta: 8, len: 360, price: [1000, 'g'] },
+  'UL':     { name: '微拋路亞竿', code: 'UL', kind: 'lure', cast: 4, line: 300, minCm: 15, maxCm: 60, sta: 5, len: 300, price: [300, 'g'] },
+  'ML':     { name: '鱒魚竿',    code: 'ML', kind: 'lure', cast: 5, line: 500, minCm: 20, maxCm: 99, sta: 6, len: 320, price: [500, 'g'] },
+  'MH':     { name: '重型路亞竿', code: 'MH', kind: 'lure', cast: 5, line: 700, minCm: 25, maxCm: 120, sta: 7, len: 340, price: [800, 'g'] },   // 不在官方釣竿表，深水魚假餌需要（估）
 };
 for (const k in RODS) RODS_BY_CODE[RODS[k].code] = k;
 // 裝備-釣線: S = 承受力, life = 生命值 (casts; 0 = 無限), rods → species that will bite
@@ -246,6 +247,55 @@ const rodLabel = r => r === 'H' ? '手竿' : r === 'SR' ? '5 尺手竿' : r;
 const floatFits = (floatK, rodK) => { const f = FLOATS[floatK]; return !!f && (f.rods.includes(rodGroup(rodK)) || f.rods.includes(rodK)); };
 const baitFits = (baitK, rodK) => { const b = BAITS[baitK]; return !!b && (b.rods.includes(rodGroup(rodK)) || b.rods.includes(rodK)); };
 const BAIT_PACK = 10;           // 每一包為十單位
+/* ---------------- 體力（數值表 2026-12-26：「角色」「裝備-釣竿」「裝備-食物」） ----------------
+   角色有體力上限；每拋投一次扣釣竿的「消耗體力」，體力不夠就不能拋，體力歸 0 時強制離開釣場。食物補體力（不超過上限），
+   膠囊／丸／藥提高體力上限。加權值：魚咬鉤機率增加 —— 依目前釣竿的釣法，中鉤率 HOOK_RATE 加上這個值。 */
+const CHAR_STATS = {
+  johnson: { sta: 250, bonus: { pole: .04, cast: .04, lure: .04, small: .04 }, intro: ['全能的釣手', '每一種釣法中鉤率+4%'] },
+  giloria: { sta: 170, bonus: { pole: .10, lure: .08 }, intro: ['專長手竿跟路亞兩種釣法', '中鉤率+10%及+8%'] },
+  anthony: { sta: 200, bonus: { cast: .10 }, intro: ['特別專長於遠投釣法', '中鉤率+10%'] },
+  ruolan: { sta: 150, bonus: { lure: .10, cast: .08 }, intro: ['專長路亞跟遠投兩種釣法', '中鉤率+10%及+8%'] },
+  kaori: { sta: 120, bonus: { pole: .08, small: .10 }, intro: ['專長手竿跟小物兩種釣法', '中鉤率+8%及+10%'] },
+  // 舊帳號的男主角／女主角不在數值表：體力暫用強森／格羅麗亞的值（官方 12-19 的對應），沒有釣法加權
+  boy: { sta: 250, bonus: {} }, girl: { sta: 170, bonus: {} },
+};
+const STYLE_NAME = { pole: '手竿釣', lure: '路亞釣', cast: '遠投釣', small: '小物釣' };
+const rodStyle = k => { const r = RODS[k] || RODS['12feet']; return r.code === 'SR' ? 'small' : r.kind; };
+const charBonus = (c = S.char, k = S.equip.rod) => ((CHAR_STATS[charId(c)] || {}).bonus || {})[rodStyle(k)] || 0;
+const hookRate = () => HOOK_RATE + charBonus();
+// 裝備-食物：sta = 體力+，max = 體力上限+；price 每一個
+const FOODS = {
+  '糖果': { sta: 1, price: [10, 's'] }, '餅乾': { sta: 3, price: [20, 's'] }, '土司': { sta: 5, price: [30, 's'] }, '法國麵包': { sta: 10, price: [40, 's'] },
+  '胡椒餅': { sta: 15, price: [50, 's'] }, '泡麵': { sta: 20, price: [60, 's'] }, '蛋糕': { sta: 30, price: [70, 's'] }, '雞排': { sta: 40, price: [80, 's'] },
+  '披薩': { sta: 50, price: [90, 's'] }, '餛飩麵': { sta: 60, price: [100, 's'] }, '豬排飯': { sta: 70, price: [150, 's'] }, '牛肉麵': { sta: 80, price: [200, 's'] },
+  '牛排': { sta: 90, price: [250, 's'] }, '健體膠囊': { max: 10, price: [5, 'g'] }, '強體丸': { max: 25, price: [10, 'g'] }, '爆體藥': { max: 50, price: [20, 'g'] },
+};
+Object.keys(FOODS).forEach((k, i) => { FOODS[k].icon = 'food-' + (i + 1); });
+const foodDesc = k => { const f = FOODS[k]; return f.max ? `體力上限 +${f.max}` : `體力 +${f.sta}`; };
+// 數值表沒有寫體力會不會自然恢復：暫定每 3 分鐘回 1 點（離線也算），回滿為止，等官方數值
+const STA_REGEN_MS = 3 * 60 * 1000;
+const staMax = () => (CHAR_STATS[charId(S.char)] || CHAR_STATS.giloria).sta + (S.staBonus || 0);
+function staTick() {
+  const mx = staMax(), now = Date.now();
+  if (!(S.staT > 0)) S.staT = now;
+  if (S.sta >= mx) { if (S.sta > mx) S.sta = mx; S.staT = now; return S.sta; }
+  const n = Math.floor((now - S.staT) / STA_REGEN_MS);
+  if (n > 0) { S.sta = Math.min(mx, S.sta + n); S.staT = S.sta >= mx ? now : S.staT + n * STA_REGEN_MS; save(); }
+  return S.sta;
+}
+const staCost = () => (RODS[S.equip.rod] || {}).sta || 0;
+function useFood(k) {
+  const f = FOODS[k]; if (!f || !(S.food[k] > 0)) return false;
+  staTick();
+  if (f.sta && S.sta >= staMax()) { say('體力已經是滿的'); return false; }
+  S.food[k]--; if (S.food[k] <= 0) delete S.food[k];
+  const before = S.sta;
+  if (f.max) { S.staBonus = (S.staBonus || 0) + f.max; S.sta += f.max; }
+  if (f.sta) S.sta = Math.min(staMax(), S.sta + f.sta);
+  save(); audio.play('coins', .5);
+  say(f.max ? `吃了${k}：體力上限 +${f.max}（${staMax()}）` : `吃了${k}：體力 +${S.sta - before}`);
+  return true;
+}
 /* FLOAT_SIGNS:begin (tools/float_signs_1216.py) */
 const FLOAT_SIGNS = {"snyderi":[[5,10,{"small":"1.上下抖動狀態2-3下.2.抖動三下後整個下沉.3.緩緩下沉到水裡拖走.4.下沉到水裡一下緩緩上浮.","ball":"上下抖動狀態2-3下.","short":"下沉一格後浮起連續1~2次.","long":"下沉二格後浮起連續1~2次.","feeling":"下沉二格到四格後浮起連續1~2次."}]],"rhodeus":[[5,10,{"small":"1.上下抖動狀態2-3下.2.抖動三下後整個下沉.3.緩緩下沉到水裡拖走.4.下沉到水裡一下緩緩上浮.","ball":"上下抖動狀態2-3下.","short":"下沉一格後浮起連續1~2次.","long":"下沉二格後浮起連續1~2次.","feeling":"下沉二格到四格後浮起連續1~2次."}]],"tanakia":[[5,10,{"small":"1.上下抖動狀態2-3下.2.抖動三下後整個下沉.3.緩緩下沉到水裡拖走.4.下沉到水裡一下緩緩上浮.","ball":"上下抖動狀態2-3下.","short":"下沉一格後浮起連續1~2次.","long":"下沉二格後浮起連續1~2次.","feeling":"下沉二格到四格後浮起連續1~2次."}]],"niloticus":[[5,10,{"small":"1.快速下沉到水裡拖走.","ball":"上下抖動狀態2-3下.","short":"下沉1/3後浮起連續1~3次.","long":"下沉三格後浮起連續1~3次.","feeling":"下沉三到五格後浮起連續1~3次."}],[11,20,{"ball":"下沉一半後浮起,連續一到二次.","short":"下沉一半後浮起,連續二到三次後整個下沉.","long":"下沉一半後浮起,連續二到三次後整個下沉.","feeling":"下沉一半後浮起,連續二到三次後整個下沉."}],[21,30,{"ball":"下沉後浮起,連續一到二次.","short":"下沉後浮起,連續一到三次.","long":"下沉後浮起,連續一到三次.","feeling":"下沉後浮起,連續一到三次.","big-ball":"下沉1/3後浮起,連續一到二次.","big-long":"下沉2/3後浮起,連續一到二次."}]],"tinfoil":[[5,10,{"small":"1.上下抖動狀態.2.抖動三下後整個下沉.3.緩緩下沉到水裡拖走.4.下沉到水裡一下緩緩上浮.","ball":"上下抖動狀態.","short":"下沉1/3後浮起連續1~3次.","long":"下沉三格後浮起連續1~3次.","feeling":"下沉三到五格後浮起連續1~3次."}],[11,20,{"ball":"下沉一半後浮起再整個下沉.","short":"下沉一半後浮起,連續二到三次後整個下沉.","long":"下沉一半後浮起,連續二到三次後整個下沉.","feeling":"下沉一半後浮起,連續二到三次後整個下沉."}],[21,30,{"ball":"下沉2/3後浮起再整個下沉.","short":"下沉後浮起,連續一到三次.","long":"下沉後浮起,連續一到三次.","feeling":"下沉後浮起,連續一到三次.","big-ball":"下沉1/3後浮起,連續一到二次.","big-long":"下沉2/3後浮起,連續一到二次."}],[31,40,{"ball":"下沉後浮起再整個下沉.","short":"下沉後浮起,連續一到三次.","long":"下沉後浮起,連續一到三次.","feeling":"下沉後浮起,連續一到三次.","big-ball":"下沉2/3後浮起,連續一到二次.","big-long":"下沉後浮起,連續一到二次."}],[41,45,{"ball":"下沉後浮起再整個下沉.","short":"下沉後浮起,連續一到三次.","long":"下沉後浮起,連續一到三次.","feeling":"下沉後浮起,連續一到三次.","big-ball":"下沉後浮起,連續一到二次.","big-long":"下沉後浮起,連續一到二次."}]],"rainbow":[[5,10,{"small":"1.快速下沉到水裡拖走.","ball":"下沉一半後浮起,連續一到二次.","short":"下沉後拖走.","long":"下沉後拖走.","feeling":"下沉後拖走."}],[11,20,{"ball":"下沉後浮起,連續一到二次.","short":"下沉後拖走.","long":"下沉後拖走.","feeling":"下沉後拖走."}],[21,30,{"ball":"下沉後拖走.","short":"下沉後拖走.","long":"下沉後拖走.","feeling":"下沉後拖走.","big-ball":"下沉1/3後浮起,連續一到二次.","big-long":"下沉2/3後浮起,連續一到二次."}]],"carp":[[5,10,{"small":"1.緩緩下沉到水裡拖走,停2秒後上浮.2.下沉到水裡2秒後緩緩上浮.","ball":"下沉1/3在水底停3秒後上浮.","short":"下沉一半在水底停3秒後上浮.","long":"下沉2/3在水底停3秒後上浮.","feeling":"下沉在水底停3秒後上浮."}],[11,20,{"ball":"下沉一半在水底停3秒後上浮.","short":"下沉2/3在水底停3秒後上浮.","long":"下沉在水底停3秒後上浮.","feeling":"下沉在水底停3秒後上浮."}],[21,30,{"ball":"下沉2/3在水底停3秒後上浮.","short":"下沉在水底停3秒後上浮.","long":"下沉在水底停3秒後上浮.","feeling":"下沉在水底停3秒後上浮.","big-ball":"下沉1/3後浮起.","big-long":"下沉2/3後浮起."}],[31,40,{"ball":"下沉在水底停3秒後上浮.","short":"下沉在水底停3秒後上浮.","long":"下沉在水底停3秒後上浮.","feeling":"下沉在水底停3秒後上浮.","big-ball":"下沉2/3後浮起.","big-long":"下沉後浮起."}],[41,50,{"ball":"下沉在水底停3秒後上浮.","short":"下沉在水底停3秒後上浮.","long":"下沉在水底停3秒後上浮.","feeling":"下沉在水底停3秒後上浮.","big-ball":"下沉後浮起.","big-long":"下沉後浮起."}],[51,60,{"ball":"下沉在水底停3秒後上浮.","short":"下沉在水底停3秒後上浮.","long":"下沉在水底停3秒後上浮.","feeling":"下沉在水底停3秒後上浮.","big-ball":"下沉後浮起.","big-long":"下沉後浮起."}],[61,70,{"ball":"下沉在水底停3秒後上浮.","short":"下沉在水底停3秒後上浮.","long":"下沉在水底停3秒後上浮.","feeling":"下沉在水底停3秒後上浮.","big-ball":"下沉後浮起.","big-long":"下沉後浮起."}],[71,80,{"ball":"下沉在水底停3秒後上浮.","short":"下沉在水底停3秒後上浮.","long":"下沉在水底停3秒後上浮.","feeling":"下沉在水底停3秒後上浮.","big-ball":"下沉後浮起.","big-long":"下沉後浮起."}]],"tilapia":[[5,10,{"small":"4.下沉到水裡一下緩緩上浮.","ball":"上下抖動狀態2-3下.","short":"下沉1/3後浮起連續1~3次.","long":"下沉三格後浮起連續1~3次.","feeling":"下沉三到五格後浮起連續1~3次."}],[11,20,{"ball":"下沉一半後浮起,連續一到二次.","short":"下沉一半後浮起,連續二到三次後整個下沉.","long":"下沉一半後浮起,連續二到三次後整個下沉.","feeling":"下沉一半後浮起,連續二到三次後整個下沉."}],[21,30,{"ball":"下沉後浮起,連續一到二次.","short":"下沉後浮起,連續一到三次.","long":"下沉後浮起,連續一到三次.","feeling":"下沉後浮起,連續一到三次.","big-ball":"下沉1/3後浮起,連續一到二次.","big-long":"下沉2/3後浮起,連續一到二次."}],[31,40,{"ball":"下沉後浮起,連續一到二次.","short":"下沉後浮起,連續一到三次.","long":"下沉後浮起,連續一到三次.","feeling":"下沉後浮起,連續一到三次.","big-ball":"下沉2/3後浮起,連續一到二次.","big-long":"下沉後浮起,連續一到二次."}],[41,49,{"ball":"下沉後浮起,連續一到二次.","short":"下沉後浮起,連續一到三次.","long":"下沉後浮起,連續一到三次.","feeling":"下沉後浮起,連續一到三次.","big-ball":"下沉後浮起,連續一到二次.","big-long":"下沉後浮起,連續一到二次."}]],"crucian":[[5,10,{"small":"1.緩緩下沉到水裡拖走.2.下沉到水裡一下緩緩上浮.","ball":"上下抖動狀態.","short":"下沉1/3後浮起連續1~3次.","long":"下沉三格後浮起連續1~3次.","feeling":"下沉三到五格後浮起連續1~3次."}],[11,20,{"ball":"下沉一半後浮起再整個下沉.","short":"下沉一半後浮起,連續二到三次後整個下沉.","long":"下沉一半後浮起,連續二到三次後整個下沉.","feeling":"下沉一半後浮起,連續二到三次後整個下沉."}],[21,30,{"ball":"下沉2/3後浮起再整個下沉.","short":"下沉後浮起,連續一到三次.","long":"下沉後浮起,連續一到三次.","feeling":"下沉後浮起,連續一到三次.","big-ball":"下沉1/3後浮起,連續一到二次.","big-long":"下沉2/3後浮起,連續一到二次."}]],"whitegrunt":[[0,999,{"ball":"下沉後浮起.","big-ball":"下沉後浮起.","big-long":"下沉後浮起."}]],"corvina":[[0,999,{"ball":"下沉後浮起.","big-ball":"下沉後浮起.","big-long":"下沉後浮起."}]],"grouper":[[0,999,{"ball":"下沉後浮起.","big-ball":"下沉後浮起.","big-long":"下沉後浮起."}]],"giantgrouper":[[0,999,{"ball":"下沉後浮起.","big-ball":"下沉後浮起.","big-long":"下沉後浮起."}]],"culter":[[0,999,{"ball":"下沉後浮起.","big-ball":"下沉後浮起.","big-long":"下沉後浮起."}]],"bbass":[[0,999,{"ball":"下沉後浮起.","big-ball":"下沉後浮起.","big-long":"下沉後浮起."}]],"peacock":[[0,999,{"ball":"下沉後浮起.","big-ball":"下沉後浮起.","big-long":"下沉後浮起."}]]};
 /* FLOAT_SIGNS:end */
@@ -335,6 +385,7 @@ function freshSave() {
     epw: { k: '', v: 0 }, epm: { k: '', v: 0 },
     records: {}, today: { date: today(), list: [] }, lastLogin: '', bet: {}, totalCaught: 0, sound: true,
     char: 'giloria', uw: true, blocked: {}, gifts: { date: today(), n: 0 },
+    sta: null, staBonus: 0, staT: 0, food: {},   // sta：載入時補成角色的體力上限（舊存檔也是）
   };
 }
 let S = freshSave();
@@ -371,6 +422,12 @@ function migrateSave() {
     S.charV = 2;
   }
   S.char = charId(S.char);
+  // 2026-12-26 體力：舊存檔一開始是滿的；食物只留數值表上有的
+  if (!S.food || typeof S.food !== 'object' || Array.isArray(S.food)) S.food = {};
+  for (const k of Object.keys(S.food)) if (!FOODS[k] || !(S.food[k] > 0)) delete S.food[k]; else S.food[k] = Math.floor(S.food[k]);
+  if (!(S.staBonus >= 0)) S.staBonus = 0;
+  if (typeof S.sta !== 'number' || !isFinite(S.sta)) { S.sta = staMax(); S.staT = Date.now(); }
+  S.sta = clamp(Math.floor(S.sta), 0, staMax());
   if (typeof S.charPicked !== 'boolean') S.charPicked = !!(S.totalCaught > 0 || S.ep > 0 || (S.name && S.name !== '神釣手' && !String(S.name).startsWith('訪客')));
 }
 // A cloud save is a JSON string. A save edited by hand in the Firebase console can come back as an object
@@ -383,7 +440,7 @@ function parseSave(v) {
   if (!o.owned.rod.length) o.owned.rod = ['12feet']; if (!o.owned.line.length) o.owned.line = ['2']; if (!o.owned.float.length) o.owned.float = ['ball'];
   if (o.today) o.today.list = arr(o.today.list);
   if (Array.isArray(o.bet)) o.bet = Object.fromEntries(o.bet.map((v, i) => [i, v]).filter(([, v]) => v != null));
-  for (const k of ['bait', 'records', 'blocked', 'equip']) if (!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) delete o[k];
+  for (const k of ['bait', 'records', 'blocked', 'equip', 'food']) if (!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) delete o[k];
   return o;
 }
 // One-time account adjustments (官方指示). Each runs once per account: its id is recorded in the save (S.grants),
@@ -453,9 +510,9 @@ function img(key, x, y, o = {}) {
   if (o.a !== undefined) ctx.globalAlpha = 1;
   return { x: dx, y: dy, w, h };
 }
-function uiSize(key) { const u = A.man.ui[key]; return u ? { w: u.w / u.s, h: u.h / u.s } : { w: 0, h: 0 }; }
+function uiSize(key) { const u = A.man.ui[key]; if (!u && A.man.img[key]) return { w: A.man.img[key].w, h: A.man.img[key].h }; return u ? { w: u.w / u.s, h: u.h / u.s } : { w: 0, h: 0 }; }
 function ui(key, x, y, o = {}) {
-  const u = A.man.ui[key]; if (!u) return null;
+  const u = A.man.ui[key]; if (!u) return A.man.img[key] ? img(key, x, y, o) : null;   // single pictures (img:) too
   const t = A.tex['atlas:' + u.a];
   const s = o.s ?? 1, w = (o.w ?? u.w / u.s * s), h = (o.h ?? u.h / u.s * s);
   const dx = x - w * (o.ax ?? 0), dy = y - h * (o.ay ?? 0);
@@ -1476,6 +1533,7 @@ function hudTop(o = {}) {
   drawPencil(166 + nw, y0 + 32);
   if (hit('rename', { x: 150, y: y0 + 8, w: nw + 50, h: 48 }, o.layer ?? 0).click) openModal(renameModal());
   text(title(), 160, y0 + 66, { size: 22, font: 'var(--brush)', weight: 700, stroke: '#5a1500', color: '#ffd24a', sw: 5 });
+  staBar('staT', 150, y0 + 84, 196, 32, { layer: o.layer ?? 0 });
   // currencies
   const px = 360;
   ui('top-UI/gold_coin-panel', px, y0 + 2, { s: .78 });
@@ -1492,6 +1550,19 @@ function hudTop(o = {}) {
   ctx.save(); roundRect(sr.x + 8, sr.y + 6, 54, 42, 12); ctx.fillStyle = 'rgba(4,40,60,.55)'; ctx.fill(); ctx.restore();
   drawSpeaker(sr.x + 35, sr.y + 27, S.sound);
   if (sh.click) audio.setSound(!S.sound);
+}
+// 體力條：點一下打開食物
+function staBar(id, x, y, w, h, o = {}) {
+  const v = staTick(), mx = staMax(), k = clamp(v / Math.max(1, mx), 0, 1), low = v < staCost() || k < .15;
+  ctx.save();
+  roundRect(x, y, w, h, h / 2); ctx.fillStyle = 'rgba(4,30,46,.72)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.stroke();
+  if (k > 0) { const iw = Math.max(h - 6, (w - 6) * k); roundRect(x + 3, y + 3, iw, h - 6, (h - 6) / 2);
+    const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, low ? '#ff9a7a' : '#ffd36a'); g.addColorStop(1, low ? '#d8321c' : '#ea6a12'); ctx.fillStyle = g; ctx.fill(); }
+  ctx.restore();
+  text('體力', x + 12, y + h / 2 + 1, { size: h * .66, weight: 900, color: '#fff', stroke: '#5a1a00', sw: 4 });
+  text(`${v}/${mx}`, x + w - 12, y + h / 2 + 1, { size: h * .66, weight: 900, align: 'right', color: '#fff', stroke: '#0a3a52', sw: 4 });
+  if (low && v < staCost()) { ctx.save(); ctx.globalAlpha = .35 + .35 * Math.sin(T * 6); roundRect(x - 2, y - 2, w + 4, h + 4, h / 2 + 2); ctx.strokeStyle = '#ff5a3a'; ctx.lineWidth = 3; ctx.stroke(); ctx.restore(); }
+  if (hit(id, { x, y: y - 6, w, h: h + 12 }, o.layer ?? LAYER).click && !o.noTap) openModal(foodModal());
 }
 function drawPencil(x, y) {
   ctx.save(); ctx.translate(x + 9, y); ctx.rotate(-.75);
@@ -1568,10 +1639,10 @@ const SEL_CARDS = [   // top-left corners in the 720x1280 design (official layou
 ];
 const charSelectScene = {
   t: 0, sel: null, press: null, alpha: {}, busy: false,
-  enter() {
-    this.t = 0; this.sel = null; this.press = null; this.busy = false;
+  enter(keep) {
+    this.t = 0; this.sel = CHARS[keep] ? keep : null; this.pickT = 0; this.press = null; this.busy = false;
     audio.bgm('lobby');
-    ensure(['img:select-bg']);
+    ensure(['img:select-bg', ...charIntroAssets()]);
   },
   exit() {},
   update(dt) { this.t += dt; },
@@ -1643,16 +1714,65 @@ const charSelectScene = {
       const a = clamp((t - .6) / .3, 0, 1);
       text(this.sel ? `已選擇：${CHARS[this.sel].n}（選定後不能更換）` : '點選一位角色，選定後不能更換', 360, 1094, { size: 24, weight: 900, align: 'center', color: this.sel ? '#ffe9a6' : '#fff', stroke: '#3a1d08', sw: 6, a });
       const b = btn('selok', 'select/button-ok', 360, 1176, { press: 'select/button-ok-press', disabled: !ready, glow: ready ? 1 : 0, glowColor: 'rgba(170,255,120,.8)' });
-      if (b.click && ready) openModal(confirmModal(`確定選擇「${CHARS[this.sel].n}」嗎？\n選定之後就不能再更換角色。`, () => this.confirm()));
+      if (b.click && ready) go(charIntroScene, this.sel);   // 流程：角色選擇 → 角色資料（角色簡介）→ 大廳
     }
   },
   confirm() {
     if (!this.sel || this.busy) return;
     this.busy = true;
-    S.char = this.sel; S.charPicked = true; S.charPickedAt = Date.now(); S.charV = 2; save();
+    S.char = this.sel; S.charPicked = true; S.charPickedAt = Date.now(); S.charV = 2;
+    S.sta = staMax(); S.staT = Date.now(); save();   // 體力從滿的開始
     NET.lastJson = ''; try { NET.saveProfile(); } catch (e) {}
     ensure(charAssets(S.char).concat(catchAssets(S.char), headAssets(S.char)));
     go(lobbyScene);
+  },
+};
+
+/* =====================================================================
+   SCENE: 角色簡介（官方 2026-12-26 card.rar＋示意圖）— 選好角色後先看卡片：體力、專長；確認進大廳，返回重選
+   卡片照官方卡框量的位置：立繪在透明窗 (97..638, 161..690)，名牌在上方橫幅，體力數字接在「體力」後面，簡介在下方羊皮紙。
+   ===================================================================== */
+const charIntroAssets = id => ['img:select-bg', 'img:title-intro', 'img:card-frame', 'img:card-btn-ok', 'img:card-btn-ok-press', 'img:card-btn-back', 'img:card-btn-back-press',
+  ...(id ? ['img:card-' + id, 'img:card-name-' + id] : Object.keys(CHAR_STATS).filter(k => A.man.img['card-' + k]).flatMap(k => ['img:card-' + k, 'img:card-name-' + k]))];
+function drawCharCard(id, cx, top, k) {   // card at scale k, centred on cx, its top edge at top
+  const x0 = cx - 729 * k / 2, P = (x, y) => [x0 + x * k, top + y * k], st = CHAR_STATS[id] || {};
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 30 * k; ctx.shadowOffsetY = 12 * k;
+  const [wx, wy] = P(96, 160); ctx.fillStyle = '#1c2a1a'; ctx.fillRect(wx, wy, 544 * k, 532 * k); ctx.restore();
+  const [px, py] = P(95, 158); img('card-' + id, px, py, { w: 546 * k, h: 536 * k });
+  const [fx, fy] = P(0, 0); img('card-frame', fx, fy, { w: 729 * k, h: 982 * k });
+  const nm = A.man.img['card-name-' + id];
+  if (nm) { const [nx, ny] = P(364, 106), ns = Math.min(1.25, 250 / nm.w) * k; img('card-name-' + id, nx, ny, { s: ns, ax: .5, ay: .5 }); }
+  else { const [nx, ny] = P(364, 108); text(CHARS[id].n, nx, ny, { size: 40 * k, align: 'center', weight: 900, color: '#5a2a0a' }); }
+  const [sx, sy] = P(352, 672); text(String(st.sta || ''), sx, sy, { size: 50 * k, weight: 900, color: '#fff', stroke: '#3a1404', sw: 6 * k });
+  const L = st.intro || [];
+  L.forEach((l, i) => { const [tx, ty] = P(364, 820 + (i - (L.length - 1) / 2) * 44); text(l, tx, ty, { size: 34 * k, align: 'center', weight: 700, color: '#3b2614', maxW: 430 * k }); });
+}
+const charIntroScene = {
+  t: 0, id: null, busy: false,
+  enter(id) { this.t = 0; this.id = CHARS[id] && CHAR_STATS[id] ? id : 'giloria'; this.busy = false; ensure(charIntroAssets(this.id)); },
+  exit() {},
+  update(dt) { this.t += dt; },
+  draw() {
+    const bs = Math.max(LW / 1280, LH / 1280);
+    if (A.tex['img:select-bg']) img('select-bg', (LW - 1280 * bs) / 2, (LH - 1280 * bs) / 2, { w: 1280 * bs, h: 1280 * bs });
+    else { ctx.fillStyle = '#4a2c17'; ctx.fillRect(0, 0, LW, LH); }
+    withView(PX, 0, 1, () => this.drawPanel());
+  },
+  drawPanel() {
+    const t = this.t, ti = easeBack(clamp(t / .45, 0, 1)), ck = easeBack(clamp((t - .1) / .45, 0, 1));
+    img('title-intro', 360, 104, { ax: .5, ay: .5, s: .98 * (.6 + .4 * ti), a: clamp(t / .25, 0, 1) });
+    // the card: pops in, then breathes a little
+    const k = .865 * (.9 + .1 * ck), top = 205 + (1 - ck) * 50 + Math.sin(t * 1.6) * 3;
+    ctx.save(); ctx.globalAlpha = clamp((t - .1) / .3, 0, 1); drawCharCard(this.id, 360, top, k); ctx.restore();
+    if (t > .5) {
+      const a = clamp((t - .5) / .25, 0, 1); ctx.save(); ctx.globalAlpha = a;
+      text('選定後不能更換角色', 360, 1112, { size: 22, weight: 900, align: 'center', color: '#ffe9a6', stroke: '#3a1d08', sw: 5 });
+      const ok = btn('ciOk', 'card-btn-ok', 238, 1186, { press: 'card-btn-ok-press', s: .86, disabled: this.busy });
+      const bk = btn('ciBack', 'card-btn-back', 482, 1186, { press: 'card-btn-back-press', s: .86, disabled: this.busy });
+      ctx.restore();
+      if (ok.click && !this.busy) { this.busy = true; charSelectScene.sel = this.id; charSelectScene.busy = false; charSelectScene.confirm(); }
+      if (bk.click && !this.busy) { this.busy = true; go(charSelectScene, this.id); }
+    }
   },
 };
 
@@ -2052,6 +2172,7 @@ function hudLobby() {
   text(fmt(S.ep) + ' EP', 872, 138, { size: 28, weight: 900, color: '#fff', stroke: '#0a4a6a', maxW: 790 + 240 - 872 });
   ui('top-UI/silver_coin-panel', 1056, 98, { s: 1 });
   text(fmt(COINFX.shown('silver')), 1140, 138, { size: 30, weight: 900, color: '#fff', stroke: '#0a4a6a', maxW: 1056 + 240 - 1140 }); COINFX.mark('silver', 1096, 138);
+  staBar('staL', 792, 160, 504, 40);
 }
 
 /* =====================================================================
@@ -2681,6 +2802,9 @@ const pond = {
   /* ----- cast ----- */
   startCast(power) {
     const err = this.tackleOk(); if (err) { openModal(messageModal(err, '提示')); this.setState('idle'); return; }
+    staTick();
+    if (S.sta < staCost()) { openModal(staminaModal(S.sta <= 0 ? 'out' : 'low')); this.setState('idle'); return; }
+    S.sta = Math.max(0, S.sta - staCost());
     const p = this.p;
     if (p.fee.per === 'cast') { if (p.fee.cur === 's') { S.silver -= this.bet; S.bet[p.id] = this.bet; } else S.gold -= p.fee.amt; }
     if (p.mode !== 'lure') S.bait[S.equip.bait]--;
@@ -2831,7 +2955,7 @@ const pond = {
     if (this.st === 'wait') {
       // 中魚: only while the float is all the way under (全沉), and then 50/50
       if (f && f.full && a && a.phase === 'sign') {
-        if (Math.random() < HOOK_RATE) {
+        if (Math.random() < hookRate()) {
           this.hook(a.sp, f ? { x: f.x, z: f.z } : null, a.golden, a.len);
           if (!this.banner || this.banner.k !== 'gold') this.banner = { k: 'get', t: 0, hooked: true };
           audio.bite(); return;
@@ -2844,7 +2968,7 @@ const pond = {
     // 路亞池: the fish has the lure; 揚竿 within 3 seconds, then 50/50
     if (this.st === 'lure' && this.lureStrike) {
       const ls = this.lureStrike; this.lureStrike = null;
-      if (Math.random() < HOOK_RATE) {
+      if (Math.random() < hookRate()) {
         this.hook(ls.sp, { x: ls.x, z: ls.z }, ls.golden);
         if (!this.banner || this.banner.k !== 'gold') this.banner = { k: 'get', t: 0, hooked: true };
         audio.bite(); return;
@@ -3189,6 +3313,8 @@ const pond = {
     if (this.newP2()) this.updateP2(dt);
     if (this.newP4()) this.updateP4(dt);
     this.friendRipples(dt);
+    // 體力歸 0：線收回來之後強制離開釣場（數值表「裝備-釣竿」）
+    if (this.st === 'idle' && !modals.length && S.sta <= 0 && staTick() <= 0) openModal(staminaModal('out'));
     // room fee ran out (路亞池 / 戰鬥池): ask once the line is in
     if (this.p.fee.per === 'room' && this.st === 'idle' && !roomValid(this.p) && !modals.length && !this._roomAsked) { this._roomAsked = true; openModal(roomModal(this.p, true)); }
 
@@ -4222,15 +4348,17 @@ const pond = {
     const items = [['tackle-icons/rods/' + rod, null], [lineIcon(ln), null]];
     if (!this.isLure()) items.push(['tackle-icons/floats/' + fl, null]);
     items.push(['tackle-icons/baits/' + bt, BAITS[bt] && BAITS[bt].lure ? null : (S.bait[bt] || 0)]);
+    if (!A.tex['img:food-8']) ensure(['img:food-8']);
+    items.push(['food-8', Object.values(S.food).reduce((a, n) => a + n, 0)]);   // 食物：點了打開背包裡的食物
     // while the 透視鏡 is up and reaches over the column, the slots fade out under it (as in the official screen)
     const cover = !S.lensOff && this.lensBox().right > x ? easeOut(this._lensA || 0) : 0, sa = 1 - cover;   // (never on phones now: the lens stops short of the column)
     if (sa > .02) items.forEach(([icon, count], i) => {
       const yy = y0 + i * 118;
-      const r = ui(i === items.length - 1 ? 'fishing/right_UI-bait' : 'fishing/right_UI', x, yy, { s: .85, a: sa });
+      const food = i === items.length - 1, r = ui(i === items.length - 2 ? 'fishing/right_UI-bait' : 'fishing/right_UI', x, yy, { s: .85, a: sa });
       ui(icon, x + 46, yy + 46, { s: .78, ax: .5, ay: .5, a: sa });
       ui('fishing/right_UI-blood', x + 8, yy + 86, { s: .85, a: sa });
       if (count !== null) text(String(count), x + 82, yy + 103, { size: 20, align: 'right', weight: 900, color: '#fff', stroke: '#1a2b3a', a: sa });
-      if (hit('slot' + i, r).click && this.st === 'idle') openModal(tackleModal());
+      if (hit('slot' + i, r).click && (food ? ['idle', 'wait'].includes(this.st) : this.st === 'idle')) openModal(food ? foodModal() : tackleModal());
     });
     // 對話 (官方 2026-12-14): opens the talk bar at the bottom — 現場對話 to everyone on this dock, or 好友對話
     const ty = y0 + items.length * 118 + 4, canTalk = ['idle', 'wait'].includes(this.st), tb = btn('talkbtn', 'talk/button', LW - 45, ty + 45, { s: .85, glow: this.talkOpen, glowColor: 'rgba(255,230,120,.9)', disabled: !canTalk });
@@ -4560,6 +4688,70 @@ function messageModal(msg, head = '提示') {
   };
   return m;
 }
+// 體力不夠拋竿（low）、體力用完（out：強制回大廳）、體力 0 不能進釣場（enter）
+function staminaModal(kind) {
+  const m = {
+    draw() {
+      dim();
+      withPop(m, 360, 640, () => {
+        ui('lobby/pond-board/board', 360, 640, { ax: .5, ay: .5, s: .9 });
+        text(kind === 'out' ? '體力用完了' : '體力不足', 360, 382, { size: 40, align: 'center', weight: 900, color: '#ffe36a', stroke: '#2f4d0c', sw: 8 });
+        const msg = kind === 'out' ? '體力歸零，必須離開釣場。\n回大廳吃點東西，或休息一下再來。'
+          : kind === 'enter' ? '體力是 0，沒辦法釣魚。\n先吃點東西補充體力吧！'
+          : `拋一次竿要 ${staCost()} 點體力，\n現在只剩 ${S.sta} 點。\n吃點東西補充體力吧！`;
+        let y = 480; for (const l of msg.split('\n')) y = wrapText(l, 360, y, 440, 40, { size: 26, align: 'center', color: '#fff', weight: 700 });
+        staBar('staM', 170, 640, 380, 34, { layer: 1, noTap: true });
+        const has = Object.values(S.food).some(n => n > 0);
+        if (kind === 'out') {
+          if (textBtn('soBack', '回大廳', 360, 800, 220, 64, { layer: 1, size: 28, colors: ['#ff8a7a', '#c0392b'], edge: '#6a140c' }).click) { closeModal(m); go(lobbyScene); }
+        } else {
+          if (textBtn('soEat', has ? '吃東西' : '買食物', 270, 800, 180, 64, { layer: 1, size: 28, colors: ['#ffd76a', '#e09a1a'], edge: '#6a3a06' }).click) { closeModal(m); openModal(has ? foodModal() : shopModal('food')); }
+          if (textBtn('soNo', kind === 'low' ? '回大廳' : '關閉', 450, 800, 180, 64, { layer: 1, size: 28 }).click) { closeModal(m); if (kind === 'low') go(lobbyScene); }
+        }
+      });
+    },
+  };
+  return m;
+}
+// 食物：背包裡的食物，點一下吃一個
+function foodModal() {
+  ensure(Object.values(FOODS).map(f => 'img:' + f.icon));
+  const m = {
+    off: 0,
+    draw() {
+      dim();
+      withPop(m, 360, 640, () => {
+        ui('lobby/pond-board/board', 360, 640, { ax: .5, ay: .5, s: .9 });
+        text('食物', 360, 382, { size: 40, align: 'center', weight: 900, color: '#ffe36a', stroke: '#2f4d0c', sw: 8 });
+        staBar('staF', 150, 440, 420, 34, { layer: 1, noTap: true });
+        const list = Object.keys(FOODS).filter(k => S.food[k] > 0), per = 8;
+        if (m.off >= list.length) m.off = Math.max(0, list.length - per);
+        if (!list.length) {
+          wrapText('背包裡沒有食物。\n到商店的「食物」可以買。', 360, 560, 420, 40, { size: 26, align: 'center', color: '#fff', weight: 700 });
+          if (textBtn('fdShop', '去商店', 360, 760, 220, 64, { layer: 1, size: 28, colors: ['#ffd76a', '#e09a1a'], edge: '#6a3a06' }).click) { closeModal(m); openModal(shopModal('food')); }
+        }
+        for (let i = 0; i < per; i++) {
+          const k = list[m.off + i]; if (!k) continue;
+          const x = 177 + (i % 4) * 122, y = 556 + Math.floor(i / 4) * 170, f = FOODS[k];
+          const r = { x: x - 56, y: y - 58, w: 112, h: 160 }, h = hit('fd' + i, r, 1);
+          ctx.save(); roundRect(r.x, r.y, r.w, r.h, 16); ctx.fillStyle = h.held ? 'rgba(255,230,140,.32)' : 'rgba(0,0,0,.22)'; ctx.fill(); ctx.restore();
+          img(f.icon, x, y - 4 + (h.held ? 3 : 0), { ax: .5, ay: .5, s: .78 });
+          text('×' + S.food[k], x + 50, y + 34, { size: 20, align: 'right', weight: 900, color: '#fff', stroke: '#222' });
+          text(k, x, y + 60, { size: 19, align: 'center', weight: 900, color: '#fff', stroke: '#3a1a06', sw: 4, maxW: 108 });
+          text(foodDesc(k), x, y + 84, { size: 15, align: 'center', weight: 700, color: '#ffe9a6', maxW: 108 });
+          if (h.click) useFood(k);
+        }
+        if (list.length > per) {
+          if (textBtn('fdL', '◀', 200, 868, 70, 50, { layer: 1, size: 24 }).click) m.off = Math.max(0, m.off - per);
+          text(`${Math.floor(m.off / per) + 1}/${Math.ceil(list.length / per)}`, 360, 869, { size: 22, align: 'center', weight: 900, color: '#fff', stroke: '#3a1a06' });
+          if (textBtn('fdR', '▶', 520, 868, 70, 50, { layer: 1, size: 24 }).click) m.off = Math.min(list.length - 1, m.off + per);
+        } else if (list.length) text('點一下吃一個', 360, 868, { size: 20, align: 'center', weight: 700, color: 'rgba(255,255,255,.8)' });
+      });
+      if (btn('fdclose', 'button-close', 640, 352, { s: .8, layer: 1 }).click) closeModal(m);
+    },
+  };
+  return m;
+}
 // 小物池 (官方 2026-12-11 地圖按鈕): only what the official equipment sheets say so far
 // 數值表 2026-12-16 的小物池：解鎖等級 2、每丟一竿收銀幣 1 元。場景與三種小魚的美術到齊後開放
 const POND5_SOON = { id: 5, name: '小物池', soon: true, lv: 2, fee: { per: 'cast', cur: 's', amt: 1 },
@@ -4615,6 +4807,7 @@ function pondBoard(p) {
 }
 async function enterPond(p, paid) {
   if (LV() < p.lv) { openModal(messageModal(`需要 Lv.${p.lv} 才能進入${p.name}。`, p.name)); return; }
+  if (staTick() <= 0) { openModal(staminaModal('enter')); return; }
   if (p.fee.per === 'room' && !paid && !roomValid(p)) { openModal(roomModal(p, false)); return; }
   loading.show('前往' + p.name + '…');
   const sp = p.fish, ak = RODS[S.equip.rod] && angKey(S.char, RODS[S.equip.rod].code);
@@ -4725,11 +4918,14 @@ function tackleModal() {
   return m;
 }
 
-function shopModal() {
-  const tabs = [['bait', '魚餌', 'lobby/shop/label-button-bait'], ['rod', '釣竿', 'lobby/shop/label-button-rod'], ['line', '釣線', 'lobby/shop/label-button-line'], ['float', '浮標', 'lobby/shop/label-button-float']];
+function shopModal(tab0) {
+  const tabs = [['bait', '魚餌', 'lobby/shop/label-button-bait'], ['rod', '釣竿', 'lobby/shop/label-button-rod'], ['line', '釣線', 'lobby/shop/label-button-line'], ['float', '浮標', 'lobby/shop/label-button-float'], ['food', '食物', 'label-food']];
+  ensure(['img:label-food', 'img:label-food-selected', ...Object.values(FOODS).map(f => 'img:' + f.icon)]);
   const m = {
-    tab: 'bait', sel: null, qty: 1, off: 0,
+    tab: tab0 || 'bait', sel: null, qty: 1, off: 0,
     list() {
+      if (m.tab === 'food') return Object.entries(FOODS).map(([k, v]) => ({ k, icon: v.icon, name: k, price: v.price, food: true, count: S.food[k] || 0,
+        desc: (v.max ? `吃了體力上限 +${v.max}（目前上限 ${staMax()}）。` : `吃了體力 +${v.sta}（不超過上限）。`) + '一個一個買，買了放在背包，點上方的體力條就能吃。' }));
       if (m.tab === 'rod') return Object.entries(RODS).map(([k, v]) => ({ k, icon: 'tackle-icons/rods/' + k, name: v.name, price: v.price, owned: S.owned.rod.includes(k), desc: `${v.code}・拋投距離 ${v.cast}・釣線長 ${v.line}m・魚體 ${v.minCm}~${v.maxCm}cm` }));
       if (m.tab === 'line') return Object.entries(LINES).sort((a, b) => parseFloat(a[0]) - parseFloat(b[0])).map(([k, v]) => ({ k, icon: lineIcon(k), name: v.name, price: v.price, owned: S.owned.line.includes(k), desc: `承受力 ${v.S}・生命值 ${v.life || '無限'}・適用 ${Object.keys(v.fits).map(rodLabel).join('、')}` }));
       if (m.tab === 'float') return Object.entries(FLOATS).filter(([k, v]) => !v.starter).map(([k, v]) => ({ k, icon: 'tackle-icons/floats/' + k, name: v.name, price: v.price, owned: S.owned.float.includes(k), desc: '適用 ' + v.rods.map(rodLabel).join('、') + '・' + v.desc }));
@@ -4738,17 +4934,18 @@ function shopModal() {
         desc: (v.lure ? '假餌，可重複使用・' : '一包 10 份・') + '適用 ' + v.rods.map(rodLabel).join('、') + '・' + Object.entries(v.rates).filter(([sp]) => PONDS.some(p => p.fish.includes(sp) && v.rods.some(r => p.rods.includes(RODS[RODS_BY_CODE[r]] ? RODS[RODS_BY_CODE[r]].kind : 'pole')))).sort((a, b) => b[1] - a[1]).map(([sp, r]) => FISH[sp].name + r + '%').join(' ') }));
     },
     buy(it) {
-      const consumable = m.tab === 'bait' && !it.lure;
-      const n = consumable ? m.qty : 1;          // bait is sold in packs of 10
+      const consumable = m.tab === 'bait' && !it.lure || it.food;
+      const n = consumable ? m.qty : 1;          // bait is sold in packs of 10, food one by one
       const cost = it.price[0] * n, cur = it.price[1];
       if (!consumable && it.owned) return say('已經擁有了');
       if ((cur === 's' ? S.silver : S.gold) < cost) return openModal(messageModal(cur === 's' ? '銀幣不足！' : '金幣不足！', '商店'));
       if (cur === 's') S.silver -= cost; else S.gold -= cost;
       if (m.tab === 'line' && LINES[it.k].life) S.lineLife[it.k] = LINES[it.k].life;
-      if (consumable) S.bait[it.k] = (S.bait[it.k] || 0) + n * BAIT_PACK;
+      if (it.food) S.food[it.k] = (S.food[it.k] || 0) + n;
+      else if (consumable) S.bait[it.k] = (S.bait[it.k] || 0) + n * BAIT_PACK;
       else if (m.tab === 'bait') S.owned.lure.push(it.k);
       else S.owned[m.tab].push(it.k);
-      save(); audio.coin(); openModal(messageModal('購買成功！\n' + it.name + (consumable ? ` ${n} 包（${n * BAIT_PACK} 份）` : ''), '商店'));
+      save(); audio.coin(); openModal(messageModal('購買成功！\n' + it.name + (it.food ? ` ${n} 個` : consumable ? ` ${n} 包（${n * BAIT_PACK} 份）` : ''), '商店'));
     },
     draw() {
       dim(.4);
@@ -4779,7 +4976,7 @@ function shopModal() {
         // detail scroll
         const it = m.sel && list.find(i => i.k === m.sel.k);
         if (it) {
-          const consumable = m.tab === 'bait' && !it.lure;
+          const consumable = m.tab === 'bait' && !it.lure || it.food;
           ui(it.icon, ox + 178, consumable ? oy + 836 : oy + 852, { ax: .5, ay: .5, s: consumable ? .78 : 1 });
           text(it.name, ox + 252, oy + 806, { size: 24, weight: 900, color: '#4a1e05' });
           // the description gets the whole column; quantity sits under the picture so nothing overlaps
@@ -4789,14 +4986,16 @@ function shopModal() {
           text(fmt(it.price[0] * n), ox + 542, oy + 829, { size: 24, weight: 900, color: '#4a1e05' });
           if (consumable) {
             if (btn('qm', 'lobby/shop/button-', ox + 128, oy + 908, { s: .42, layer: 1 }).click) m.qty = Math.max(1, m.qty - 1);
-            text(m.qty + ' 包', ox + 178, oy + 909, { size: 19, weight: 900, color: '#fff', stroke: '#3a1a06', sw: 4, align: 'center' });
+            text(m.qty + (it.food ? ' 個' : ' 包'), ox + 178, oy + 909, { size: 19, weight: 900, color: '#fff', stroke: '#3a1a06', sw: 4, align: 'center' });
             if (btn('qp', 'lobby/shop/button+', ox + 228, oy + 908, { s: .42, layer: 1 }).click) m.qty = Math.min(99, m.qty + 1);
           }
           if (btn('buy', 'lobby/shop/button-buy', ox + 570, oy + 887, { s: .92, layer: 1, disabled: !consumable && it.owned }).click) m.buy(it);
         } else text('點選商品查看說明', ox + 360, oy + 850, { size: 24, align: 'center', weight: 700, color: '#6a3a14' });
+        // five tabs: three on the first row, two under them
+        const TABP = [[146, 0], [360, 0], [574, 0], [253, 1], [467, 1]];
         tabs.forEach(([k, label, key], i) => {
-          const x = 230 + (i % 2) * 262, y = oy + 1012 + Math.floor(i / 2) * 92;
-          if (btn('tab' + k, m.tab === k ? key + '-selected' : key, x, y, { s: .9, layer: 1 }).click) { m.tab = k; m.sel = null; m.off = 0; }
+          const x = TABP[i][0], y = oy + 1000 + TABP[i][1] * 84;
+          if (btn('tab' + k, m.tab === k ? key + '-selected' : key, x, y, { s: .78, layer: 1 }).click) { m.tab = k; m.sel = null; m.off = 0; }
         });
       });
       if (btn('sclose', 'lobby/shop/button-close', 664, 96, { s: .8, layer: 1 }).click) closeModal(m);
