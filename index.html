@@ -1906,7 +1906,8 @@ const AUTH = {
       if (who && !this.bindMode) {
         text('歡迎回來：' + (who.isAnonymous ? '訪客' : (who.email || '').split('@')[0]), cx, Y0 + 64 * k, { size: 26, weight: 900, align: 'center', color: '#fff' });
         if (btn('aEnter', 'cover/input-button-enter', cx, Y0 + 112 * k, { s: k * .95, press: 'cover/input-button-enter-press' }).click) this.enterWith(async () => FB.restored, false);
-        if (textBtn('aSwitch', '切換帳號', cx, Y0 + 170 * k, 200, 54, { size: 24, colors: ['#8fa4b4', '#4c6070'], edge: '#26343f' }).click) { FB.restored = null; FB.auth.signOut(); }
+        // 切換帳號：跟登出一樣，這台裝置上前一個帳號的存檔也要清掉，不然接著註冊或按「新手馬上玩」會把那份進度帶進新帳號
+        if (textBtn('aSwitch', '切換帳號', cx, Y0 + 170 * k, 200, 54, { size: 24, colors: ['#8fa4b4', '#4c6070'], edge: '#26343f' }).click) { FB.restored = null; FB.signOut(); }
         return;
       }
       if (btn('aNew', 'cover/login-button-newgame', L(104), Y0 + 74 * k, { s: k, press: 'cover/login-button-newgame-press' }).click) this.enterWith(() => FB.guest(), true);
@@ -3251,7 +3252,13 @@ const pond = {
   },
   lose(why) {
     this.setState('lost'); this.loseWhy = why; this.view = 'surface';
-    if (why === 'broken') { audio.snap(); if (this.isLure()) { const i = S.owned.lure.indexOf(S.equip.bait); if (i >= 0) { S.owned.lure.splice(i, 1); say('假餌隨斷線遺失了。'); } } }
+    // 斷線（線被扯斷，或線被拉完 —— 數值表「裝備-釣線」：超出釣線長度即判定斷線）：假餌跟著遺失；
+    // 數值表「裝備-浮標」：斷線時同時判定浮標損失（每個人都有的小胖浮標不會掉，否則就沒有浮標可用）
+    if (why === 'broken' || why === 'runaway' && this.line.L > this.rod().line) {   // （7 秒沒收線魚跑掉不算斷線）
+      audio.snap();
+      if (this.isLure()) { const i = S.owned.lure.indexOf(S.equip.bait); if (i >= 0) { S.owned.lure.splice(i, 1); say('假餌隨斷線遺失了。'); } }
+      else { const fk = S.equip.float; if (FLOATS[fk] && !FLOATS[fk].starter) { S.owned.float = S.owned.float.filter(k => k !== fk); S.equip.float = 'ball'; say(`${FLOATS[fk].name}隨斷線遺失了。`, 3); } }
+    }
     else audio.snap();   // 脫鉤（官方音效「斷線脫鉤」）
     try { navigator.vibrate && navigator.vibrate([40, 40, 80]); } catch (e) {}
     save();
@@ -5746,7 +5753,7 @@ function frameStep(now) {
 }
 
 /* ---------------- boot ---------------- */
-const BUILD = 'cf6393ec77';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
+const BUILD = 'a63f6a0c40';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
 (async function boot() {
   // a browser may keep an old copy of this page for a few minutes after an update: if the live build differs,
   // reload once from a fresh address so the newest version is what runs
