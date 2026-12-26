@@ -16,28 +16,28 @@ with sync_playwright() as p:
         if init: pg.add_init_script(init)
         if route: pg.route(route, lambda r: r.abort())
         pg.goto(URL); pg.wait_for_function('typeof V4!=="undefined" && scene===titleScene && V4.panel', timeout=180000)
-        try: pg.wait_for_function('V4.state==="on" || V4.state.startsWith("static") || V4.tier==="static"', timeout=60000)
+        try: pg.wait_for_function('V4.state==="on" || V4.state==="still" && !!V4.stillC || V4.state.startsWith("static")', timeout=60000)
         except Exception: pass
         pg.wait_for_timeout(2500)
         if after: after(pg)
-        st = pg.evaluate('({state:V4.state, tier:V4.tier, g3:!!V4.g3, poster:!!A.tex["img:"+V4.lay().posterKey], panel:!V4.panel.hidden, newBtn:!!document.querySelector("#v4p [data-a=new]") && getComputedStyle(document.querySelector("#v4p [data-a=new]")).display!=="none"})')
+        st = pg.evaluate('({state:V4.state, tier:V4.tier, g3:!!V4.g3, poster:!!A.tex["img:"+V4.lay().posterKey], panel:!V4.panel.hidden, newBtn:!!document.querySelector("#v4p [data-a=new]") && getComputedStyle(document.querySelector("#v4p [data-a=new]")).display!=="none", still:V4.stillMode && !!V4.stillC, t:V4.g3?V4.g3.state().t:null, pre:!document.getElementById("v4pre"), drawn:(()=>{const d=V4.g4.getImageData(V4.cv.width>>1,V4.cv.height>>2,1,1).data;return d[3]>0&&d[0]+d[1]+d[2]>60})()})')
         if shot: pg.screenshot(path=OUT + 'res_' + name + '.png')
         ctx.close(); return st, errs
-    st, e = run('glb404', route=re.compile(r'/img/title/.*\.glb')); rec('模型檔 404 → 靜態海報，表單可用', st['state'].startswith('static') and st['poster'] and st['panel'] and st['newBtn'] and not e, json.dumps(st))
+    st, e = run('glb404', route=re.compile(r'/img/title/.*\.glb')); rec('模型檔 404 → 靜態海報，表單可用', st['state'].startswith('static') and st['poster'] and st['drawn'] and st['panel'] and st['newBtn'] and not e, json.dumps(st))
     st, e = run('lib404', route='**/lib/title3d_v4.min.js*'); rec('3D 程式載入失敗 → 靜態海報，表單可用', not st['g3'] and st['poster'] and st['panel'] and not e, json.dumps(st))
     st, e = run('nowebgl', init=NOGL); rec('沒有 WebGL → 靜態海報，表單可用', st['tier'] == 'static' and not st['g3'] and st['panel'] and not e, json.dumps(st))
-    st, e = run('reduced', media='reduce'); rec('系統「減少動態」→ 靜態海報、不播魚跳', st['tier'] == 'static' and not st['g3'] and not e, json.dumps(st))
+    st, e = run('reduced', media='reduce'); rec('系統「減少動態」→ 同一個場景的靜止畫面、不播魚跳', st['tier'] == 'static' and st['still'] and st['drawn'] and not e, json.dumps(st))
     def lose(pg):
         pg.evaluate("V4.canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()"); pg.wait_for_timeout(800)
     st, e = run('ctxlost', after=lose); rec('WebGL 中途掉線（context lost）→ 靜態海報，表單可用', st['state'].startswith('static') and not st['g3'] and st['panel'] and not e, json.dumps(st))
     def toggle(pg):
         pg.click('#v4f [data-a="motion"]'); pg.wait_for_timeout(600)
-        s1 = pg.evaluate('[V4.tier, !!V4.g3, localStorage.getItem("ba_motion")]')
-        pg.reload(); pg.wait_for_function('typeof V4!=="undefined" && scene===titleScene && V4.panel', timeout=180000); pg.wait_for_timeout(1500)
-        s2 = pg.evaluate('[V4.tier, !!V4.g3]')
+        s1 = pg.evaluate('[V4.tier, V4.stillMode, localStorage.getItem("ba_motion")]')
+        pg.reload(); pg.wait_for_function('typeof V4!=="undefined" && scene===titleScene && V4.panel && V4.state==="still" && !!V4.stillC', timeout=180000); pg.wait_for_timeout(1500)
+        s2 = pg.evaluate('[V4.tier, V4.stillMode]')
         pg.click('#v4f [data-a="motion"]'); pg.wait_for_function('V4.state==="on"', timeout=60000)
         s3 = pg.evaluate('[V4.tier, !!V4.g3, localStorage.getItem("ba_motion")]')
-        rec('面板「動態效果」開關：關→靜態、重新整理仍記得、再開恢復 3D', s1[0] == 'static' and not s1[1] and s1[2] == 'off' and s2 == ['static', False] and s3[1] and s3[2] == 'on', json.dumps([s1, s2, s3]))
+        rec('面板「動態效果」開關：關→靜止畫面、重新整理仍記得、再開恢復動態', s1[0] == 'static' and s1[1] and s1[2] == 'off' and s2 == ['static', True] and s3[1] and s3[2] == 'on', json.dumps([s1, s2, s3]))
     run('toggle', after=toggle, shot=False)
     def reenter(pg):
         out = []

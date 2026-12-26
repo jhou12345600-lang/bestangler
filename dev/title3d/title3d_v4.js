@@ -22,8 +22,11 @@ const V0 = new Vector3(-0.85, 5.1, 0.25);         // launch velocity (m/s): abou
 const AIR = 2 * V0.y / G;
 
 export async function create(o) {
-  // o: { canvas, girl, fish (urls), bg: HTMLImageElement, bgSide: HTMLCanvasElement|null, rock: HTMLImageElement,
-  //      layout: { ... see layoutFor in the game }, tier: 'high'|'standard'|'low', onLost(), seed }
+  // o: { canvas, girl, fish (urls), bg: HTMLImageElement, bgHz: horizon row of bg (0..1), rock: HTMLImageElement,
+  //      tier: 'high'|'standard'|'low', onLost(), seed }
+  // The canvas covers the whole window. resize() takes the visible rectangle in the stage's logical px (it may reach
+  // past the 0..LW x 0..LH page on every side: safe areas, tall phones, wide screens); the camera is built for the page
+  // and widened with a view offset, so the composition stays put and the extra space simply shows more of the world.
   const canvas = o.canvas;
   const r = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'default', preserveDrawingBuffer: !!o.still });
   r.outputColorSpace = SRGBColorSpace; r.toneMapping = ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
@@ -38,17 +41,21 @@ export async function create(o) {
   const zen = img => { try { const c = document.createElement('canvas'); c.width = 8; c.height = 4; const g = c.getContext('2d'); g.drawImage(img, 0, 0, img.width, img.height * .08, 0, 0, 8, 4);
     const d = g.getImageData(0, 0, 8, 4).data; let r = 0, gg = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; } const n = d.length / 4;
     return new Color().setRGB(r / n / 255, gg / n / 255, b / n / 255, SRGBColorSpace); } catch (e) { return new Color(.55, .6, .65); } };
-  let bgTex = texOf(o.bg), sideTex = o.bgSide ? texOf(o.bgSide) : null; const rockTex = texOf(o.rock);
-  // environment light from the backdrop itself (sky and far shore colour the skin, the leather and the scales)
+  let bgTex = texOf(o.bg); const rockTex = texOf(o.rock);
+  // environment light from the backdrop itself (sky and far shore colour the skin, the leather and the scales):
+  // sky above the equator, lake colour below it
+  const envCanvas = (img, hz) => { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const g = c.getContext('2d');
+    const hy = Math.max(1, Math.round(img.height * hz)); g.drawImage(img, 0, 0, img.width, hy, 0, 0, 256, 64);
+    g.drawImage(img, 0, img.height - 2, img.width, 2, 0, 64, 256, 64); return c; };
   const pm = new PMREMGenerator(r);
-  const envSrc = texOf(o.bg); envSrc.mapping = EquirectangularReflectionMapping;
+  const envSrc = texOf(envCanvas(o.bg, o.bgHz || .5)); envSrc.mapping = EquirectangularReflectionMapping;
   let env = pm.fromEquirectangular(envSrc).texture; envSrc.dispose();
 
   // ---------------- 2D layers (stage logical px; y down) ----------------
   const ortho = new OrthographicCamera(0, 1, 0, -1, -10, 10);
   const bgScene = new Scene(), rockScene = new Scene();
   const quad = (tex, scene, z = 0) => { const m = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })); m.position.z = z; scene.add(m); return m; };
-  const sideQ = quad(sideTex || bgTex, bgScene, -1), bgQ = quad(bgTex, bgScene, 0);
+  const bgQ = quad(bgTex, bgScene, 0);
   const rockQ = quad(rockTex, rockScene, 0);
   const place = (m, x, y, w, h) => { m.position.x = x + w / 2; m.position.y = -(y + h / 2); m.scale.set(w, h, 1); };
 
@@ -71,6 +78,12 @@ export async function create(o) {
   const girl = GL.scene; girlScene.add(girl);
   girl.traverse(c => { if (c.isMesh) { c.castShadow = true; c.frustumCulled = false; c.material.envMapIntensity = .7; if (c.material.name === 'girl1_eye') c.material.roughness = .35; } });
   const shadowCatch = new Mesh(new PlaneGeometry(2.4, 2.4), new ShadowMaterial({ opacity: .32 })); shadowCatch.rotation.x = -Math.PI / 2; shadowCatch.receiveShadow = true; girlScene.add(shadowCatch);
+  // soft contact shadow under her feet (always; the real shadow map adds the cast shadow on the high tier)
+  const blobTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+    const gr = g.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(.55, 'rgba(0,0,0,.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new CanvasTexture(c); })();
+  const blob = new Mesh(new PlaneGeometry(.62, .3), new MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, toneMapped: false }));
+  blob.rotation.x = -Math.PI / 2; blob.renderOrder = -1; girlScene.add(blob);
   girlSun.target = girl;
   const gm = new AnimationMixer(girl);
   const clip = n => GL.animations.find(a => a.name === n);
@@ -104,11 +117,11 @@ export async function create(o) {
   const ripples = Array.from({ length: NR }, () => new Vector4(0, 0, -99, 0));
   const water = new Mesh(new PlaneGeometry(4000, 4000, 1, 1), new ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: { tBg: { value: bgTex }, uBg: { value: new Vector4() }, uBgY: { value: new Vector2() }, uStage: { value: new Vector2() }, uHz: { value: 0 }, uTime: { value: 0 },
+    uniforms: { tBg: { value: bgTex }, uBg: { value: new Vector4() }, uBgY: { value: new Vector2() }, uView: { value: new Vector4(0, 0, 720, 1280) }, uHz: { value: 0 }, uTime: { value: 0 },
       uRip: { value: ripples }, uSun: { value: sun }, uCam: { value: new Vector3() }, uDeep: { value: new Color(.05, .135, .15) }, uZenith: { value: new Color(.55, .6, .65) }, uDetail: { value: 1 } },
     vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `
-      uniform sampler2D tBg; uniform vec4 uBg; uniform vec2 uBgY; uniform vec2 uStage; uniform float uHz, uTime, uDetail; uniform vec4 uRip[${NR}];
+      uniform sampler2D tBg; uniform vec4 uBg; uniform vec2 uBgY; uniform vec4 uView; uniform float uHz, uTime, uDetail; uniform vec4 uRip[${NR}];
       uniform vec3 uSun, uCam, uDeep, uZenith; varying vec3 vW;
       float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
       float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x), f.y); }
@@ -124,7 +137,7 @@ export async function create(o) {
         vec3 v = normalize(uCam - vW); float cosT = clamp(dot(v, n), 0., 1.);
         float F = .02 + .98*pow(1.-cosT, 5.);
         // screen position (stage logical px, y down), mirrored about the horizon for the reflection
-        vec2 s = vec2(gl_FragCoord.x / uBg.z, uStage.y - gl_FragCoord.y / uBg.z);    // uBg.z = device px per logical px
+        vec2 s = vec2(uView.x + gl_FragCoord.x / uBg.z, uView.y + uView.w - gl_FragCoord.y / uBg.z);    // uBg.z = device px per logical px
         float dist = length(uCam - vW);
         vec2 rs = vec2(s.x, uHz - (s.y - uHz));
         rs += n.xz * vec2(60., 90.) * clamp(8./dist, .15, 1.);
@@ -178,38 +191,38 @@ export async function create(o) {
   const ripple = (x, z, amp, delay = 0) => { ripples[ripI].set(x, z, water.material.uniforms.uTime.value + delay, amp); ripI = (ripI + 1) % NR; };   // in the water's clock
 
   // ---------------- layout: camera from the composition targets ----------------
-  let L = null, stageW = 720, stageH = 1280, kpx = 1;
+  let L = null, stageW = 720, stageH = 1280, kpx = 1, V = { x: 0, y: 0, w: 720, h: 1280 };
   const ray = new Raycaster(), ndc = new Vector2();
+  const toStage = p => [V.x + (p.x + 1) / 2 * V.w, V.y + (1 - p.y) / 2 * V.h];   // NDC -> stage logical px
   const onPlane = (sx, sy, y) => {            // stage logical px -> world point on the plane y
-    ndc.set(sx / stageW * 2 - 1, -(sy / stageH * 2 - 1)); ray.setFromCamera(ndc, cam);
+    ndc.set((sx - V.x) / V.w * 2 - 1, -((sy - V.y) / V.h * 2 - 1)); ray.setFromCamera(ndc, cam);
     const t = (y - ray.ray.origin.y) / ray.ray.direction.y; return ray.ray.origin.clone().addScaledVector(ray.ray.direction, t);
   };
   let B = new Vector3(), girlPos = new Vector3();
-  function setLayout(lay, bgImg, sideCanvas) {
+  function setLayout(lay, bgImg) {
     L = lay;
     if (bgImg && bgImg !== o.bg) { o.bg = bgImg; bgTex.dispose(); bgTex = texOf(bgImg); bgQ.material.map = bgTex; water.material.uniforms.tBg.value = bgTex; water.material.uniforms.uZenith.value = zen(bgImg); }
-    if (sideCanvas) { if (sideTex) sideTex.dispose(); sideTex = texOf(sideCanvas); sideQ.material.map = sideTex; }
-    sideQ.visible = !!lay.side;
   }
-  function resize(cssW, cssH, LW, LH, pr) {
-    stageW = LW; stageH = LH; kpx = cssW * pr / LW;
+  function resize(cssW, cssH, LW, LH, pr, view) {
+    stageW = LW; stageH = LH; V = view || { x: 0, y: 0, w: LW, h: LH }; kpx = cssW * pr / V.w;
     r.setPixelRatio(1); r.setSize(Math.round(cssW * pr), Math.round(cssH * pr), false);
     canvas.style.width = cssW + 'px'; canvas.style.height = cssH + 'px';
-    ortho.left = 0; ortho.right = LW; ortho.top = 0; ortho.bottom = -LH; ortho.updateProjectionMatrix();
+    ortho.left = V.x; ortho.right = V.x + V.w; ortho.top = -V.y; ortho.bottom = -(V.y + V.h); ortho.updateProjectionMatrix();
     // camera: focal length f (logical px), horizon line from the backdrop, girl height/feet from the composition
     const f = L.f, hz = L.horizon, gh = L.girlH, [gx, gy] = L.feet;
     cam.fov = MathUtils.radToDeg(2 * Math.atan(LH / 2 / f)); cam.aspect = LW / LH;
     const pitch = Math.atan((LH / 2 - hz) / f);                 // horizon above centre -> looking down
-    cam.position.set(0, R + 1.62 * (gy - hz) / gh, 0); cam.rotation.set(-pitch, 0, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+    cam.position.set(0, R + 1.62 * (gy - hz) / gh, 0); cam.rotation.set(-pitch, 0, 0);
+    cam.setViewOffset(LW, LH, V.x, V.y, V.w, V.h); cam.updateMatrixWorld(true);       // the page's camera, widened to the visible rectangle
     girlPos = onPlane(gx, gy, R); girl.position.copy(girlPos); girl.rotation.y = GIRL_YAW;
-    shadowCatch.position.set(girlPos.x, R + .002, girlPos.z);
+    shadowCatch.position.set(girlPos.x, R + .002, girlPos.z); blob.position.set(girlPos.x + .02, R + .003, girlPos.z + .02);
     girlSun.position.copy(girlPos).addScaledVector(sun, 10); girlSun.target.updateMatrixWorld();
     B = onPlane(L.breach[0], L.breach[1], 0);
-    // 2D layers
-    place(bgQ, L.bg[0], L.bg[1], L.bg[2], L.bg[3]);
-    if (L.side) place(sideQ, 0, 0, LW, LH);
+    // 2D layers: the backdrop quad covers the whole view; outside its picture the texture's edge pixels continue (lake below)
+    place(bgQ, V.x, V.y, V.w, V.h);
+    const [bx, by, bw, bh] = L.bg; bgTex.repeat.set(V.w / bw, V.h / bh); bgTex.offset.set((V.x - bx) / bw, (by + bh - V.y - V.h) / bh);
     place(rockQ, L.rock[0], L.rock[1], L.rock[2], L.rock[3]);
-    const U = water.material.uniforms; U.uBg.value.set(L.bg[0], L.bg[2], kpx, 0); U.uBgY.value.set(L.bg[1], L.bg[3]); U.uStage.value.set(LW, LH); U.uHz.value = hz; U.uCam.value.copy(cam.position);
+    const U = water.material.uniforms; U.uBg.value.set(L.bg[0], L.bg[2], kpx, 0); U.uBgY.value.set(L.bg[1], L.bg[3]); U.uView.value.set(V.x, V.y, V.w, V.h); U.uHz.value = hz; U.uCam.value.copy(cam.position);
     pMat.uniforms.uScale.value = f * kpx;
   }
 
@@ -218,7 +231,7 @@ export async function create(o) {
   const fired = new Set();
   const fire = (k, fn) => { if (!fired.has(k)) { fired.add(k); fn(); } };
   function setTier(tr) {
-    tier = tr; r.shadowMap.enabled = tr === 'high'; girl.traverse(c => { if (c.isMesh) c.castShadow = tr === 'high'; }); shadowCatch.visible = tr === 'high';
+    tier = tr; r.shadowMap.enabled = tr === 'high'; girl.traverse(c => { if (c.isMesh) c.castShadow = tr === 'high'; }); shadowCatch.visible = tr === 'high'; blob.material.opacity = tr === 'high' ? .55 : 1;
     partBudget = tr === 'high' ? 1 : tr === 'standard' ? .6 : .35; water.material.uniforms.uDetail.value = tr === 'low' ? 0 : 1;
     r.shadowMap.needsUpdate = true; girlScene.traverse(c => { if (c.material) c.material.needsUpdate = true; });
   }
@@ -329,17 +342,17 @@ export async function create(o) {
     state: () => ({ t, cycle, tier, calm: cycleCalm, fish: lastFish ? { x: +lastFish.p.x.toFixed(3), y: +lastFish.p.y.toFixed(3), z: +lastFish.p.z.toFixed(3), air: lastFish.air } : null,
       looks: [lookLo.weight, lookHi.weight, lookB.weight, leanA.weight].map(v => +v.toFixed(3)), girl: girlPos.toArray().map(v => +v.toFixed(3)), breach: B.toArray().map(v => +v.toFixed(3)),
       particles: Array.from(pAge).filter((a, i) => a < pLife[i]).length }),
-    project(v) { const p = v.clone().project(cam); return [(p.x + 1) / 2 * stageW, (1 - p.y) / 2 * stageH]; },
+    project(v) { return toStage(v.clone().project(cam)); },
     // screen box (stage logical px) of the fish at loop time tt, from its head and tail points (tests: overlap with logo / UI)
     fishBoxAt(tt) { const F = fishAt(tt); if (!F) return null; const d = F.v.clone().normalize(), pts = [.2, -.3, -.8, -1.35].map(k => F.p.clone().addScaledVector(d, k)).concat([F.p.clone().add(new Vector3(0, .25, 0))]);
       const up = pts.filter(q => q.y >= 0); if (!up.length) return null;      // only what is above the water can cross the UI
-      const s = up.map(q => { const p = q.project(cam); return [(p.x + 1) / 2 * stageW, (1 - p.y) / 2 * stageH]; }); const xs = s.map(a => a[0]), ys = s.map(a => a[1]);
+      const s = up.map(q => toStage(q.project(cam))); const xs = s.map(a => a[0]), ys = s.map(a => a[1]);
       return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]; },
     timeline: () => ({ ...TL, air: AIR, loop: LOOP }),
     get lost() { return lost; },
     dispose() {
       disposed = true; canvas.removeEventListener('webglcontextlost', onLostEv);
-      r.dispose(); bgTex.dispose(); rockTex.dispose(); sideTex && sideTex.dispose(); env.dispose(); pm.dispose();
+      r.dispose(); bgTex.dispose(); rockTex.dispose(); blobTex.dispose(); env.dispose(); pm.dispose();
       for (const s of [main, girlScene, bgScene, rockScene]) s.traverse(c => { if (c.geometry) c.geometry.dispose(); if (c.material) { const m = c.material; (Array.isArray(m) ? m : [m]).forEach(x => { for (const k in x) if (x[k] && x[k].isTexture) x[k].dispose(); x.dispose(); }); } });
       try { r.forceContextLoss(); } catch (e) {}
     },
