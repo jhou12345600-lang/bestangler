@@ -1521,6 +1521,79 @@ function drawSpeaker(x, y, on) {
 }
 
 /* =====================================================================
+   登入首頁動態（官方 girl1.fbx／大海鰱.fbx，2026-12-26）：乾淨封面底圖上，
+   女孩在左邊石台來回走，大海鰱在右邊急流裡游（照檔案內建的走路、游泳動作）；魚背露在急流的白浪上、魚肚在水裡
+   ===================================================================== */
+const TITLE_SHEETS = ['img:title-girl-R', 'img:title-girl-L', 'img:title-fish-R', 'img:title-fish-L'];
+const titleBgKey = () => (A.man.meta.title && A.tex['img:title-bg'] ? 'title-bg' : 'cover-bg');
+const titleLive = () => titleBgKey() === 'title-bg';
+const titleAnim = {
+  gx: 60, gdir: 1, gph: 0, fade: 0,
+  fs: 0, ft: 0, fph: 0,        // 魚：fs 0 往右游出畫面、1 停、2 從右邊游回來、3 潛下去停
+  X0: 78, X1: 222,              // 女孩腳的位置（石台上能走的範圍，720 設計座標）
+  ledgeY(x) { return 849 + x * .18; },   // 石台頂面（往右微微下斜）
+  FY: 856, FA: 400, FB: 830, FV: 165,     // 魚在急流裡的高度、潛水點、出畫面點、速度
+  ready() { return TITLE_SHEETS.every(k => A.tex[k]); },
+  update(dt) {
+    if (!this.ready()) { ensure(TITLE_SHEETS); return; }
+    this.fade = Math.min(1, this.fade + dt * 2);
+    const G = A.man.meta.title.girl;
+    this.gx += this.gdir * G.speed * dt; this.gph += dt;
+    if (this.gx > this.X1) { this.gx = this.X1; this.gdir = -1; }
+    if (this.gx < this.X0) { this.gx = this.X0; this.gdir = 1; }
+    this.ft += dt; this.fph += dt;
+    const dur = [(this.FB - this.FA) / this.FV, 1.4, (this.FB - this.FA) / this.FV, 1.8][this.fs];
+    if (this.ft >= dur) { this.ft = 0; this.fs = (this.fs + 1) % 4; }
+  },
+  sheetFrame(key, m, i, cx, cy, k) {   // 精靈表第 i 格；(cx,cy) 是原圖 (ax,ay) 落點
+    const t = A.tex['img:' + key]; i %= m.n;
+    return (ax, ay) => ctx.drawImage(t, (i % m.cols) * m.fw, Math.floor(i / m.cols) * m.fh, m.fw, m.fh,
+      cx + (m.ox - ax) * k, cy + (m.oy - ay) * k, m.fw * k, m.fh * k);
+  },
+  water: null,
+  draw() {
+    if (!this.ready()) return;
+    const T = A.man.meta.title;
+    ctx.save(); ctx.globalAlpha = this.fade;
+    this.drawFish(T);
+    // 女孩：腳底踩在石台上，太陽在她左後方
+    const G = T.girl, d = this.gdir > 0 ? 'R' : 'L', m = T['girl' + d], fy = this.ledgeY(this.gx);
+    ctx.save(); ctx.globalAlpha = this.fade * .32; ctx.fillStyle = '#0b1a0c';
+    ctx.beginPath(); ctx.ellipse(this.gx + 6, fy + 2, 46, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    this.sheetFrame('title-girl-' + d, m, Math.floor(this.gph * G.fps), this.gx, fy, G.k)(G.midX, G.footY);
+    ctx.restore();
+  },
+  // 魚在急流水面下半身沒在水裡：魚畫進小畫布，再把底圖的水用由上往下漸濃的遮罩疊上去
+  drawFish(T) {
+    const F = T.fish, R = { x: 250, y: 790, w: 470, h: 150 }, S = 2;
+    let x, a = 1, dy = 0, dir;
+    const p = this.ft / [(this.FB - this.FA) / this.FV, 1, (this.FB - this.FA) / this.FV, 1][this.fs];
+    if (this.fs === 0) { dir = 'R'; x = this.FA + (this.FB - this.FA) * p; if (p < .25) { a = p / .25; dy = (1 - a) * 14; } }
+    else if (this.fs === 2) { dir = 'L'; x = this.FB - (this.FB - this.FA) * p; if (p > .75) { a = (1 - p) / .25; dy = (1 - a) * 14; } }
+    else return;
+    if (!this.water) {
+      const w = document.createElement('canvas'); w.width = R.w * S; w.height = R.h * S;
+      const g = w.getContext('2d'), bg = A.tex['img:title-bg'], bs = bg.width / 720;
+      g.drawImage(bg, R.x * bs, R.y * bs, R.w * bs, R.h * bs, 0, 0, w.width, w.height);
+      g.globalCompositeOperation = 'destination-in';
+      const gr = g.createLinearGradient(0, (this.FY + 4 - R.y) * S, 0, (this.FY + 28 - R.y) * S);
+      gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.62)');
+      g.fillStyle = gr; g.fillRect(0, 0, w.width, w.height);
+      const o = document.createElement('canvas'); o.width = w.width; o.height = w.height;
+      this.water = { w, o, g: o.getContext('2d') };
+    }
+    const { w, o, g } = this.water, m = T['fish' + dir], bob = Math.sin(this.fph * 2.6) * 2.5;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, o.width, o.height);
+    g.setTransform(S, 0, 0, S, -R.x * S, -R.y * S);
+    const t = A.tex['img:title-fish-' + dir], i = Math.floor(this.fph * F.fps) % m.n, k = F.k;
+    g.drawImage(t, (i % m.cols) * m.fw, Math.floor(i / m.cols) * m.fh, m.fw, m.fh,
+      x + (m.ox - m.W / 2) * k, this.FY + dy + bob + (m.oy - m.H / 2) * k, m.fw * k, m.fh * k);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.drawImage(w, 0, 0);
+    ctx.save(); ctx.globalAlpha *= a * .96; ctx.drawImage(o, R.x, R.y, R.w, R.h); ctx.restore();
+  },
+};
+
+/* =====================================================================
    SCENE: boot / title
    ===================================================================== */
 const titleScene = {
@@ -1529,16 +1602,19 @@ const titleScene = {
   exit() { hideFields(); },
   update(dt) {
     this.t += dt;
+    if (titleLive()) titleAnim.update(dt);
   },
   draw() {
+    const bgk = titleBgKey();
     if (PX > 0) { // wide screen: the portrait cover in the middle, a soft blurred copy behind it
-      ctx.save(); ctx.filter = 'blur(28px) brightness(.42)'; img('cover-bg', -40, -40, { w: LW + 80, h: LH + 80 }); ctx.restore();
+      ctx.save(); ctx.filter = 'blur(28px) brightness(.42)'; img(bgk, -40, -40, { w: LW + 80, h: LH + 80 }); ctx.restore();
       ctx.save(); ctx.fillStyle = 'rgba(2,20,24,.35)'; ctx.fillRect(0, 0, LW, LH); ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 40; ctx.fillRect(PX, 0, 720, LH); ctx.restore();
     }
     withView(PX, 0, 1, () => this.drawPanel());
   },
   drawPanel() {
-    img('cover-bg', 0, 0, { w: 720, h: LH });
+    img(titleBgKey(), 0, 0, { w: 720, h: LH });
+    if (titleLive()) titleAnim.draw();
     // light sweep
     const g = ctx.createLinearGradient(0, 0, 720, LH);
     g.addColorStop(0, 'rgba(255,240,200,.18)'); g.addColorStop(.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,30,40,.35)');
@@ -5537,7 +5613,7 @@ function frameStep(now) {
 }
 
 /* ---------------- boot ---------------- */
-const BUILD = '864cf7f237';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
+const BUILD = 'fb8ee2b14f';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
 (async function boot() {
   // a browser may keep an old copy of this page for a few minutes after an update: if the live build differs,
   // reload once from a fresh address so the newest version is what runs
@@ -5553,7 +5629,8 @@ const BUILD = '864cf7f237';   // stamped at deploy (tools/stamp_build.py); versi
   catch (e) { bootEl.textContent = '素材讀取失敗，請重新整理頁面。'; return; }
   water.init();
   NET.init();
-  await ensure(['img:cover-bg', 'atlas:0', 'atlas:1', 'atlas:2', 'atlas:3', 'anim:loadreel']);
+  if (A.man.meta.title) ensure(TITLE_SHEETS);   // 首頁動態：精靈表邊顯示邊載，好了再淡入
+  await ensure([A.man.meta.title ? 'img:title-bg' : 'img:cover-bg', 'atlas:0', 'atlas:1', 'atlas:2', 'atlas:3', 'anim:loadreel']);
   bootEl.hidden = true;
   scene = titleScene; titleScene.enter();
   requestAnimationFrame(t => { last = t; loop(t); });
