@@ -26,13 +26,6 @@ body {
 #stage { position: relative; box-shadow: 0 0 0 1px rgba(255,255,255,.06), 0 30px 90px rgba(0,0,0,.55); overflow: hidden; background: #0b2a29; }
 #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #gl { visibility: hidden; }
-.v4boot #stage:not(.ready) { visibility: hidden; }   /* V4: no jump while the stage takes its size */
-.v4boot #stage { background: transparent; box-shadow: none; }   /* V4: the early HTML poster shows through until the title draws */
-.v4boot #boot { align-items: end; padding-bottom: 8%; text-shadow: 0 1px 3px #000; }
-#v4pre { display: none; }
-.v4boot #v4pre { display: block; position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; background: #5f8488; }
-#v4pre img { position: absolute; display: block; }
-.v4boot body { background: #5f8488; }
 #boot { position: absolute; inset: 0; display: grid; place-items: center; font: 700 15px var(--ui); color: #cfe; letter-spacing: .08em; pointer-events: none; }
 #boot[hidden] { display: none !important; }
 #nick { position: absolute; display: none; box-sizing: border-box; border: 3px solid #b8752e; border-radius: 14px; background: #fff6e2; color: #3a1a06;
@@ -1393,21 +1386,14 @@ function resize() {
   const raw = LH * wrap.width / Math.max(1, wrap.height), fits = raw >= 719.5 && raw <= LH * 16 / 9 + .5;
   const cw = Math.max(1, fits ? wrap.width : Math.floor(LW * sc)), ch = Math.max(1, fits ? wrap.height : Math.floor(LH * sc));
   stage.style.width = cw + 'px'; stage.style.height = ch + 'px';
-  // V4 title: tall phones put the stage at the top (the lake continues below it), very wide windows put it on the left
-  // (the far shore continues to the right); the full-window picture fills the rest
-  const v4 = typeof V4 !== 'undefined' && V4.on && V4.inTitle;
-  stage.style.alignSelf = !fits && ch < wrap.height - 1 ? (v4 ? 'start' : 'end') : 'center';
-  stage.style.justifySelf = v4 && !fits && cw < wrap.width - 1 ? 'start' : 'center';
+  stage.style.alignSelf = !fits && ch < wrap.height - 1 ? 'end' : 'center';
   cv.width = Math.round(cw * DPR); cv.height = Math.round(ch * DPR);
   // the water pass runs at a slightly lower resolution on very dense screens
   const gd = Math.min(DPR, 1.6);
   glc.width = Math.round(cw * gd); glc.height = Math.round(ch * gd);
-  K = Math.max(cv.width / LW, cv.height / LH); CSS = sc;
-  stage.classList.add('ready');
-  stage.style.setProperty('--u', (ch / LH) + 'px');
-  if (v4) { V4.resize(); V4.syncPanel(true); }
+  K = Math.max(cv.width / LW, cv.height / LH); CSS = sc;   // the larger scale: the logical page covers every pixel
   // a phone narrower than 720:1280 leaves a band above the stage: it continues the top edge of the picture (sky)
-  const band = !v4 && !fits && ch < wrap.height - 1 && cw >= wrap.width - 2 ? wrap.height - ch : 0;
+  const band = !fits && ch < wrap.height - 1 && cw >= wrap.width - 2 ? wrap.height - ch : 0;
   TOPF.style.display = band > 0 ? 'block' : 'none';
   if (band > 0) { TOPF.style.left = (wrap.width - cw) / 2 + 'px'; TOPF.style.width = cw + 'px'; TOPF.style.height = (band + 1) + 'px'; TOPF.width = Math.max(1, cv.width); TOPF.height = 2; }
 }
@@ -1522,484 +1508,24 @@ function drawSpeaker(x, y, on) {
 }
 
 /* =====================================================================
-   登入首頁動態（官方 girl1.fbx／大海鰱.fbx）。三種模式，自動選：
-   '3d'     即時 3D（lib/title3d.min.js＋img/title/*.glb，首頁出現後才載入）：女孩走到石台盡頭會停下待機
-            （呼吸、頭部微動、重心轉移、眨眼）再轉身走回；大海鰱浮出、游出畫面、游回、潛水，水花跟著動作
-   'sprite' 精靈表（3D 載入前、沒有 WebGL、或這台裝置跑 3D 太慢時）
-   'static' 系統設定「減少動態」時：只畫靜止的女孩，不畫魚
-   ===================================================================== */
-const TITLE_SHEETS = ['img:title-girl-R', 'img:title-girl-L', 'img:title-fish-R', 'img:title-fish-L'];
-const titleBgKey = () => (A.man.meta.title && A.tex['img:title-bg'] ? 'title-bg' : 'cover-bg');
-const titleLive = () => titleBgKey() === 'title-bg';
-const TITLE3D_OFF = 'ba_title3d_off';      // 這台裝置跑 3D 太慢 → 7 天內直接用精靈表
-const titleAnim = {
-  gx: 60, gdir: 1, gph: 0, fade: 0,
-  fs: 0, ft: 0, fph: 0,        // 魚：fs 0 往右游出畫面、1 停、2 從右邊游回來、3 潛下去停
-  X0: 78, X1: 216,              // 女孩腳的位置（石台上能走的範圍，720 設計座標）
-  ledgeY(x) { return 849 + x * .18; },   // 石台頂面（往右微微下斜）
-  FY: 856, FA: 400, FB: 830, FV: 165,     // 魚在急流裡的高度、潛水點、出畫面點、速度
-  mode: null, g3: null, g3state: '', g3fade: 0, perf: null,
-  reducedMotion() { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } },
-  pickMode() {
-    if (this.reducedMotion()) return 'static';
-    return 'sprite';            // 3D 由 start3d() 接手
-  },
-  can3d() {
-    if (!/[?&]v3=1\b/.test(location.search)) return false;   // the v3 real-time title is not used on the site (V4 replaces it at /2/)
-    if (this.reducedMotion() || !A.man.meta.title || !A.man.meta.title.glb) return false;
-    try { const t = +localStorage.getItem(TITLE3D_OFF) || 0; if (Date.now() - t < 7 * 864e5) return false; } catch (e) {}
-    try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
-  },
-  start3d() {
-    if (this.g3state || !this.can3d()) return;
-    this.g3state = 'loading';
-    const M = A.man.meta.title.glb, v = f => f + (A.man.ver && A.man.ver[f] ? '?v=' + A.man.ver[f] : '');
-    const go = () => window.TITLE3D.create({
-      girl: v(M.girl), fish: v(M.fish), blink: v(M.blink), env: A.tex['img:title-bg'],
-      ledgeY: x => this.ledgeY(x), pxPerLogical: () => cv.width / LW, girlPath: [this.X0, this.X1], girlPx: 320,
-      startX: this.gx, startDir: this.gdir, fishY: this.FY, fishA: this.FA, fishB: this.FB, fishV: this.FV, fishPx: 250,
-      quality: (navigator.hardwareConcurrency || 4) <= 2 || (navigator.deviceMemory || 4) < 2 ? 1 : 2,
-    }).then(g3 => {
-      if (scene !== titleScene) { g3.dispose(); this.g3state = ''; return; }
-      this.g3 = g3; this.g3state = 'on'; this.g3fade = 0; this.perf = { t: 0, n: 0, slow: 0 };
-    }).catch(e => { console.warn('title3d', e); this.g3state = 'failed'; });
-    if (window.TITLE3D) { go(); return; }
-    const sc = document.createElement('script'); sc.src = v('lib/title3d.min.js'); sc.async = true;
-    sc.onload = go; sc.onerror = () => { this.g3state = 'failed'; }; document.head.appendChild(sc);
-  },
-  stop3d() { if (this.g3) this.g3.dispose(); this.g3 = null; if (this.g3state === 'on' || this.g3state === 'loading') this.g3state = ''; },
-  ready() { return TITLE_SHEETS.every(k => A.tex[k]); },
-  update(dt) {
-    if (!this.mode) this.mode = this.pickMode();
-    if (!this.ready()) { ensure(TITLE_SHEETS); return; }
-    this.fade = Math.min(1, this.fade + dt * 2);
-    if (this.mode === 'static') return;
-    if (!this.g3state) this.start3d();
-    if (this.g3) {
-      this.g3.update(dt); this.g3fade = Math.min(1, this.g3fade + dt * 2.5);
-      // 效能監測：開 3D 後前 4 秒，畫面掉到每秒 24 格以下的比例太高 → 改回精靈表，並記住這台裝置
-      const P = this.perf;
-      if (P && P.t < 4) { P.t += dt; P.n++; if (dt > 1 / 24) P.slow++; if (P.t >= 4 && P.slow / P.n > .5) { this.stop3d(); this.g3state = 'slow'; try { localStorage.setItem(TITLE3D_OFF, Date.now()); } catch (e) {} } }
-      if (this.g3) { const st = this.g3.state().girl; this.gx = st.x; this.gdir = st.dir; }
-      if (this.g3fade >= 1) return;     // 淡入完成後精靈表不再更新
-    }
-    const G = A.man.meta.title.girl;
-    this.gx += this.gdir * G.speed * dt; this.gph += dt;
-    if (this.gx > this.X1) { this.gx = this.X1; this.gdir = -1; }
-    if (this.gx < this.X0) { this.gx = this.X0; this.gdir = 1; }
-    this.ft += dt; this.fph += dt;
-    const dur = [(this.FB - this.FA) / this.FV, 1.4, (this.FB - this.FA) / this.FV, 1.8][this.fs];
-    if (this.ft >= dur) { this.ft = 0; this.fs = (this.fs + 1) % 4; }
-  },
-  sheetFrame(key, m, i, cx, cy, k) {   // 精靈表第 i 格；(cx,cy) 是原圖 (ax,ay) 落點
-    const t = A.tex['img:' + key]; i %= m.n;
-    return (ax, ay) => ctx.drawImage(t, (i % m.cols) * m.fw, Math.floor(i / m.cols) * m.fh, m.fw, m.fh,
-      cx + (m.ox - ax) * k, cy + (m.oy - ay) * k, m.fw * k, m.fh * k);
-  },
-  water: null,
-  waterLayer() {
-    const R = { x: 250, y: 790, w: 470, h: 150 }, S = 2;
-    if (!this.water) {
-      const w = document.createElement('canvas'); w.width = R.w * S; w.height = R.h * S;
-      const g = w.getContext('2d'), bg = A.tex['img:title-bg'], bs = bg.width / 720;
-      g.drawImage(bg, R.x * bs, R.y * bs, R.w * bs, R.h * bs, 0, 0, w.width, w.height);
-      g.globalCompositeOperation = 'destination-in';
-      const gr = g.createLinearGradient(0, (this.FY + 4 - R.y) * S, 0, (this.FY + 28 - R.y) * S);
-      gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.62)');
-      g.fillStyle = gr; g.fillRect(0, 0, w.width, w.height);
-      const o = document.createElement('canvas'); o.width = w.width; o.height = w.height;
-      this.water = { w, o, g: o.getContext('2d'), R, S };
-    }
-    const L = this.water;
-    L.g.setTransform(1, 0, 0, 1, 0, 0); L.g.globalCompositeOperation = 'source-over'; L.g.globalAlpha = 1; L.g.clearRect(0, 0, L.o.width, L.o.height);
-    L.g.setTransform(L.S, 0, 0, L.S, -L.R.x * L.S, -L.R.y * L.S);
-    return L;
-  },
-  // 魚在急流水面下半身沒在水裡：魚畫進小畫布，再把底圖的水用由上往下漸濃的遮罩疊上去
-  waterOver(L, a) {
-    L.g.setTransform(1, 0, 0, 1, 0, 0); L.g.globalCompositeOperation = 'source-atop'; L.g.drawImage(L.w, 0, 0);
-    ctx.save(); ctx.globalAlpha *= a * .96; ctx.drawImage(L.o, L.R.x, L.R.y, L.R.w, L.R.h); ctx.restore();
-  },
-  draw() {
-    if (!this.ready()) return;
-    const T = A.man.meta.title;
-    ctx.save(); ctx.globalAlpha = this.fade;
-    if (this.mode === 'static') {   // 減少動態：靜止的女孩，不畫魚
-      const st = T.still, t = A.tex['img:title-girl-still'];
-      if (st && t) ctx.drawImage(t, 150 - st.midX * st.k, this.ledgeY(150) - st.footY * st.k, t.width * st.k, t.height * st.k);
-      else if (st) ensure(['img:title-girl-still']);
-      else { const G = T.girl, m = T.girlR; this.sheetFrame('title-girl-R', m, 0, 150, this.ledgeY(150), G.k)(G.midX, G.footY); }
-      ctx.restore(); return;
-    }
-    const k3 = this.g3 ? this.g3fade : 0;
-    if (k3 < 1) {
-      ctx.globalAlpha = this.fade * (1 - k3);
-      this.drawFish(T);
-      const G = T.girl, d = this.gdir > 0 ? 'R' : 'L', m = T['girl' + d], fy = this.ledgeY(this.gx);
-      ctx.save(); ctx.globalAlpha *= .32; ctx.fillStyle = '#0b1a0c';
-      ctx.beginPath(); ctx.ellipse(this.gx + 6, fy + 2, 46, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-      this.sheetFrame('title-girl-' + d, m, Math.floor(this.gph * G.fps), this.gx, fy, G.k)(G.midX, G.footY);
-    }
-    if (this.g3) {
-      ctx.globalAlpha = this.fade * k3;
-      try {
-        const L = this.waterLayer();
-        if (this.g3.drawFish(L.g, 0, 0)) this.waterOver(L, 1);
-        this.g3.drawFx(ctx);
-        this.g3.drawGirl(ctx);
-      } catch (e) { console.warn('title3d draw', e); this.stop3d(); this.g3state = 'failed'; }
-    }
-    ctx.restore();
-  },
-  drawFish(T) {
-    const F = T.fish;
-    let x, a = 1, dy = 0, dir;
-    const p = this.ft / [(this.FB - this.FA) / this.FV, 1, (this.FB - this.FA) / this.FV, 1][this.fs];
-    if (this.fs === 0) { dir = 'R'; x = this.FA + (this.FB - this.FA) * p; if (p < .25) { a = p / .25; dy = (1 - a) * 14; } }
-    else if (this.fs === 2) { dir = 'L'; x = this.FB - (this.FB - this.FA) * p; if (p > .75) { a = (1 - p) / .25; dy = (1 - a) * 14; } }
-    else return;
-    const L = this.waterLayer(), m = T['fish' + dir], bob = Math.sin(this.fph * 2.6) * 2.5;
-    const t = A.tex['img:title-fish-' + dir], i = Math.floor(this.fph * F.fps) % m.n, k = F.k;
-    L.g.drawImage(t, (i % m.cols) * m.fw, Math.floor(i / m.cols) * m.fh, m.fw, m.fh,
-      x + (m.ox - m.W / 2) * k, this.FY + dy + bob + (m.oy - m.H / 2) * k, m.fw * k, m.fh * k);
-    this.waterOver(L, a);
-  },
-};
-
-/* =====================================================================
-   登入首頁 V4「晨光・巨魚之約」（/2/ 或網址加 ?v4=1 才開；根目錄維持原版首頁）
-   - 場景：lib/title3d_v4.min.js 畫在隱藏的 #t3，每格貼進遊戲畫布：晨光湖岸、3D 水面、站在石台上的女孩、躍出水面的大海鰱
-   - 遊戲畫布只畫標誌（官方標誌原樣，縮小）；登入面板是 HTML（原生按鈕與表單、鍵盤可用、不被動畫擋住）
-   - 畫質：high → standard → low → static（依裝置與實際影格時間往下降，不往回跳）；static = 同構圖的海報
-   - 減少動態（系統設定或面板上的開關）、沒有 WebGL、WebGL 掉了、素材載入失敗 → static，表單照常可用
-   ===================================================================== */
-const V4 = {
-  on: (!!window.TITLE_V4 || /[?&]v4=1\b/.test(location.search)) && !/[?&]v4=0\b/.test(location.search),
-  g3: null, canvas: null, state: '', tier: null, layout: null, calm: false, motionOff: false, perf: null, holdT: 0, panel: null, key: '',
-  essentials: 0, essReady: false, webgl: true, stillMode: false, stillDirty: false, stillC: null, cv: null, g4: null, geo: null,
-  inTitle: false,                                    // the title owns the screen: full-window picture, stage aligned for it
-  test: /[?&]v4test=1\b/.test(location.search),     // tests: keep the 3D frame buffer, step the clock by hand (V4.freeze)
-  freeze: false,
-  // where the stage sits in the window and which part of the world (stage logical px) the whole window shows
-  geom() {
-    const wr = document.getElementById('wrap').getBoundingClientRect(), sr = stage.getBoundingClientRect();
-    const vw = document.documentElement.clientWidth || innerWidth, vh = document.documentElement.clientHeight || innerHeight;
-    const S = Math.max(1e-3, sr.height / LH);
-    return (this.geo = { wr, sr, vw, vh, S, view: { x: -sr.left / S, y: -sr.top / S, w: vw / S, h: vh / S } });
-  },
-  lay() {   // composition for the current stage (logical px; the 3D module takes it as is)
-    const g = this.geo;
-    if (LW < 1100) {
-      // phones: the stage sits at the top of the window (extra height on tall phones is lake below it); short windows
-      // (under ~700 CSS px) give the panel a larger share, so she stands a little higher and smaller.
-      // tablets: the page is wider than the 720 column; the backdrop is enlarged about the horizon to fill the width
-      const wh = g ? g.wr.height : LH * CSS, short = wh < 700, tiny = wh < 600, px = PX, s = LW / 720;
-      const rs = (px > 0 ? 620 + Math.min(px, 220) * 1.4 : 620) / 720, feet = [px + 250, tiny ? 690 : short ? 770 : 868];
-      return { kind: 'm', short, bgKey: 'title4-bg-m', posterKey: short ? 'title4-poster-ms' : 'title4-poster-m', bgHz: 760 / 790,
-        bg: [0, 610 - 760 * s, 720 * s, 790 * s], poster: [0, 610 - 760 * s, 720 * s, 1850 * s],
-        f: 1758, horizon: 610, girlH: tiny ? 380 : short ? 430 : 500, feet, breach: [px + 565, tiny ? 700 : short ? 745 : 785],
-        rock: [feet[0] - 620 * rs, feet[1] - 177.4 * rs, 1050 * rs, 454 * rs], logo: { cx: px + 360, y: tiny ? 30 : 40, h: tiny ? 210 : 250 } };
-    }
-    // wide windows: she stands on the left, the fish leaps between her and the panel (narrower windows bring both in)
-    // the fish must stay clear of the panel: its left edge in stage px (same rule as place())
-    let pl = .64 * LW;
-    if (g) { const P = this.deskPanel(g); pl = (g.wr.left - g.sr.left + g.wr.width - P.right - P.w) / g.S; }
-    const breachX = Math.min(1040, pl - 210), feet = [Math.max(150, Math.min(520, breachX - 380)), 1150], s = 1.79;
-    return { kind: 'd', bgKey: 'title4-bg-d', posterKey: 'title4-poster-d', bgHz: 880 / 920, bg: [-160, -120, 3270, 920], poster: [-160, -120, 3270, 1480],
-      f: 1900, horizon: 760, girlH: 560, feet, breach: [breachX, 1000],
-      rock: [feet[0] - 620 * s, feet[1] - 177.4 * s, 1050 * s, 454 * s], logo: { x: 80, y: 46, h: 270 } };
-  },
-  reducedMotion() { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } },
-  pickTier() {
-    try { const c = document.createElement('canvas'); this.webgl = !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { this.webgl = false; }
-    try { if (localStorage.getItem('ba_motion') === 'off') { this.motionOff = true; return 'static'; } } catch (e) {}
-    if (this.reducedMotion() || !this.webgl) return 'static';
-    const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4, touch = matchMedia('(pointer: coarse)').matches;
-    if (cores <= 2 || mem < 2) return 'low';
-    return touch ? 'standard' : 'high';
-  },
-  boot() {     // what the first title frame needs (small): poster, logo (the 3D scene loads its own pictures later)
-    const L = this.lay(); return ['img:' + L.posterKey, 'img:title4-logo'];
-  },
-  // the full-window picture: one 2D canvas behind the stage (the 3D frame, the still or the poster, then the logo)
-  ensureCanvas() {
-    if (this.cv) return;
-    const c = this.cv = document.createElement('canvas'); c.id = 'v4c'; c.setAttribute('aria-hidden', 'true');
-    c.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:0;pointer-events:none;display:none';
-    const w = document.getElementById('wrap'); w.parentNode.insertBefore(c, w); this.g4 = c.getContext('2d');
-  },
-  sizeCanvas() {
-    const G = this.geo, c = this.cv; if (!c || !G) return;
-    c.style.width = G.vw + 'px'; c.style.height = G.vh + 'px';
-    const d = Math.min(DPR, 2), w = Math.max(1, Math.round(G.vw * d)), h = Math.max(1, Math.round(G.vh * d));
-    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-  },
-  enter() {
-    this.inTitle = true; resize();
-    this.layout = this.lay(); this.tier = this.tier || this.pickTier(); this.calm = false;
-    this.buildPanel(); this.ensureCanvas(); this.cv.style.display = 'block'; this.panel.hidden = false; this.foot.hidden = false;
-    this.resize(); this.syncPanel(true); document.body.classList.add('v4');
-    // the 3D scene starts once the game's essential pictures are in, so it never slows the login buttons on a slow line
-    if (this.tier !== 'static' || this.webgl) { if (this.essReady) this.start3d(); else this.pending3d = true; } else this.state = 'static';
-  },
-  exit() {
-    this.stop3d(); this.stillC = null; this.inTitle = false;
-    if (this.panel) { this.panel.hidden = true; this.foot.hidden = true; this.panel.style.opacity = this.foot.style.opacity = ''; }
-    if (this.cv) this.cv.style.display = 'none';
-    document.body.classList.remove('v4'); resize();
-  },
-  start3d() {
-    if (this.state === 'loading' || this.state === 'on' || this.state === 'still') return;
-    this.state = 'loading'; this.stillMode = this.tier === 'static'; const id = this.loadId = (this.loadId || 0) + 1;
-    const M = A.man.meta.title4, v = f => f + (A.man.ver && A.man.ver[f] ? '?v=' + A.man.ver[f] : '');
-    const go = async () => {
-      const L = this.layout = this.lay();
-      await ensure(['img:' + L.bgKey, 'img:title4-rock']);
-      const t3 = this.canvas = document.createElement('canvas');   // a fresh canvas each time (a disposed one keeps a lost context)
-      const g3 = await window.TITLE3D_V4.create({ canvas: t3, girl: v(M.girl), fish: v(M.fish), bg: A.tex['img:' + L.bgKey], bgHz: L.bgHz,
-        rock: A.tex['img:title4-rock'], tier: this.tier === 'static' ? 'standard' : this.tier, seed: 7, still: this.test, onLost: () => this.fallback('context lost') });
-      if (scene !== titleScene || this.loadId !== id || this.state !== 'loading') { g3.dispose(); return; }
-      this.g3 = g3; g3.setLayout(L); this.resize(); this.state = this.stillMode ? 'still' : 'on'; this.perf = { t: 0, ema: 1 / 60 }; this.holdT = 0;
-    };
-    const fail = e => { console.warn('title v4 3d', e); this.fallback('load'); };
-    if (window.TITLE3D_V4) { go().catch(fail); return; }
-    const sc = document.createElement('script'); sc.src = v('lib/title3d_v4.min.js'); sc.async = true;
-    sc.onload = () => go().catch(fail); sc.onerror = fail; document.head.appendChild(sc);
-  },
-  stop3d() { this.loadId = (this.loadId || 0) + 1; if (this.g3) this.g3.dispose(); this.g3 = null; this.canvas = null; this.state = ''; },
-  fallback(why) { this.stop3d(); this.stillC = null; this.tier = 'static'; this.webgl = false; this.state = 'static:' + why; this.syncPanel(true); },
-  setTier(t) {
-    this.tier = t;
-    if (t === 'static') {   // no animation: one still frame of the same scene (or the poster without WebGL)
-      if (this.g3) { this.stillMode = true; this.stillDirty = true; this.state = 'still'; this.g3.setTier('standard'); this.resize(); }
-      else if (this.webgl && this.inTitle && this.essReady) this.start3d(); else this.state = 'static';
-      return;
-    }
-    this.stillMode = false; this.stillC = null;
-    if (this.g3) { this.g3.setTier(t); this.state = 'on'; this.resize(); } else if (this.inTitle && this.essReady) { this.state = ''; this.start3d(); }
-  },
-  resize() {
-    if (!this.inTitle) return;
-    const G = this.geom(); const L = this.lay(); this.sizeCanvas(); this.place();
-    if (!this.g3) { this.layout = L; return; }
-    const pr = this.stillMode ? Math.min(DPR, 2) : this.tier === 'high' ? Math.min(DPR, 2) : this.tier === 'standard' ? Math.min(DPR, 1.3) : .9;
-    if (this.layout && L.kind !== this.layout.kind && !A.tex['img:' + L.bgKey]) ensure(['img:' + L.bgKey]).then(() => { if (this.g3) this.resize(); });
-    this.layout = L; this.g3.setLayout(L, A.tex['img:' + L.bgKey] || undefined); this.g3.resize(G.vw, G.vh, LW, LH, pr, G.view);
-    this.stillDirty = true;
-  },
-  update(dt) {
-    if (this.freeze) return;
-    if (!this.g3) return;
-    if (this.stillMode) {   // one frame, kept in a 2D copy (the WebGL buffer is not kept after it is shown)
-      if (this.stillDirty) { this.g3.still(.5); const c = this.stillC || (this.stillC = document.createElement('canvas'));
-        c.width = this.canvas.width; c.height = this.canvas.height; c.getContext('2d').drawImage(this.canvas, 0, 0); this.stillDirty = false; }
-      return;
-    }
-    // frame-time watchdog: a smoothed frame time above ~26 ms for 3 s steps the quality down one level (never back up)
-    const P = this.perf; P.ema += (dt - P.ema) * .08; this.holdT += dt;
-    if (P.ema > .026 && this.holdT > 3) { P.slow = (P.slow || 0) + dt; if (P.slow > 3) { P.slow = 0; this.holdT = 0; this.setTier({ high: 'standard', standard: 'low', low: 'static' }[this.tier]); if (this.stillMode) return; } }
-    else if (P) P.slow = 0;
-    const focus = document.activeElement && this.panel && this.panel.contains(document.activeElement) && document.activeElement.tagName === 'INPUT';
-    if (focus !== this.calm) { this.calm = focus; this.g3.setCalm(focus); }   // typing: the lake stays calm
-    this.g3.frame(dt);
-  },
-  // the poster's place in the stage (tablets: enlarged about the horizon like the backdrop)
-  posterRect(L) { return L.poster; },
-  draw() {   // on the full-window canvas: 3D frame / still / poster, then the logo
-    const c = this.cv, g = this.g4; if (!c) return;
-    const G = this.geo || this.geom(), L = this.layout || this.lay(), V = G.view, d = c.width / G.vw, k = G.S * d;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
-    let drew = false;
-    if (this.g3 && !this.stillMode) { g.drawImage(this.canvas, 0, 0, c.width, c.height); drew = true; }
-    else if (this.stillMode && this.stillC) { g.drawImage(this.stillC, 0, 0, c.width, c.height); drew = true; }
-    else {
-      const pk = A.tex['img:' + L.posterKey] ? L.posterKey : null;
-      if (pk) { g.fillStyle = '#5f8488'; g.fillRect(0, 0, c.width, c.height);
-        g.setTransform(k, 0, 0, k, -V.x * k, -V.y * k); const r = this.posterRect(L); g.drawImage(A.tex['img:' + pk], r[0], r[1], r[2], r[3]); drew = true; }
-    }
-    if (!drew) return;                                       // nothing yet: the HTML poster stays
-    const pre = document.getElementById('v4pre'); if (pre) pre.remove();
-    g.setTransform(k, 0, 0, k, -V.x * k, -V.y * k);
-    const lg = A.tex['img:title4-logo'], m = A.man.img['title4-logo'];
-    if (lg && m) { const h = L.logo.h, w = h * m.w / m.h, x = L.logo.cx !== undefined ? L.logo.cx - w / 2 : L.logo.x;
-      g.save(); g.shadowColor = 'rgba(0,10,14,.35)'; g.shadowBlur = 18 * k; g.drawImage(lg, x, L.logo.y, w, h); g.restore(); }
-  },
-  // after the frame: the scene fade covers the whole window (the stage canvas fades its own part), the panel fades with it
-  post(f) {
-    if (!this.cv || this.cv.style.display === 'none') return;
-    if (this.panel) { const o = f > 0 ? String(1 - f) : ''; if (this.panel.style.opacity !== o) { this.panel.style.opacity = o; this.foot.style.opacity = o; } }
-    if (f <= 0) return;
-    const g = this.g4, c = this.cv, G = this.geo, d = c.width / G.vw, s = G.sr;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = `rgba(3,14,16,${f})`;
-    g.beginPath(); g.rect(0, 0, c.width, c.height); g.rect(s.left * d, s.top * d, s.width * d, s.height * d); g.fill('evenodd');
-  },
-  deskPanel(G) { const ww = G.wr.width; return { w: clamp(G.S * LW * .30, G.wr.height < 450 ? 270 : 300, 620), right: Math.max(20, ww * .05) }; },
-  // panel and footer: in the window (over the picture), placed from the stage's position and the composition
-  place() {
-    const p = this.panel, f = this.foot; if (!p || !this.geo) return;
-    const G = this.geo, L = this.layout || this.lay(), wr = G.wr, sr = G.sr, ww = wr.width, wh = wr.height, u = G.S;
-    const set = (el, o) => { for (const k in o) el.style[k] = o[k] === null ? '' : typeof o[k] === 'number' ? Math.round(o[k]) + 'px' : o[k]; };
-    for (const el of [p, f]) el.style.setProperty('--u', u + 'px');
-    const gap = Math.max(8, wh * .012);
-    if (L.kind === 'm') {
-      f.className = 'm';
-      set(f, { left: ww * .04, right: ww * .04, bottom: Math.max(6, wh * .008) });
-      const fh = f.offsetHeight || 40, pw = Math.min(sr.width * .88, 560);
-      set(p, { left: (sr.left - wr.left) + (sr.width - pw) / 2, width: pw, right: null, top: null, transform: 'none',
-        bottom: Math.max(6, wh * .008) + fh + gap, maxHeight: Math.min(sr.height * .62, wh - fh - 3 * gap) });
-    } else {
-      f.className = 'd';
-      const { w: pw, right } = this.deskPanel(G);
-      set(f, { left: null, right, bottom: Math.max(6, wh * .008) });
-      const fh = f.offsetHeight || 36;
-      set(p, { left: null, right, width: pw, top: '50%', bottom: null, transform: 'translateY(-50%)', maxHeight: wh - 2 * (fh + gap + Math.max(6, wh * .008)) });
-    }
-  },
-  // ---------------- HTML login panel (keeps every existing AUTH / FB call and the original fields) ----------------
-  buildPanel() {
-    if (this.panel) return;
-    const css = document.createElement('style');
-    css.textContent = `
-#v4p{position:absolute;z-index:5;box-sizing:border-box;color:#fff6ea;font-family:var(--ui);font-size:max(15px,calc(var(--u)*25));
-  background:rgba(8,24,30,.72);-webkit-backdrop-filter:blur(10px) saturate(1.1);backdrop-filter:blur(10px) saturate(1.1);border:1px solid rgba(255,255,255,.14);
-  border-radius:max(14px,calc(var(--u)*22));padding:calc(var(--u)*26) calc(var(--u)*30);overflow:auto;-webkit-user-select:text;user-select:text;touch-action:auto}
-#v4p[hidden]{display:none}
-#v4p .s{display:none}#v4p .s.on{display:block}
-#v4p h2{margin:0 0 .55em;font-size:1.15em;font-weight:900;letter-spacing:.04em;color:#fff3dc}
-#v4p p{margin:.35em 0 .6em;line-height:1.45;color:#dcebf0;font-size:max(14px,.86em)}
-#v4p .row{display:flex;flex-wrap:wrap;gap:.6em;margin-top:.6em}
-#v4p button{white-space:nowrap;font:inherit;font-weight:800;min-height:max(44px,calc(var(--u)*82));border-radius:max(10px,calc(var(--u)*16));cursor:pointer;padding:0 1em;touch-action:manipulation}
-#v4p .pri{width:100%;border:0;color:#2b1600;background:linear-gradient(180deg,#ffd27a,#f0a23a);box-shadow:0 2px 0 #9b5a12;font-size:1.08em}
-#v4p .pri:disabled{filter:saturate(.3) brightness(.85);cursor:default}
-#v4p .sec{flex:1 1 auto;border:1.5px solid rgba(255,226,170,.85);color:#ffe9c2;background:rgba(0,0,0,.18)}
-#v4p .ter{flex:1 1 auto;border:0;color:#cfe9f2;background:transparent;text-decoration:underline;text-underline-offset:.25em}
-#v4p button:focus-visible,#v4p input:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
-#v4p label{display:block;font-size:max(14px,.84em);color:#d6e8ee;margin:.5em 0 .25em}
-#v4p input.field{position:static!important;display:block;width:100%!important;height:max(44px,calc(var(--u)*80))!important;font-size:max(16px,calc(var(--u)*26))!important;border-radius:max(8px,calc(var(--u)*12));border:1.5px solid #9cc3d6}
-#v4p .err:empty{display:none}
-#v4p .err{min-height:1.2em;color:#ffd6cc;font-weight:800;font-size:max(14px,.88em);margin:.2em 0}
-#v4p .busy{position:absolute;inset:0;display:none;place-items:center;background:rgba(6,18,24,.6);border-radius:inherit;font-weight:900}
-#v4p.isbusy .busy{display:grid}
-#v4f{position:absolute;z-index:5;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.35em .6em;font:500 max(14px,calc(var(--u)*18)) var(--ui);color:#e2eef2;text-shadow:0 1px 2px rgba(0,0,0,.6);white-space:nowrap}
-#v4f.d{flex-wrap:nowrap;justify-content:flex-end}
-#v4f[hidden]{display:none}
-#v4f span{background:rgba(6,20,26,.62);border-radius:999px;padding:.15em .7em}
-#v4f button{min-height:max(32px,calc(var(--u)*48));font:700 1em var(--ui);border:1px solid rgba(255,255,255,.45);border-radius:999px;background:rgba(6,20,26,.45);color:#f0f7fa;padding:0 .9em;cursor:pointer}
-#v4f button:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
-@media (max-width:440px){#v4f.m{justify-content:center}}
-body.v4 #stage{background:transparent;box-shadow:none}`;
-    document.head.appendChild(css);
-    const p = document.createElement('div'); p.id = 'v4p'; p.hidden = true; p.setAttribute('role', 'region'); p.setAttribute('aria-label', '登入');
-    p.innerHTML = `
-<div class="s" data-s="select"><button class="pri" data-a="new">新手馬上玩</button><p>免註冊，之後可綁定帳號保留進度</p>
-  <div class="row"><button class="sec" data-a="login">一般登入</button><button class="ter" data-a="reg">註冊新帳號</button></div></div>
-<div class="s" data-s="back"><h2 data-t="who">歡迎回來</h2><button class="pri" data-a="enter">進入遊戲</button><div class="row"><button class="ter" data-a="switch">切換帳號</button></div></div>
-<div class="s" data-s="login"><h2>一般登入</h2><label for="fId">帳號</label><div data-slot="id"></div><label for="fPw">密碼</label><div data-slot="pw"></div>
-  <div class="row"><button class="pri" data-a="go">進入遊戲</button></div><div class="row"><button class="sec" data-a="toSel">返回</button><button class="ter" data-a="forgot">忘記密碼</button><button class="ter" data-a="reg">註冊</button></div></div>
-<div class="s" data-s="register"><h2 data-t="regh">註冊新帳號</h2><p data-t="bindp" hidden>綁定後，訪客進度會保留在這個帳號</p>
-  <label for="fId">帳號</label><div data-slot="id"></div><label for="fPw">密碼</label><div data-slot="pw"></div><label for="fPw2">確認密碼</label><div data-slot="pw2"></div><label for="fMail">信箱（選填）</label><div data-slot="mail"></div>
-  <div class="row"><button class="pri" data-a="doReg">確認註冊</button></div><div class="row"><button class="sec" data-a="regBack">返回</button></div></div>
-<div class="s" data-s="forgot"><h2>忘記密碼</h2><p>目前無法線上自動重設密碼。忘記密碼時，請把「帳號」告訴遊戲管理員協助處理。建議用瀏覽器記住密碼。</p><div class="row"><button class="sec" data-a="toLogin">返回</button></div></div>
-<div class="s" data-s="local"><button class="pri" data-a="local">開始遊戲</button></div>
-<div class="s" data-s="wait"><p>連線中…</p></div>
-<div class="err" role="alert" aria-live="assertive"></div>
-<div class="busy">連線中…</div>`;
-    const wrapEl = document.getElementById('wrap'); wrapEl.appendChild(p); this.panel = p;
-    const f = document.createElement('div'); f.id = 'v4f'; f.hidden = true;
-    f.innerHTML = `<span>原作美術 © 鳳翔科技　2D 高畫質重製版</span><button data-a="motion" aria-pressed="true">動態效果：開</button>`;
-    wrapEl.appendChild(f); this.foot = f;
-    f.addEventListener('click', e => { const b = e.target.closest('button'); if (b) this.act(b.dataset.a); });
-    for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'mousedown']) f.addEventListener(ev, e => e.stopPropagation());
-    for (const ev of ['pointerdown', 'pointerup', 'pointermove', 'touchstart', 'mousedown', 'wheel']) p.addEventListener(ev, e => e.stopPropagation());
-    p.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.disabled) this.act(b.dataset.a); });
-    p.addEventListener('keydown', e => { if (e.key === 'Escape') { const m = AUTH.mode; if (m === 'login') this.act('toSel'); else if (m === 'register') this.act('regBack'); else if (m === 'forgot') this.act('toLogin'); } });
-    p.querySelector('form') || null;
-  },
-  early() {
-    this.inTitle = true; resize(); this.buildPanel(); this.ensureCanvas(); this.geom(); this.layout = this.lay(); this.booting = true;
-    this.panel.hidden = false; this.foot.hidden = false; this.syncPanel(true); this.place(); this.syncPanel(true);
-  },
-  ensureReady() { if (!this.essReady) { this.syncPanel(true); return false; } return true; },
-  act(a) {
-    const enter = (fn, isNew) => { if (this.ensureReady()) AUTH.enterWith(fn, isNew); };
-    switch (a) {
-      case 'new': enter(() => FB.guest(), true); break;
-      case 'login': AUTH.set('login'); break;
-      case 'reg': AUTH.set('register'); break;
-      case 'enter': enter(async () => FB.restored, false); break;
-      case 'switch': FB.restored = null; FB.auth.signOut(); break;
-      case 'go': if (this.ensureReady()) AUTH.submit(); break;
-      case 'toSel': AUTH.set('select'); break;
-      case 'forgot': AUTH.set('forgot'); break;
-      case 'toLogin': AUTH.set('login'); break;
-      case 'doReg': if (this.ensureReady()) AUTH.doRegister(); break;
-      case 'regBack': if (AUTH.bindMode) { AUTH.bindMode = false; hideFields(); go(lobbyScene); } else AUTH.set('select'); break;
-      case 'local': if (this.ensureReady()) goHome(); break;
-      case 'motion': {
-        this.motionOff = !this.motionOff; try { localStorage.setItem('ba_motion', this.motionOff ? 'off' : 'on'); } catch (e) {}
-        this.setTier(this.motionOff || this.reducedMotion() ? 'static' : this.pickTier());
-        break;
-      }
-    }
-    this.syncPanel(true);
-  },
-  syncPanel(force) {
-    const p = this.panel; if (!p) return;
-    if (this.booting && scene === titleScene) this.booting = false;
-    const fire = NET.mode === 'fire', who = fire ? FB.restored : null;
-    let s = this.booting || (fire && FB.restored === undefined) ? 'select' : !fire ? 'local' : AUTH.mode === 'select' ? (who && !AUTH.bindMode ? 'back' : 'select') : AUTH.mode;
-    const pct = Math.round((this.essentials || 0) * 100);
-    const key = [s, this.booting, fire && FB.restored === undefined, AUTH.busy, AUTH.err, who ? who.uid : '', AUTH.bindMode, this.essReady, this.essReady ? 0 : Math.floor(pct / 5), this.layout && this.layout.kind, this.layout && this.layout.short, this.motionOff].join('|');
-    if (!force && key === this.key) return; this.key = key;
-    p.className = (this.layout && this.layout.kind === 'd' ? 'd' : 'm') + (this.layout && this.layout.short ? ' short' : '') + (s === 'select' || s === 'local' || s === 'wait' ? ' sel' : '') + (AUTH.busy ? ' isbusy' : '');
-    const pk = p.className + '|' + s; if (pk !== this.placedKey) { this.placedKey = pk; queueMicrotask(() => this.place()); }
-    for (const el of p.querySelectorAll('.s')) el.classList.toggle('on', el.dataset.s === s);
-    const sec = p.querySelector(`.s[data-s="${s}"]`);
-    // the original inputs move into the section that needs them
-    const slots = { id: F.id, pw: F.pw, pw2: F.pw2, mail: F.mail };
-    for (const [k, el] of Object.entries(slots)) {
-      const slot = sec && sec.querySelector(`[data-slot="${k}"]`);
-      if (slot) { if (el.parentNode !== slot) slot.appendChild(el); el.style.cssText = ''; el.style.display = 'block'; }
-      else el.style.display = 'none';
-    }
-    if (s === 'login') F.pw.setAttribute('autocomplete', 'current-password'); if (s === 'register') F.pw.setAttribute('autocomplete', 'new-password');
-    const whoEl = p.querySelector('[data-t="who"]'); if (whoEl && who) whoEl.textContent = '歡迎回來：' + (who.isAnonymous ? '訪客' : (who.email || '').split('@')[0]);
-    p.querySelector('[data-t="regh"]').textContent = AUTH.bindMode ? '綁定帳號' : '註冊新帳號'; p.querySelector('[data-t="bindp"]').hidden = !AUTH.bindMode;
-    p.querySelector('.err').textContent = AUTH.err || '';
-    // the game must finish loading its essential pictures before a player can enter; the buttons say so
-    const label = { new: '新手馬上玩', enter: '進入遊戲', go: '進入遊戲', doReg: '確認註冊', local: '開始遊戲' };
-    for (const [a, t] of Object.entries(label)) { const b = p.querySelector(`[data-a="${a}"]`); if (!b) continue;
-      const wait = this.booting || (fire && FB.restored === undefined);
-      b.disabled = wait || !this.essReady || AUTH.busy; b.textContent = wait ? '載入中…' : this.essReady ? t : `載入中 ${pct}%`; }
-    for (const b of p.querySelectorAll('button')) if (!label[b.dataset.a]) b.disabled = !!AUTH.busy || !!this.booting;
-    const mb = this.foot.querySelector('[data-a="motion"]'); mb.textContent = this.motionOff ? '動態效果：關' : '動態效果：開'; mb.setAttribute('aria-pressed', String(!this.motionOff));
-  },
-};
-
-/* =====================================================================
    SCENE: boot / title
    ===================================================================== */
 const titleScene = {
   p: 0, ready: false, t: 0,
-  enter() { this.t = 0; audio.ambience(.04); audio.bgm('lobby'); if (V4.on) V4.enter(); },
-  exit() { hideFields(); titleAnim.stop3d(); if (V4.on) V4.exit(); },
+  enter() { this.t = 0; audio.ambience(.04); audio.bgm('lobby'); },
+  exit() { hideFields(); },
   update(dt) {
     this.t += dt;
-    if (V4.on) { V4.update(dt); return; }
-    if (titleLive()) titleAnim.update(dt);
   },
   draw() {
-    if (V4.on) { V4.draw(); V4.syncPanel(); return; }
-    const bgk = titleBgKey();
     if (PX > 0) { // wide screen: the portrait cover in the middle, a soft blurred copy behind it
-      ctx.save(); ctx.filter = 'blur(28px) brightness(.42)'; img(bgk, -40, -40, { w: LW + 80, h: LH + 80 }); ctx.restore();
+      ctx.save(); ctx.filter = 'blur(28px) brightness(.42)'; img('cover-bg', -40, -40, { w: LW + 80, h: LH + 80 }); ctx.restore();
       ctx.save(); ctx.fillStyle = 'rgba(2,20,24,.35)'; ctx.fillRect(0, 0, LW, LH); ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 40; ctx.fillRect(PX, 0, 720, LH); ctx.restore();
     }
     withView(PX, 0, 1, () => this.drawPanel());
   },
   drawPanel() {
-    img(titleBgKey(), 0, 0, { w: 720, h: LH });
-    if (titleLive()) { titleAnim.draw(); this.grade(); }
+    img('cover-bg', 0, 0, { w: 720, h: LH });
     // light sweep
     const g = ctx.createLinearGradient(0, 0, 720, LH);
     g.addColorStop(0, 'rgba(255,240,200,.18)'); g.addColorStop(.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,30,40,.35)');
@@ -2022,21 +1548,6 @@ const titleScene = {
       if (h.click) goHome();
     }
     this.drawRest();
-  },
-  // 湖畔光影：太陽的暖光暈（慢慢呼吸）、遠處薄霧、四周壓暗，把視線帶到石台上的女孩
-  grade() {
-    const t = this.t, still = titleAnim.mode === 'static';
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const a = .16 + (still ? 0 : .04 * Math.sin(t * .7));
-    let g = ctx.createRadialGradient(100, 268, 10, 100, 268, 300);
-    g.addColorStop(0, `rgba(255,214,150,${a})`); g.addColorStop(.45, `rgba(255,190,120,${a * .35})`); g.addColorStop(1, 'rgba(255,180,110,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, 720, 700);
-    ctx.globalCompositeOperation = 'source-over';
-    g = ctx.createLinearGradient(0, 470, 0, 640); g.addColorStop(0, 'rgba(255,236,210,0)'); g.addColorStop(.5, 'rgba(255,236,210,.07)'); g.addColorStop(1, 'rgba(255,236,210,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, 470, 720, 170);
-    g = ctx.createRadialGradient(250, 700, 260, 360, 640, 900); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(4,14,16,.34)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, 720, LH);
-    ctx.restore();
   },
   drawRest() {
     if (this.ready && NET.mode === 'fire' && FB.restored !== undefined) AUTH.draw(this.t);
@@ -6008,7 +5519,6 @@ function frameStep(now) {
   }
   if (fade > 0) { ctx.fillStyle = `rgba(3,14,16,${fade})`; ctx.fillRect(0, 0, LW, LH); }
   if (TOPF.style.display === 'block') TOPX.drawImage(cv, 0, 0, cv.width, 1, 0, 0, TOPF.width, 2);
-  if (V4.inTitle) V4.post(fade);
   P.justDown = false; P.justUp = false;
   if (!P.down && P.cap && !P.justUp) P.cap = null;
 }
@@ -6026,34 +5536,16 @@ const BUILD = '__BUILD__';   // stamped at deploy (tools/stamp_build.py); versio
     }
   } catch (e) {}
   load(); resize();
-  if (V4.on) V4.early();   // the login panel is on screen at once (buttons wait for the game), before any asset loads
   try { A.man = await (await fetch('assets.json', { cache: 'no-cache' })).json(); }
   catch (e) { bootEl.textContent = '素材讀取失敗，請重新整理頁面。'; return; }
   water.init();
   NET.init();
-  const first = () => ['img:lobby-map2', 'img:lobby-topbg', 'img:lobby2-cloud1', 'img:lobby2-cloud2', 'img:lobby2-cloud3', 'img:lobby2-locky', 'img:lobby2-lightwheel', 'anim:bird', 'anim:missionfx', ...A.man.atlas.map((_, i) => 'atlas:' + i), 'img:pond1-bg-water', 'img:pond1-bg-top', 'img:pond1-wood-grass', 'img:girl-idle', 'img:girl-fight', 'img:girl-shadow', ...charAssets(S.char), ...headAssets(S.char), 'img:boy-head', 'img:select-bg'];
-  if (V4.on && A.man.meta.title4) {
-    // V4: the title needs only its backdrop/poster, the rock and the logo; the login panel is HTML. The game's own pictures
-    // load behind it, and the enter buttons show the progress until the essentials (UI atlases, character select) are in.
-    await ensure(V4.boot());
-    bootEl.hidden = true; scene = titleScene; titleScene.enter();
-    requestAnimationFrame(t => { last = t; loop(t); });
-    await ensureProgress([...A.man.atlas.map((_, i) => 'atlas:' + i), 'img:select-bg', 'anim:loadreel'], v => { V4.essentials = v; });
-    try { await document.fonts.ready; } catch (e) {}
-    V4.essReady = true;
-    if (V4.pending3d && scene === titleScene && (V4.tier !== 'static' || V4.webgl)) { V4.pending3d = false; V4.start3d(); }
-    await ensureProgress(first(), v => titleScene.p = v);
-    titleScene.ready = true;
-    return;
-  }
-  if (V4.on) { V4.on = false; V4.inTitle = false; if (V4.panel) { V4.panel.hidden = true; V4.foot.hidden = true; } document.documentElement.classList.remove('v4boot'); resize(); }     // no V4 assets in this build: the normal title
-  if (A.man.meta.title) ensure(TITLE_SHEETS);   // 首頁動態：精靈表邊顯示邊載，好了再淡入
-  await ensure([A.man.meta.title ? 'img:title-bg' : 'img:cover-bg', 'atlas:0', 'atlas:1', 'atlas:2', 'atlas:3', 'anim:loadreel']);
+  await ensure(['img:cover-bg', 'atlas:0', 'atlas:1', 'atlas:2', 'atlas:3', 'anim:loadreel']);
   bootEl.hidden = true;
   scene = titleScene; titleScene.enter();
   requestAnimationFrame(t => { last = t; loop(t); });
-  const first_ = ['img:lobby-map2', 'img:lobby-topbg', 'img:lobby2-cloud1', 'img:lobby2-cloud2', 'img:lobby2-cloud3', 'img:lobby2-locky', 'img:lobby2-lightwheel', 'anim:bird', 'anim:missionfx', ...A.man.atlas.map((_, i) => 'atlas:' + i), 'img:pond1-bg-water', 'img:pond1-bg-top', 'img:pond1-wood-grass', 'img:girl-idle', 'img:girl-fight', 'img:girl-shadow', ...charAssets(S.char), ...headAssets(S.char), 'img:boy-head', 'img:select-bg'];
-  await ensureProgress(first_, v => titleScene.p = v);
+  const first = ['img:lobby-map2', 'img:lobby-topbg', 'img:lobby2-cloud1', 'img:lobby2-cloud2', 'img:lobby2-cloud3', 'img:lobby2-locky', 'img:lobby2-lightwheel', 'anim:bird', 'anim:missionfx', ...A.man.atlas.map((_, i) => 'atlas:' + i), 'img:pond1-bg-water', 'img:pond1-bg-top', 'img:pond1-wood-grass', 'img:girl-idle', 'img:girl-fight', 'img:girl-shadow', ...charAssets(S.char), ...headAssets(S.char), 'img:boy-head', 'img:select-bg'];
+  await ensureProgress(first, v => titleScene.p = v);
   try { await document.fonts.ready; } catch (e) {}
   titleScene.ready = true;
 })();

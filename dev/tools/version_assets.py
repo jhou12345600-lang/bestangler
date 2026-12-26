@@ -12,10 +12,7 @@ for root in ('spine', 'lib'):   # Spine exports and the lazily loaded runtime
     for dp, dn, fn in os.walk(OUT + root):
         for f in fn:
             rel = os.path.relpath(os.path.join(dp, f), OUT)
-            if root == 'spine' or f.startswith('spine') or f.startswith('title3d'): files.add(rel)
-for mk in ('title', 'title4'):   # 登入首頁 3D：模型（與眨眼貼圖）
-    t = man.get('meta', {}).get(mk, {}); t = t.get('glb', t) if mk == 'title' else t
-    files.update(v for v in t.values() if isinstance(v, str))
+            if root == 'spine' or f.startswith('spine'): files.add(rel)
 ver = {}
 for f in sorted(files):
     if os.path.exists(OUT + f): ver[f] = hashlib.md5(open(OUT + f, 'rb').read()).hexdigest()[:8]
