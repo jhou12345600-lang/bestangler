@@ -4729,46 +4729,6 @@ function staminaModal(kind) {
   };
   return m;
 }
-// 食物：背包裡的食物，點一下吃一個。底板放大 1.15 倍：深色區 (101..619, 422..793) 放體力條和 4x2 格，翻頁在左下角六角的右邊
-function foodModal() {
-  ensure(Object.values(FOODS).map(f => 'img:' + f.icon));
-  const m = {
-    off: 0,
-    draw() {
-      dim();
-      withPop(m, 360, 640, () => {
-        ui('lobby/pond-board/board', 360, 640, { ax: .5, ay: .5, s: 1.15 });
-        text('食物', 360, 322, { size: 44, align: 'center', weight: 900, color: '#ffe36a', stroke: '#2f4d0c', sw: 8 });
-        staBar('staF', 118, 436, 484, 36, { layer: 1, noTap: true });
-        const list = Object.keys(FOODS).filter(k => S.food[k] > 0), per = 8, pages = Math.max(1, Math.ceil(list.length / per));
-        if (m.off >= list.length) m.off = Math.max(0, (pages - 1) * per);
-        if (!list.length) {
-          wrapText('背包裡沒有食物。\n到商店的「食物」可以買。', 360, 560, 440, 42, { size: 28, align: 'center', color: '#fff', weight: 700 });
-          if (textBtn('fdShop', '去商店', 360, 720, 220, 64, { layer: 1, size: 28, colors: ['#ffd76a', '#e09a1a'], edge: '#6a3a06' }).click) { closeModal(m); openModal(shopModal('food')); }
-        }
-        for (let i = 0; i < per; i++) {
-          const k = list[m.off + i]; if (!k) continue;
-          const cx = 171 + (i % 4) * 126, cy = 484 + Math.floor(i / 4) * 154, f = FOODS[k];
-          const r = { x: cx - 59, y: cy, w: 118, h: 146 }, h = hit('fd' + i, r, 1), d = h.held ? 2 : 0;
-          ctx.save(); roundRect(r.x, r.y, r.w, r.h, 14); ctx.fillStyle = h.held ? 'rgba(255,230,140,.30)' : 'rgba(0,0,0,.2)'; ctx.fill(); ctx.restore();
-          img(f.icon, cx, cy + 44 + d, { ax: .5, ay: .5, s: .62 });
-          text('×' + S.food[k], r.x + r.w - 8, cy + 76 + d, { size: 19, align: 'right', weight: 900, color: '#fff', stroke: '#222', sw: 4 });
-          text(k, cx, cy + 104, { size: 19, align: 'center', weight: 900, color: '#fff', stroke: '#3a1a06', sw: 4, maxW: r.w - 8 });
-          text(foodDesc(k), cx, cy + 128, { size: 15, align: 'center', weight: 700, color: '#ffe9a6', maxW: r.w - 8 });
-          if (h.click) useFood(k);
-        }
-        if (pages > 1) {
-          const pg = Math.floor(m.off / per);
-          if (textBtn('fdL', '◀', 310, 872, 74, 54, { layer: 1, size: 26 }).click) m.off = Math.max(0, m.off - per);
-          text(`${pg + 1}/${pages}`, 430, 873, { size: 26, align: 'center', weight: 900, color: '#fff', stroke: '#3a1a06', sw: 5 });
-          if (textBtn('fdR', '▶', 550, 872, 74, 54, { layer: 1, size: 26 }).click) m.off = Math.min((pages - 1) * per, m.off + per);
-        } else if (list.length) text('點一下吃一個', 430, 873, { size: 22, align: 'center', weight: 900, color: '#fff', stroke: '#3a1a06', sw: 4 });
-      });
-      if (btn('fdclose', 'button-close', 664, 300, { s: .8, layer: 1 }).click) closeModal(m);
-    },
-  };
-  return m;
-}
 // 小物池 (官方 2026-12-11 地圖按鈕): only what the official equipment sheets say so far
 // 數值表 2026-12-16 的小物池：解鎖等級 2、每丟一竿收銀幣 1 元。場景與三種小魚的美術到齊後開放
 const POND5_SOON = { id: 5, name: '小物池', soon: true, lv: 2, fee: { per: 'cast', cur: 's', amt: 1 },
@@ -4829,7 +4789,7 @@ async function enterPond(p, paid) {
   loading.show('前往' + p.name + '…');
   const sp = p.fish, ak = RODS[S.equip.rod] && angKey(S.char, RODS[S.equip.rod].code);
   const rkey = ak && RODS[S.equip.rod].kind !== 'pole' && A.man.meta.ang[ak + 'R'] ? ak + 'R' : null;
-  await ensureProgress(['img:tackle-bg-lure', ...(ak ? ['img:' + ak] : []), ...(rkey ? ['img:' + rkey] : []), `img:${p.bgKey}-bg-water`, `img:${p.bgKey}-bg-top`, `img:${p.bgKey}-wood-grass`, ...charAssets(S.char), 'img:girl-idle', 'img:girl-fight', 'img:girl-shadow', 'anim:splash',
+  await ensureProgress(['img:tk-bg', 'img:tk-lattice', ...(ak ? ['img:' + ak] : []), ...(rkey ? ['img:' + rkey] : []), `img:${p.bgKey}-bg-water`, `img:${p.bgKey}-bg-top`, `img:${p.bgKey}-wood-grass`, ...charAssets(S.char), 'img:girl-idle', 'img:girl-fight', 'img:girl-shadow', 'anim:splash',
     ...(p.id === 1 ? ['img:pond-cloud1', 'img:pond-cloud2', 'img:pond-cloud3', 'img:p1-top', 'img:p1-water', 'img:p1-floor', 'img:p1-rail', 'img:p1-rail-broken', 'img:p1-wood', 'img:p1-grass', 'img:p1-grass2'] : [`img:${p.bgKey}-fog`]),
     'img:rodstrips', 'img:lens-wave',
     ...(p.id === 4 ? ['img:p4-top', 'img:p4-water', 'img:p4-path', 'img:p4-buoy', 'img:p4-leaf', 'img:p4-pipe1', 'img:p4-pipe2'] : []),
@@ -4873,67 +4833,78 @@ function catchListModal() {
   return m;
 }
 
-function tackleModal() {
-  ensure(['img:tackle-bg-lure']);
-  const allCats = ['rod', 'line', 'float', 'bait'];
-  const names = { rod: '釣竿', line: '釣線', float: '浮標', bait: '魚餌' };
+// 我的裝備（官方 2026-12-27 tackle.rar）：上方 魚餌／浮標／釣線／釣竿 分頁、4x3 格子，右側「食物」側欄（點食物吃一個）。
+// 位置照官方示意圖（720x1280）量的：底板 (11,329)、分頁 y 475、格子 x 132/252/372/492 y 567/691/815、食物側欄 (613,574)、關閉 (608,329)。
+// 米色內板示意圖裡比底板自帶的大一圈（接分頁與側欄），照示意圖的位置、顏色、外框畫。
+function tackleModal(tab0) {
+  const TABS = [['bait', 125], ['float', 244], ['line', 362], ['rod', 480]], CX = [132, 252, 372, 492], CY = [567, 691, 815], PER = 12;
+  ensure(['bg', 'lattice', 'blood-board', 'blood', 'close', ...['bait', 'float', 'line', 'rod', 'food'].flatMap(c => [c + '-dark', c + '-light'])].map(k => 'img:tk-' + k)
+    .concat(Object.values(FOODS).map(f => 'img:' + f.icon)));
   const m = {
-    cat: 'rod', off: 0,
+    cat: tab0 || 'bait', off: 0,
     items() {
-      if (m.cat === 'rod') return S.owned.rod.map(k => ({ k, icon: 'tackle-icons/rods/' + k, label: RODS[k].name }));
-      if (m.cat === 'line') return [...S.owned.line].sort((a, b) => parseFloat(a) - parseFloat(b)).map(k => ({ k, icon: lineIcon(k), label: LINES[k].name + (LINES[k].life ? `（剩 ${S.lineLife[k] ?? LINES[k].life} 次）` : '') }));
-      if (m.cat === 'float') return S.owned.float.map(k => ({ k, icon: 'tackle-icons/floats/' + k, label: FLOATS[k].name }));
+      if (m.cat === 'food') return Object.keys(FOODS).filter(k => S.food[k] > 0).map(k => ({ k, icon: FOODS[k].icon, name: k, n: S.food[k], sub: foodDesc(k), food: true }));
+      if (m.cat === 'rod') return S.owned.rod.map(k => ({ k, icon: 'tackle-icons/rods/' + k, name: RODS[k].name, sub: `每拋一次 ${RODS[k].sta} 體力` }));
+      if (m.cat === 'line') return [...S.owned.line].sort((a, b) => parseFloat(a) - parseFloat(b)).map(k => { const L = LINES[k], left = S.lineLife[k] ?? L.life;
+        return { k, icon: lineIcon(k), name: L.name, life: L.life ? clamp(left / L.life, 0, 1) : 1, sub: L.life ? `剩 ${left} 次` : '不會耗損' }; });
+      if (m.cat === 'float') return S.owned.float.map(k => ({ k, icon: 'tackle-icons/floats/' + k, name: FLOATS[k].name, sub: FLOATS[k].rods.map(rodLabel).join('、') }));
       const out = [];
-      for (const [k, n] of Object.entries(S.bait)) if (n > 0) out.push({ k, icon: 'tackle-icons/baits/' + k, label: baitName(k) + '（' + BAITS[k].rods.map(rodLabel).join('、') + '）', n });
-      for (const k of S.owned.lure) out.push({ k, icon: 'tackle-icons/baits/' + k, label: k + '（假餌）' });
+      for (const [k, n] of Object.entries(S.bait)) if (n > 0) out.push({ k, icon: 'tackle-icons/baits/' + k, name: baitName(k), n, sub: BAITS[k].rods.map(rodLabel).join('、') });
+      for (const k of S.owned.lure) out.push({ k, icon: 'tackle-icons/baits/' + k, name: k, sub: '假餌' });
       return out;
     },
     draw() {
       dim();
       withPop(m, 360, 640, () => {
-        const bx = 360, by = 640;
-        // 路亞竿沒有浮標：浮標框（連同線上的浮標）不顯示
-        const lureRod = (RODS[S.equip.rod] || {}).kind === 'lure', cats = lureRod ? allCats.filter(c => c !== 'float') : allCats;
-        if (lureRod && m.cat === 'float') { m.cat = 'rod'; m.off = 0; }
-        if (lureRod && A.tex['img:tackle-bg-lure']) img('tackle-bg-lure', bx - 350, by - 460, { w: 700, h: 920 });
-        else ui('fishing/POP-tackle/BG', bx, by, { ax: .5, ay: .5 });
-        const L = bx - 350, Tp = by - 460;
-        // equipped slots (positions follow the board art)
-        const slots = { line: [L + 148, Tp + 203], float: [L + 148, Tp + 367], bait: [L + 148, Tp + 533], rod: [L + 524, Tp + 252] };
-        const icons = { rod: 'tackle-icons/rods/' + S.equip.rod, line: lineIcon(S.equip.line), float: 'tackle-icons/floats/' + S.equip.float, bait: 'tackle-icons/baits/' + S.equip.bait };
-        for (const c of cats) {
-          const [x, y] = slots[c];
-          const r = { x: x - 52, y: y - 52, w: 104, h: 104 };
-          if (m.cat === c) { ctx.save(); ctx.shadowColor = '#fff27a'; ctx.shadowBlur = 22; roundRect(r.x, r.y, r.w, r.h, 16); ctx.strokeStyle = '#ffe86a'; ctx.lineWidth = 5; ctx.stroke(); ctx.restore(); }
-          ui(icons[c], x, y, { ax: .5, ay: .5, s: .95 });
-          if (c === 'bait' && !BAITS[S.equip.bait]?.lure) text(String(S.bait[S.equip.bait] || 0), x + 46, y + 40, { size: 20, align: 'right', weight: 900, color: '#fff', stroke: '#222' });
-          if (hit('tcat' + c, r, 1).click) { m.cat = c; m.off = 0; }
-        }
-        text('選擇：' + names[m.cat], bx + 60, Tp + 612, { size: 26, align: 'center', weight: 900, color: '#ffe9a6', stroke: '#4a1c06' });
-        // inventory row
-        const its = m.items(), per = 5;
-        const ry = Tp + 700;
-        for (let i = 0; i < per; i++) {
-          const it = its[m.off + i]; const x = bx - 220 + i * 110;
-          ui('fishing/POP-tackle/empty', x, ry, { ax: .5, ay: .5, s: 1 });
+        img('tk-bg', 11, 329);
+        const lureRod = (RODS[S.equip.rod] || {}).kind === 'lure';
+        // tabs that are not chosen sit under the panel's edge; the chosen one is drawn over it and joins the panel
+        for (const [c, x] of TABS) if (c !== m.cat) { img('tk-' + c + '-dark', x, 475); if (hit('tkt' + c, { x, y: 475, w: 116, h: 64 }, 1).click) { m.cat = c; m.off = 0; } }
+        if (m.cat !== 'food') { img('tk-food-dark', 615, 574); if (hit('tktfood', { x: 613, y: 574, w: 68, h: 120 }, 1).click) { m.cat = 'food'; m.off = 0; } }
+        ctx.save();
+        roundRect(105, 543.5, 511, 410, 22); ctx.fillStyle = 'rgba(96,52,22,.42)'; ctx.fill();
+        roundRect(105, 537.5, 511, 410, 22); ctx.fillStyle = '#c7965e'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = '#673222'; ctx.stroke();
+        ctx.restore();
+        const tb = TABS.find(t => t[0] === m.cat);
+        if (tb) img('tk-' + m.cat + '-light', tb[1], 475); else img('tk-food-light', 613, 574);
+        // the grid
+        const its = m.items(), pages = Math.max(1, Math.ceil(its.length / PER));
+        if (m.off >= its.length) m.off = Math.max(0, (pages - 1) * PER);
+        for (let i = 0; i < PER; i++) {
+          const x = CX[i % 4], y = CY[Math.floor(i / 4)], it = its[m.off + i];
+          img('tk-lattice', x, y);
           if (!it) continue;
-          const eq = S.equip[m.cat] === it.k;
-          ui(it.icon, x, ry, { ax: .5, ay: .5, s: .98 });
-          if (it.n !== undefined) text(String(it.n), x + 42, ry + 36, { size: 20, align: 'right', weight: 900, color: '#fff', stroke: '#222' });
-          if (eq) { ctx.save(); roundRect(x - 50, ry - 50, 100, 100, 14); ctx.strokeStyle = '#7dff7a'; ctx.lineWidth = 5; ctx.stroke(); ctx.restore(); }
-          const h = hit('titem' + i, { x: x - 50, y: ry - 50, w: 100, h: 100 }, 1);
-          if (h.click) { S.equip[m.cat] = it.k; save(); }
+          const eq = !it.food && S.equip[m.cat] === it.k, h = hit('tki' + i, { x, y, w: 98, h: 106 }, 1), d = h.held ? 2 : 0;
+          if (eq) { ctx.save(); ctx.shadowColor = '#fff27a'; ctx.shadowBlur = 16; roundRect(x - 2, y + 1, 102, 104, 8); ctx.strokeStyle = '#ffe86a'; ctx.lineWidth = 4; ctx.stroke(); ctx.restore(); }
+          ui(it.icon, x + 49, y + 49 + d, { ax: .5, ay: .5, s: it.food ? .76 : .95 });
+          if (it.life !== undefined) { img('tk-blood-board', x, y + 93); ctx.save(); ctx.beginPath(); ctx.rect(x + 4, y + 97, 90 * it.life, 5); ctx.clip(); img('tk-blood', x + 4, y + 97); ctx.restore(); }
+          if (it.n !== undefined) text((it.food ? '×' : '') + it.n, x + 92, y + 86, { size: 21, align: 'right', weight: 900, color: '#fff', stroke: '#2a1206', sw: 4 });
+          if (h.click) { if (it.food) useFood(it.k); else if (!(m.cat === 'float' && lureRod)) { S.equip[m.cat] = it.k; save(); } }
         }
-        const cur = its.find(i => i.k === S.equip[m.cat]);
-        text(cur ? cur.label : '—', bx, ry + 92, { size: 22, align: 'center', weight: 700, color: '#ffeccc' });
-        if (btn('tl', 'fishing/POP-tackle/button-arrow-L', bx - 322, ry, { s: .62, layer: 1 }).click) m.off = Math.max(0, m.off - per);
-        if (btn('tr', 'fishing/POP-tackle/button-arrow-R', bx + 322, ry, { s: .62, layer: 1 }).click) m.off = Math.min(Math.max(0, its.length - per), m.off + per);
-        if (btn('tok', 'fishing/POP-tackle/button-OK', bx, Tp + 868, { s: .85, layer: 1 }).click) closeModal(m);
+        // empty pages
+        const mid = (msg, y = 700) => { let yy = y; for (const l of msg.split('\n')) yy = wrapText(l, 360, yy, 440, 40, { size: 26, align: 'center', weight: 900, color: '#fff', stroke: '#4a1c06', sw: 5 }); return yy; };
+        if (m.cat === 'float' && lureRod) mid('路亞竿不用浮標');
+        else if (!its.length && m.cat === 'food') { mid('背包裡沒有食物\n到商店的「食物」可以買', 680);
+          if (textBtn('tkshop', '去商店', 360, 820, 200, 60, { layer: 1, size: 26, colors: ['#ffd76a', '#e09a1a'], edge: '#6a3a06' }).click) { closeModal(m); openModal(shopModal('food')); } }
+        else if (!its.length) mid('還沒有這類裝備\n到商店可以買');
+        // under the panel: what is in use (food: the stamina bar), pages
+        if (m.cat === 'food') staBar('tkSta', 196, 966, 328, 32, { layer: 1, noTap: true });
+        else { const cur = its.find(it => S.equip[m.cat] === it.k);
+          if (cur) text(`使用中：${cur.name}・${cur.sub}`, 360, 983, { size: 21, align: 'center', weight: 900, color: '#ffe9a6', stroke: '#4a1c06', sw: 5, maxW: 380 }); }
+        if (pages > 1) {
+          const pg = Math.floor(m.off / PER);
+          if (textBtn('tkL', '◀', 150, 983, 60, 44, { layer: 1, size: 22 }).click) m.off = Math.max(0, m.off - PER);
+          if (textBtn('tkR', '▶', 570, 983, 60, 44, { layer: 1, size: 22 }).click) m.off = Math.min((pages - 1) * PER, m.off + PER);
+          text(`${pg + 1}/${pages}`, 570, 948, { size: 18, align: 'center', weight: 900, color: '#fff', stroke: '#4a1c06', sw: 4 });
+        }
       });
+      if (btn('tkclose', 'tk-close', 663.5, 389, { layer: 1 }).click) closeModal(m);
     },
   };
   return m;
 }
+// 食物：「我的裝備」的食物側欄（體力條、釣場的雞排鍵、體力不足的「吃東西」都開這裡）
+const foodModal = () => tackleModal('food');
 
 function shopModal(tab0) {
   const tabs = [['bait', '魚餌', 'lobby/shop/label-button-bait'], ['rod', '釣竿', 'lobby/shop/label-button-rod'], ['line', '釣線', 'lobby/shop/label-button-line'], ['float', '浮標', 'lobby/shop/label-button-float'], ['food', '食物', 'label-food']];
@@ -4942,7 +4913,7 @@ function shopModal(tab0) {
     tab: tab0 || 'bait', sel: null, qty: 1, off: 0,
     list() {
       if (m.tab === 'food') return Object.entries(FOODS).map(([k, v]) => ({ k, icon: v.icon, name: k, price: v.price, food: true, count: S.food[k] || 0,
-        desc: (v.max ? `吃了體力上限 +${v.max}（目前上限 ${staMax()}）。` : `吃了體力 +${v.sta}（不超過上限）。`) + '一個一個買，買了放在背包，點上方的體力條就能吃。' }));
+        desc: (v.max ? `吃了體力上限 +${v.max}（目前上限 ${staMax()}）。` : `吃了體力 +${v.sta}（不超過上限）。`) + '一個一個買，買了在「我的裝備」的食物欄（或點體力條）就能吃。' }));
       if (m.tab === 'rod') return Object.entries(RODS).map(([k, v]) => ({ k, icon: 'tackle-icons/rods/' + k, name: v.name, price: v.price, owned: S.owned.rod.includes(k), desc: `${v.code}・拋投距離 ${v.cast}・釣線長 ${v.line}m・魚體 ${v.minCm}~${v.maxCm}cm` }));
       if (m.tab === 'line') return Object.entries(LINES).sort((a, b) => parseFloat(a[0]) - parseFloat(b[0])).map(([k, v]) => ({ k, icon: lineIcon(k), name: v.name, price: v.price, owned: S.owned.line.includes(k), desc: `承受力 ${v.S}・生命值 ${v.life || '無限'}・適用 ${Object.keys(v.fits).map(rodLabel).join('、')}` }));
       if (m.tab === 'float') return Object.entries(FLOATS).filter(([k, v]) => !v.starter).map(([k, v]) => ({ k, icon: 'tackle-icons/floats/' + k, name: v.name, price: v.price, owned: S.owned.float.includes(k), desc: '適用 ' + v.rods.map(rodLabel).join('、') + '・' + v.desc }));
