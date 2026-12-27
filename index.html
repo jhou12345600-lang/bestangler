@@ -2015,6 +2015,7 @@ const lobbyScene = {
     this.birds = Array.from({ length: 3 }, () => ({ x: rnd(0, LOBBY_W), y: rnd(220, 520), v: rnd(30, 60), f: rnd(8), s: rnd(.35, .6) }));
     if (!this.clouds.length) this.clouds = Array.from({ length: 5 }, (_, i) => this.newCloud(rnd(-200, LOBBY_W) + i * 80));
     ensure(['img:lobby-map2', 'img:lobby-topbg', 'img:lobby2-cloud1', 'img:lobby2-cloud2', 'img:lobby2-cloud3', 'img:lobby2-locky', 'img:lobby2-lightwheel', 'anim:bird', 'anim:missionfx']);
+    setTimeout(() => ensure(['img:shop-bg']), 2500);   // 商店招牌（改名「商店」）先在背景載好
     // 每日登入 (100 銀幣, lobby only) and the 連續 7 天登入 streak
     const td = localDate(new Date());
     if (S.lastLogin !== td) {
@@ -4921,7 +4922,7 @@ const foodModal = () => tackleModal('food');
 
 function shopModal(tab0) {
   const tabs = [['bait', '魚餌', 'lobby/shop/label-button-bait'], ['rod', '釣竿', 'lobby/shop/label-button-rod'], ['line', '釣線', 'lobby/shop/label-button-line'], ['float', '浮標', 'lobby/shop/label-button-float'], ['food', '食物', 'label-food']];
-  ensure(['img:label-food', 'img:label-food-selected', ...Object.values(FOODS).map(f => 'img:' + f.icon)]);
+  ensure(['img:shop-bg', 'img:label-food', 'img:label-food-selected', ...Object.values(FOODS).map(f => 'img:' + f.icon)]);
   const m = {
     tab: tab0 || 'bait', sel: null, qty: 1, off: 0,
     list() {
@@ -4951,7 +4952,7 @@ function shopModal(tab0) {
     draw() {
       dim(.4);
       withPop(m, 360, 640, () => {
-        ui('lobby/shop/bg', 360, 640, { ax: .5, ay: .5 });
+        ui(A.tex['img:shop-bg'] ? 'shop-bg' : 'lobby/shop/bg', 360, 640, { ax: .5, ay: .5 });   // 招牌「商店」（原圖寫「釣具店」，2026-12-27 改名）
         const ox = 1, oy = 25; // board-local to screen
         // wallet
         ctx.save(); roundRect(40, 168, 300, 40, 20); ctx.fillStyle = 'rgba(40,14,2,.72)'; ctx.fill(); ctx.restore();
@@ -5724,7 +5725,7 @@ function frameStep(now) {
 }
 
 /* ---------------- boot ---------------- */
-const BUILD = '3b729c8f4d';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
+const BUILD = 'ff0e95fb11';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
 (async function boot() {
   // a browser may keep an old copy of this page for a few minutes after an update: if the live build differs,
   // reload once from a fresh address so the newest version is what runs
