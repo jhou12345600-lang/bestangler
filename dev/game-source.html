@@ -1715,7 +1715,7 @@ const charSelectScene = {
     const ready = !!this.sel && !this.busy;
     if (t > .6) {
       const a = clamp((t - .6) / .3, 0, 1);
-      text(this.sel ? `已選擇：${CHARS[this.sel].n}（選定後不能更換）` : '點選一位角色，選定後不能更換', 360, 1094, { size: 24, weight: 900, align: 'center', color: this.sel ? '#ffe9a6' : '#fff', stroke: '#3a1d08', sw: 6, a });
+      text(this.sel ? `已選擇：${CHARS[this.sel].n}` : '點選一位角色', 360, 1094,   /* 簡介頁可以返回重選（使用者 2027-01-01），不再寫「選定後不能更換」 */ { size: 24, weight: 900, align: 'center', color: this.sel ? '#ffe9a6' : '#fff', stroke: '#3a1d08', sw: 6, a });
       const b = btn('selok', 'select/button-ok', 360, 1176, { press: 'select/button-ok-press', disabled: !ready, glow: ready ? 1 : 0, glowColor: 'rgba(170,255,120,.8)' });
       if (b.click && ready) go(charIntroScene, this.sel);   // 流程：角色選擇 → 角色資料（角色簡介）→ 大廳
     }
@@ -1746,7 +1746,7 @@ function drawCharCard(id, cx, top, k) {   // card at scale k, centred on cx, its
   const nm = A.man.img['card-name-' + id];
   if (nm) { const [nx, ny] = P(364, 106), ns = Math.min(1.25, 250 / nm.w) * k; img('card-name-' + id, nx, ny, { s: ns, ax: .5, ay: .5 }); }
   else { const [nx, ny] = P(364, 108); text(CHARS[id].n, nx, ny, { size: 40 * k, align: 'center', weight: 900, color: '#5a2a0a' }); }
-  const [sx, sy] = P(352, 672); text(String(st.sta || ''), sx, sy, { size: 50 * k, weight: 900, color: '#fff', stroke: '#3a1404', sw: 6 * k });
+  const [sx, sy] = P(352, 656); text(String(st.sta || ''),   /* 跟「體力」兩字同一條中線（卡框上標籤中心 y 656） */ sx, sy, { size: 50 * k, weight: 900, color: '#fff', stroke: '#3a1404', sw: 6 * k });
   const L = st.intro || [];
   L.forEach((l, i) => { const [tx, ty] = P(364, 820 + (i - (L.length - 1) / 2) * 44); text(l, tx, ty, { size: 34 * k, align: 'center', weight: 700, color: '#3b2614', maxW: 430 * k }); });
 }
@@ -1769,7 +1769,6 @@ const charIntroScene = {
     ctx.save(); ctx.globalAlpha = clamp((t - .1) / .3, 0, 1); drawCharCard(this.id, 360, top, k); ctx.restore();
     if (t > .5) {
       const a = clamp((t - .5) / .25, 0, 1); ctx.save(); ctx.globalAlpha = a;
-      text('選定後不能更換角色', 360, 1112, { size: 22, weight: 900, align: 'center', color: '#ffe9a6', stroke: '#3a1d08', sw: 5 });
       const ok = btn('ciOk', 'card-btn-ok', 238, 1186, { press: 'card-btn-ok-press', s: .86, disabled: this.busy });
       const bk = btn('ciBack', 'card-btn-back', 482, 1186, { press: 'card-btn-back-press', s: .86, disabled: this.busy });
       ctx.restore();
@@ -4793,7 +4792,7 @@ async function enterPond(p, paid) {
   loading.show('前往' + p.name + '…');
   const sp = p.fish, ak = RODS[S.equip.rod] && angKey(S.char, RODS[S.equip.rod].code);
   const rkey = ak && RODS[S.equip.rod].kind !== 'pole' && A.man.meta.ang[ak + 'R'] ? ak + 'R' : null;
-  await ensureProgress(['img:tk-bg', 'img:tk-lattice', ...(ak ? ['img:' + ak] : []), ...(rkey ? ['img:' + rkey] : []), `img:${p.bgKey}-bg-water`, `img:${p.bgKey}-bg-top`, `img:${p.bgKey}-wood-grass`, ...charAssets(S.char), 'img:girl-idle', 'img:girl-fight', 'img:girl-shadow', 'anim:splash',
+  await ensureProgress(['img:tk-bg', 'img:tk-title-bar', 'img:tk-title-tw', 'img:tk-lattice', ...(ak ? ['img:' + ak] : []), ...(rkey ? ['img:' + rkey] : []), `img:${p.bgKey}-bg-water`, `img:${p.bgKey}-bg-top`, `img:${p.bgKey}-wood-grass`, ...charAssets(S.char), 'img:girl-idle', 'img:girl-fight', 'img:girl-shadow', 'anim:splash',
     ...(p.id === 1 ? ['img:pond-cloud1', 'img:pond-cloud2', 'img:pond-cloud3', 'img:p1-top', 'img:p1-water', 'img:p1-floor', 'img:p1-rail', 'img:p1-rail-broken', 'img:p1-wood', 'img:p1-grass', 'img:p1-grass2'] : [`img:${p.bgKey}-fog`]),
     'img:rodstrips', 'img:lens-wave',
     ...(p.id === 4 ? ['img:p4-top', 'img:p4-water', 'img:p4-path', 'img:p4-buoy', 'img:p4-leaf', 'img:p4-pipe1', 'img:p4-pipe2'] : []),
@@ -4841,8 +4840,9 @@ function catchListModal() {
 // 位置照官方示意圖（720x1280）量的：底板 (11,329)、分頁 y 475、格子 x 132/252/372/492 y 567/691/815、食物側欄 (613,574)、關閉 (608,329)。
 // 米色內板示意圖裡比底板自帶的大一圈（接分頁與側欄），照示意圖的位置、顏色、外框畫。
 function tackleModal(tab0) {
-  const TABS = [['bait', 125], ['float', 244], ['line', 362], ['rod', 480]], CX = [132, 252, 372, 492], CY = [567, 691, 815], PER = 12;
-  ensure(['bg', 'lattice', 'blood-board', 'blood', 'close', ...['bait', 'float', 'line', 'rod', 'food'].flatMap(c => [c + '-dark', c + '-light'])].map(k => 'img:tk-' + k)
+  // 位置照官方 2027-01-01 稿量：底板 (11,351)、標題木牌 (181,329)、標題字 (259,341)、分頁 y 470、格子左上 (101..461, 562..810)、內框 74..586 x 531..944
+  const TABS = [['bait', 94], ['float', 213], ['line', 331], ['rod', 449]], CX = [101, 221, 341, 461], CY = [562, 686, 810], PER = 12, MX = 330;
+  ensure(['bg', 'title-bar', 'title-tw', 'lattice', 'blood-board', 'blood', 'close', ...['bait', 'float', 'line', 'rod', 'food'].flatMap(c => [c + '-dark', c + '-light'])].map(k => 'img:tk-' + k)
     .concat(Object.values(FOODS).map(f => 'img:' + f.icon)));
   const m = {
     cat: tab0 || 'bait', off: 0,
@@ -4860,17 +4860,17 @@ function tackleModal(tab0) {
     draw() {
       dim();
       withPop(m, 360, 640, () => {
-        img('tk-bg', 11, 329);
+        img('tk-bg', 11, 351); img('tk-title-bar', 181, 329); img('tk-title-tw', 259, 341);
         const lureRod = (RODS[S.equip.rod] || {}).kind === 'lure';
         // tabs that are not chosen sit under the panel's edge; the chosen one is drawn over it and joins the panel
-        for (const [c, x] of TABS) if (c !== m.cat) { img('tk-' + c + '-dark', x, 475); if (hit('tkt' + c, { x, y: 475, w: 116, h: 64 }, 1).click) { m.cat = c; m.off = 0; } }
-        if (m.cat !== 'food') { img('tk-food-dark', 615, 574); if (hit('tktfood', { x: 613, y: 574, w: 68, h: 120 }, 1).click) { m.cat = 'food'; m.off = 0; } }
+        for (const [c, x] of TABS) if (c !== m.cat) { img('tk-' + c + '-dark', x, 470); if (hit('tkt' + c, { x, y: 470, w: 116, h: 64 }, 1).click) { m.cat = c; m.off = 0; } }
+        if (m.cat !== 'food') { img('tk-food-dark', 584, 569); if (hit('tktfood', { x: 582, y: 569, w: 70, h: 120 }, 1).click) { m.cat = 'food'; m.off = 0; } }
         ctx.save();
-        roundRect(105, 543.5, 511, 410, 22); ctx.fillStyle = 'rgba(96,52,22,.42)'; ctx.fill();
-        roundRect(105, 537.5, 511, 410, 22); ctx.fillStyle = '#c7965e'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = '#673222'; ctx.stroke();
+        roundRect(74.5, 538.5, 511, 410, 22); ctx.fillStyle = 'rgba(96,52,22,.42)'; ctx.fill();
+        roundRect(74.5, 532.5, 511, 410, 22); ctx.fillStyle = '#c7965e'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = '#673222'; ctx.stroke();
         ctx.restore();
         const tb = TABS.find(t => t[0] === m.cat);
-        if (tb) img('tk-' + m.cat + '-light', tb[1], 475); else img('tk-food-light', 613, 574);
+        if (tb) img('tk-' + m.cat + '-light', tb[1], 470); else img('tk-food-light', 582, 569);
         // the grid
         const its = m.items(), pages = Math.max(1, Math.ceil(its.length / PER));
         if (m.off >= its.length) m.off = Math.max(0, (pages - 1) * PER);
@@ -4886,20 +4886,21 @@ function tackleModal(tab0) {
           if (h.click) { if (it.food) useFood(it.k); else if (!(m.cat === 'float' && lureRod)) { S.equip[m.cat] = it.k; save(); } }
         }
         // empty pages
-        const mid = (msg, y = 700) => { let yy = y; for (const l of msg.split('\n')) yy = wrapText(l, 360, yy, 440, 40, { size: 26, align: 'center', weight: 900, color: '#fff', stroke: '#4a1c06', sw: 5 }); return yy; };
+        const mid = (msg, y = 700) => { let yy = y; for (const l of msg.split('\n')) yy = wrapText(l, MX, yy, 440, 40, { size: 26, align: 'center', weight: 900, color: '#fff', stroke: '#4a1c06', sw: 5 }); return yy; };
         if (m.cat === 'float' && lureRod) mid('路亞竿不用浮標');
         else if (!its.length && m.cat === 'food') { mid('背包裡沒有食物\n到商店的「食物」可以買', 680);
-          if (textBtn('tkshop', '去商店', 360, 820, 200, 60, { layer: 1, size: 26, colors: ['#ffd76a', '#e09a1a'], edge: '#6a3a06' }).click) { closeModal(m); openModal(shopModal('food')); } }
+          if (textBtn('tkshop', '去商店', MX, 820, 200, 60, { layer: 1, size: 26, colors: ['#ffd76a', '#e09a1a'], edge: '#6a3a06' }).click) { closeModal(m); openModal(shopModal('food')); } }
         else if (!its.length) mid('還沒有這類裝備\n到商店可以買');
         // under the panel: what is in use (food: the stamina bar), pages
-        if (m.cat === 'food') staBar('tkSta', 196, 966, 328, 32, { layer: 1, noTap: true });
+        if (m.cat === 'food') staBar('tkSta', MX - 164, 968, 328, 32, { layer: 1, noTap: true });
         else { const cur = its.find(it => S.equip[m.cat] === it.k);
-          if (cur) text(`使用中：${cur.name}・${cur.sub}`, 360, 983, { size: 21, align: 'center', weight: 900, color: '#ffe9a6', stroke: '#4a1c06', sw: 5, maxW: 380 }); }
+          if (cur) text(`使用中：${cur.name}・${cur.sub}`, MX, 984, { size: 21, align: 'center', weight: 900, color: '#ffe9a6', stroke: '#4a1c06', sw: 5, maxW: 380 }); }
         if (pages > 1) {
           const pg = Math.floor(m.off / PER);
-          if (textBtn('tkL', '◀', 150, 983, 60, 44, { layer: 1, size: 22 }).click) m.off = Math.max(0, m.off - PER);
-          if (textBtn('tkR', '▶', 570, 983, 60, 44, { layer: 1, size: 22 }).click) m.off = Math.min((pages - 1) * PER, m.off + PER);
-          text(`${pg + 1}/${pages}`, 570, 948, { size: 18, align: 'center', weight: 900, color: '#fff', stroke: '#4a1c06', sw: 4 });
+          // the new board is taller: the page row gets its own line under the in-use text
+          if (textBtn('tkL', '◀', MX - 110, 1040, 64, 46, { layer: 1, size: 22 }).click) m.off = Math.max(0, m.off - PER);
+          if (textBtn('tkR', '▶', MX + 110, 1040, 64, 46, { layer: 1, size: 22 }).click) m.off = Math.min((pages - 1) * PER, m.off + PER);
+          text(`${pg + 1} / ${pages}`, MX, 1041, { size: 22, align: 'center', weight: 900, color: '#fff', stroke: '#4a1c06', sw: 5 });
         }
       });
       if (btn('tkclose', 'tk-close', 663.5, 389, { layer: 1 }).click) closeModal(m);
