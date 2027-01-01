@@ -1,7 +1,14 @@
 """數值表（數值1.xlsx）與遊戲數值逐格比對。先用 dump_game.py 匯出遊戲常數到 /tmp/game_data.json，再 python3 value_table_audit.py。"""
 import json, re, openpyxl, warnings
 warnings.filterwarnings('ignore')
-G = json.load(open('/tmp/game_data.json')); wb = openpyxl.load_workbook('/home/claude/work/stamina/in/values.xlsx', data_only=False)
+import sys
+G = json.load(open('/tmp/game_data.json')); wb = openpyxl.load_workbook(sys.argv[1] if len(sys.argv) > 1 else '/home/claude/work/stamina/in/values.xlsx', data_only=False)
+# 2027-01-01 版在五張裝備表的 B 欄加了「簡介」：比對數值前先拿掉（簡介另外比對商店用的 ITEM_INFO）
+INFO = {}
+for n in ('裝備-魚餌', '裝備-釣竿', '裝備-釣線', '裝備-浮標', '裝備-食物'):
+    ws_ = wb[n]
+    if str(ws_['B1'].value or '').strip() == '簡介':
+        INFO[n] = [(r[0].value, r[1].value) for r in ws_.iter_rows(min_row=2) if r[1].value]; ws_.delete_cols(2)
 OUT = []; bad = 0
 def chk(sheet, item, want, got):
     global bad
@@ -120,3 +127,9 @@ for s, i, ok, w, g in OUT:
     if not ok: print('MISMATCH', s, '|', i, '| 表:', w, '| 遊戲:', g)
 json.dump(OUT, open('/home/claude/work/stamina/audit.json', 'w'), ensure_ascii=False)
 from collections import Counter; c = Counter(s for s, *_ in OUT); print(dict(c))
+# 簡介（商店彈窗的說明）
+if INFO and 'ITEM_INFO' in G:
+    allinfo = [t for v in G['ITEM_INFO'].values() for t in v.values()]
+    for n, rows in INFO.items():
+        miss = [str(k) for k, t in rows if t not in allinfo]
+        print(('OK  ' if not miss else 'DIFF'), n, '簡介', len(rows), '則', ('缺：' + '、'.join(miss)) if miss else '')

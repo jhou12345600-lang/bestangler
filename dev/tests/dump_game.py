@@ -6,7 +6,7 @@ with sync_playwright() as p:
     d=pg.evaluate("""(()=>{
       const fish = {}; for (const [k,f] of Object.entries({...FISH, ...SMALL_FISH})) fish[k] = { name: f.name, bands: f.bands, gold: f.gold, s10: f.silver(10), s20: f.silver(20) };
       return { fish, KG, KG_CM, LEVEL_EP, TITLES, PONDS: PONDS.map(p=>({id:p.id,name:p.name,lv:p.lv,fee:p.fee,fish:p.fish,rods:p.rods,rules:p.rules})), POND5: POND5_SOON,
-        RODS, LINES, FLOATS, BAITS, FOODS, CHAR_STATS, HOOK_RATE, BAIT_PACK, WEAK_SNAP, FLOAT_SIGNS };
+        RODS, LINES, FLOATS, BAITS, FOODS, CHAR_STATS, HOOK_RATE, BAIT_PACK, WEAK_SNAP, FLOAT_SIGNS, ITEM_INFO };
     })()""")
     json.dump(d, open('/tmp/game_data.json','w'), ensure_ascii=False, indent=1); print('ok', len(json.dumps(d)))
     b.close()

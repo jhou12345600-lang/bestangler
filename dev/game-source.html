@@ -216,12 +216,12 @@ const FLOATS = {
 };
 // 裝備-魚餌: rates = 釣獲率 % per species; price per pack of 10. Lures are kept and reused.
 const BAITS = {
-  // 手竿餌（官方 2026-11-30）：台灣石鮒、高體鰟鮍、史尼氏小䰾、蝦虎、沼蝦 5 種小魚的釣獲率在 SMALL，遊戲尚無這些魚，
+  // 手竿餌（官方 2026-11-30；青餌、福壽餌、蚯蚓的釣獲率照數值表 2027-01-01 更新）：台灣石鮒、高體鰟鮍、史尼氏小䰾、蝦虎、沼蝦 5 種小魚的釣獲率在 SMALL，遊戲尚無這些魚，
   // 抽魚時只在池裡有的魚之間按比例分配
   '萬能餌': { rods: ['H', 'SR'], price: [2, 's'],  small: [15, 15, 10, 7, 3], rates: { niloticus: 10, tinfoil: 10, rainbow: 10, carp: 5, crucian: 5, tilapia: 10 } },
-  '青餌':   { rods: ['H', 'SR'], price: [5, 's'],  small: [10, 10, 10, 5, 5], rates: { niloticus: 10, tinfoil: 10, rainbow: 10, carp: 15, crucian: 5, tilapia: 10 } },
-  '福壽餌': { rods: ['H', 'SR'], price: [5, 's'],  small: [5, 5, 5, 10, 10], rates: { niloticus: 15, tinfoil: 5, rainbow: 15, carp: 5, crucian: 10, tilapia: 15 } },
-  '蚯蚓':   { rods: ['H', 'SR'], price: [10, 's'], small: [0, 0, 0, 10, 10], rates: { niloticus: 10, tinfoil: 10, rainbow: 15, carp: 15, crucian: 15, tilapia: 15 } },
+  '青餌':   { rods: ['H', 'SR'], price: [5, 's'],  small: [5, 5, 5, 2, 2], rates: { niloticus: 5, tinfoil: 5, rainbow: 5, carp: 50, crucian: 10, tilapia: 6 } },
+  '福壽餌': { rods: ['H', 'SR'], price: [5, 's'],  small: [5, 5, 5, 5, 1], rates: { niloticus: 20, tinfoil: 5, rainbow: 25, carp: 3, crucian: 1, tilapia: 25 } },
+  '蚯蚓':   { rods: ['H', 'SR'], price: [10, 's'], small: [0, 0, 0, 5, 5], rates: { niloticus: 15, tinfoil: 10, rainbow: 20, carp: 15, crucian: 10, tilapia: 20 } },
   '蛆':     { rods: ['H', 'SR'], price: [10, 's'], name: '蛆蟲', small: [0, 0, 0, 10, 10], rates: { niloticus: 10, tinfoil: 10, rainbow: 15, carp: 20, crucian: 15, tilapia: 10 } },
   '小蝦':   { rods: ['H', 'SR'], price: [15, 's'], small: [0, 0, 0, 10, 5], rates: { niloticus: 20, tinfoil: 10, rainbow: 20, carp: 10, crucian: 5, tilapia: 20 } },
   '麥片':   { rods: ['H', 'SR'], price: [15, 's'], small: [0, 0, 0, 0, 0], rates: { niloticus: 15, tinfoil: 15, rainbow: 15, carp: 20, crucian: 20, tilapia: 15 } },
@@ -271,6 +271,9 @@ const FOODS = {
   '牛排': { sta: 90, price: [250, 's'] }, '健體膠囊': { max: 10, price: [5, 'g'] }, '強體丸': { max: 25, price: [10, 'g'] }, '爆體藥': { max: 50, price: [20, 'g'] },
 };
 Object.keys(FOODS).forEach((k, i) => { FOODS[k].icon = 'food-' + (i + 1); });
+/* ITEM_INFO:begin (tools/item_info_0101.py ← 數值表 2027-01-01 各裝備表的「簡介」) */
+const ITEM_INFO = {"bait": {"萬能餌": "用途廣泛的基礎釣餌，能吸引多種淡水魚種上鉤，適合初學者用來熟悉各類魚訊與釣魚操作。","青餌": "以植物性餌料製成，對鯉魚及多種草食性魚類具有吸引力，適合搭配手竿進行日常垂釣。","福壽餌": "專為福壽魚調配的實用餌料，對慈鯛及羅漢魚也有不錯效果，是釣取中型魚的常用選擇。","蚯蚓": "天然蚯蚓餌料，能吸引蝦虎、沼蝦及多種雜食性魚類，適合在淡水環境中進行基礎垂釣。","蛆": "富含天然氣味的小型活餌，對蝦虎、沼蝦及鯉魚具有吸引力，適合用來提高魚群咬餌機會。","小蝦": "以小型蝦類作為誘餌，適合吸引慈鯛、羅漢及福壽魚等魚種，是常見的肉食性餌料選擇。","麥片": "植物性穀物餌料，適合吸引鯉魚、日鯽及福壽魚等魚種，適合搭配手竿進行穩定垂釣。","地瓜": "帶有天然甜香的植物性餌料，可吸引多種淡水魚類，適合用於池塘及近岸水域的日常垂釣。","青荻": "天然水草型餌料，適合針對草食性魚類使用，搭配手竿能增加特定魚種前來索餌的機會。","金寶螺": "以螺類作為主要餌料，適合搭配手竿釣組使用，針對偏好底棲食物的魚類進行定點垂釣。","蝦仁": "鮮味濃郁的蝦仁餌料，適合搭配遠投釣竿使用，可用於吸引大型魚類並增加遠距離作釣機會。","魚塊": "取魚肉切製而成的肉餌，適合投竿釣組使用，能以天然魚腥味吸引掠食性魚類前來覓食。","海蟲": "具有天然腥味的海蟲餌料，適合搭配投竿深入水域使用，鎖定偏好肉食的魚類進行垂釣。","鬍鬚蝦": "以鬍鬚蝦作為誘餌，適合搭配遠投釣竿使用，利用活餌氣味吸引較大型的肉食性魚類。","大白蝦": "體型較大的蝦類餌料，適合投竿釣組遠距離作釣，可用來挑戰體型較大的掠食性魚種。","沙丁魚": "以沙丁魚作為魚餌，具有明顯的魚腥氣味，適合搭配投竿釣組吸引大型肉食性魚類上鉤。","捲尾軟蟲": "具擺動尾部的軟質路亞，適合微拋路亞竿操作，透過收線時的泳姿吸引掠食魚追咬。","亮片": "金屬反光路亞，適合微拋竿進行搜索，利用閃光與動態吸引魚群注意，適合主動尋魚。","波爬": "水面系波爬路亞，適合搭配鱒魚竿操作，透過水面擾動與聲響吸引掠食性魚類攻擊。","沉水鉛筆": "擬餌沉入水層後呈現自然泳姿，適合鱒魚竿搜索不同深度，誘使追蹤中的掠食魚咬餌。","深水魚": "適合深水層搜索的大型擬餌，搭配重型路亞竿使用，可針對深水區域的掠食魚進行攻略。"},"rod": {"5feet": "五尺短竿，操作輕巧且體力消耗低，適合近岸小型魚種，搭配SR釣組享受輕鬆細膩的垂釣。","12feet": "入門基本手竿，消耗體力較少且容易操作，適合近距離垂釣小型魚，是新手熟悉釣魚的首選。","15feet": "十五尺手竿，拋投距離與釣線長度有所提升，適合中近距離作釣，可應付更多中型魚種。","18feet": "十八尺長手竿，具備更遠的拋投距離與較長釣線，適合挑戰較大魚體，需留意體力消耗。","C300": "輕型遠投竿，具備中長距離拋投能力與充足放線長度，適合針對中大型魚種進行遠距離垂釣。","C360": "重型遠投竿，擁有更遠拋投距離及超長釣線，適合挑戰大型魚種，但每次拋投消耗較多體力。","UL": "輕量微拋路亞竿，適合近中距離搜尋小型掠食魚，搭配UL路亞釣組可靈活操作各種擬餌。","ML": "中等硬度路亞竿，兼顧拋投距離與操控性，適合使用多種路亞搜索中型掠食魚種。"},"line": {"0.2": "超細0.2號釣線，承受力較低但適合細緻作釣，可搭配SR釣竿挑戰小型魚與輕量魚種。","0.4": "0.4號釣線具備基礎承受力，適合H系列手竿使用，可應付多種常見淡水魚的拉扯。","1": "1號釣線提升承受力與生命值，適合H系列手竿，能應付慈鯛、鯉魚及福壽魚等魚種。","2": "2號釣線擁有較高承受力與無限生命值，適合H系列手竿使用，可應付多種中型淡水魚。","3": "3號釣線具備200點承受力與30點生命值，適用投竿釣組，適合挑戰多種大型海水魚。","4": "4號強韌釣線，承受力提升至300並具備40點生命值，適合遠投釣組應付強力魚種。","5": "5號高強度釣線，具備400點承受力與50點生命值，適合C360重投竿挑戰大型魚類。","6": "6號頂級強度釣線，承受力高達500並具備60點生命值，專為C360重投竿的大型魚挑戰配置。"},"float": {"small": "專為小型魚訊設計的輕巧浮標，適用SR釣竿，能呈現細微上下抖動與下沉變化，辨識小物咬訊。","ball": "入門級低敏感度浮標，只有浮起與下沉兩種基本動作，適用H系列手竿，操作簡單容易判讀。","short": "低敏感度短型浮標，適用H系列手竿，魚訊反應較為簡單，適合初學者練習觀察浮標變化。","long": "中敏感度長型浮標，適合H系列手竿及草食性魚類，能呈現較明顯的下沉與回浮訊號。","feeling": "高敏感度專用浮標，適合H系列手竿釣鯽魚，能放大吸餌時的細微訊號，提升揚竿判斷。","big-ball": "大型球型浮標，專為C300與C360投竿設計，適合遠距離觀察魚訊，應付較大尺寸魚種。","big-long": "大型棒型浮標，專為C300與C360投竿設計，可辨識多段下沉訊號，適合遠距離垂釣使用。"},"food": {"糖果": "小巧甜味糖果，食用後恢復少量體力，價格親民，適合短暫休息或出釣前補充基本體力。","餅乾": "日常點心餅乾，能恢復少量體力，價格實惠，適合釣魚途中簡單補充能量與維持作釣節奏。","土司": "方便食用的土司，可恢復五點體力，價格平易近人，適合日常出釣時作為基本能量補給。","法國麵包": "香酥法國麵包，能恢復十點體力，適合需要較多補給的玩家，讓釣魚行程持續進行。","胡椒餅": "帶有香料風味的胡椒餅，可恢復十五點體力，適合中途補充能量，維持較長時間的垂釣。","泡麵": "方便快速的泡麵，食用後恢復二十點體力，價格實惠，是長時間出釣時實用的補給選擇。","蛋糕": "甜美蛋糕能恢復三十點體力，適合需要中量補給時食用，讓玩家能繼續進行釣魚挑戰。","雞排": "香酥雞排提供四十點體力恢復，適合長時間作釣後補充能量，讓玩家迅速恢復活動狀態。","披薩": "份量十足的披薩可恢復五十點體力，適合進行長時間釣魚活動時補充大量能量。","餛飩麵": "熱騰騰的餛飩麵能恢復六十點體力，提供充足能量，適合長時間出釣後作為恢復補給。","豬排飯": "豐盛豬排飯可恢復七十點體力，適合需要大量補給的玩家，支援持續進行高強度垂釣。","牛肉麵": "濃郁牛肉麵能恢復八十點體力，提供充足能量，適合長時間作釣或體力大量消耗後食用。","牛排": "高級牛排可恢復九十點體力，是高效能量補給選擇，適合出釣前後快速補足大量體力。","健體膠囊": "特殊健體膠囊不恢復當前體力，而是提升體力上限十點，適合想增加長期作釣續航的玩家。","強體丸": "強化體質的特殊藥丸，可永久提升體力上限二十五點，讓玩家能安排更長時間的釣魚行程。","爆體藥": "高效能爆體藥可大幅提升體力上限五十點，適合追求更長作釣時間與更高續航能力的玩家。"}};
+/* ITEM_INFO:end */
 const foodDesc = k => { const f = FOODS[k]; return f.max ? `體力上限 +${f.max}` : `體力 +${f.sta}`; };
 // 數值表沒有寫體力會不會自然恢復：暫定每 3 分鐘回 1 點（離線也算），回滿為止，等官方數值
 const STA_REGEN_MS = 3 * 60 * 1000;
@@ -2002,7 +2005,7 @@ const lobbyScene = {
     this.birds = Array.from({ length: 3 }, () => ({ x: rnd(0, LOBBY_W), y: rnd(220, 520), v: rnd(30, 60), f: rnd(8), s: rnd(.35, .6) }));
     if (!this.clouds.length) this.clouds = Array.from({ length: 5 }, (_, i) => this.newCloud(rnd(-200, LOBBY_W) + i * 80));
     ensure(['img:lobby-map2', 'img:lobby-topbg', 'img:lobby2-cloud1', 'img:lobby2-cloud2', 'img:lobby2-cloud3', 'img:lobby2-locky', 'img:lobby2-lightwheel', 'anim:bird', 'anim:missionfx']);
-    setTimeout(() => ensure(['img:shop-bg']), 2500);   // 商店招牌（改名「商店」）先在背景載好
+    setTimeout(() => ensure(['img:shop-bg', 'img:shop-pop', ...['bait', 'rod', 'food', 'line', 'float'].flatMap(k => ['img:tab-' + k, 'img:tab-' + k + '-sel'])]), 2500);   // 商店的招牌、彈窗卷軸、分頁按鈕先在背景載好
     // 每日登入 (100 銀幣, lobby only) and the 連續 7 天登入 streak
     const td = localDate(new Date());
     if (S.lastLogin !== td) {
@@ -4907,24 +4910,50 @@ function tackleModal(tab0) {
 // 食物：「我的裝備」的食物側欄（體力條、釣場的雞排鍵、體力不足的「吃東西」都開這裡）
 const foodModal = () => tackleModal('food');
 
+/* 商店（官方稿 2027-01-01）：貨架 4x4，點商品跳出卷軸彈窗 —— 圖示、品名、單價牌、簡介（數值表「簡介」欄）與數值、
+   數量（＋／－，按住會連續加減）、購買。點卷軸外面收起彈窗；左右箭頭翻頁；分頁：魚餌、釣竿、食物／釣線、浮標。
+   魚餌的數量以「份」計：一包 10 份，單價牌是一包的價錢；食物一個一個買。 */
+const rodCodes = list => list.map(r => r === 'H' ? 'H1、H2、H3' : r).join('、');
 function shopModal(tab0) {
-  const tabs = [['bait', '魚餌', 'lobby/shop/label-button-bait'], ['rod', '釣竿', 'lobby/shop/label-button-rod'], ['line', '釣線', 'lobby/shop/label-button-line'], ['float', '浮標', 'lobby/shop/label-button-float'], ['food', '食物', 'label-food']];
-  ensure(['img:shop-bg', 'img:label-food', 'img:label-food-selected', ...Object.values(FOODS).map(f => 'img:' + f.icon)]);
+  const TABS = [['bait', 153, 1040], ['rod', 368, 1040], ['food', 584, 1040], ['line', 268, 1142], ['float', 488, 1142]];
+  const OLD_TAB = { bait: 'lobby/shop/label-button-bait', rod: 'lobby/shop/label-button-rod', line: 'lobby/shop/label-button-line', float: 'lobby/shop/label-button-float', food: 'label-food' };
+  ensure(['img:shop-bg', 'img:shop-pop', ...TABS.flatMap(([k]) => ['img:tab-' + k, 'img:tab-' + k + '-sel']), ...Object.values(FOODS).map(f => 'img:' + f.icon)]);
+  const PER = 16, COLS = [159, 294, 429, 564], ROWS = [275, 415, 555, 695];
+  const POP = { x: 118, y: 302, w: 494, h: 680 };           // the scroll's outline (mock-up)
+  // fish a bait can meet: only in ponds that allow one of its rods
+  const meets = v => Object.entries(v.rates).filter(([sp]) => FISH[sp] && PONDS.some(p => p.fish.includes(sp) && v.rods.some(r => p.rods.includes(RODS[RODS_BY_CODE[r]] ? RODS[RODS_BY_CODE[r]].kind : 'pole'))))
+    .sort((a, b) => b[1] - a[1]).slice(0, 3).map(([sp, r]) => FISH[sp].name + ' ' + r + '%').join('、');
   const m = {
-    tab: tab0 || 'bait', sel: null, qty: 1, off: 0,
+    tab: tab0 || 'bait', sel: null, qty: 1, off: 0, pt: 0, hd: {}, rp: null,
     list() {
-      if (m.tab === 'food') return Object.entries(FOODS).map(([k, v]) => ({ k, icon: v.icon, name: k, price: v.price, food: true, count: S.food[k] || 0,
-        desc: (v.max ? `吃了體力上限 +${v.max}（目前上限 ${staMax()}）。` : `吃了體力 +${v.sta}（不超過上限）。`) + '一個一個買，買了在「我的裝備」的食物欄（或點體力條）就能吃。' }));
-      if (m.tab === 'rod') return Object.entries(RODS).map(([k, v]) => ({ k, icon: 'tackle-icons/rods/' + k, name: v.name, price: v.price, owned: S.owned.rod.includes(k), desc: `${v.code}・拋投距離 ${v.cast}・釣線長 ${v.line}m・魚體 ${v.minCm}~${v.maxCm}cm` }));
-      if (m.tab === 'line') return Object.entries(LINES).sort((a, b) => parseFloat(a[0]) - parseFloat(b[0])).map(([k, v]) => ({ k, icon: lineIcon(k), name: v.name, price: v.price, owned: S.owned.line.includes(k), desc: `承受力 ${v.S}・生命值 ${v.life || '無限'}・適用 ${Object.keys(v.fits).map(rodLabel).join('、')}` }));
-      if (m.tab === 'float') return Object.entries(FLOATS).filter(([k, v]) => !v.starter).map(([k, v]) => ({ k, icon: 'tackle-icons/floats/' + k, name: v.name, price: v.price, owned: S.owned.float.includes(k), desc: '適用 ' + v.rods.map(rodLabel).join('、') + '・' + v.desc }));
-      return Object.entries(BAITS).filter(([k, v]) => !v.noSale).map(([k, v]) => ({ k, icon: 'tackle-icons/baits/' + k, name: baitName(k), price: v.price, lure: !!v.lure, owned: v.lure ? S.owned.lure.includes(k) : false, count: S.bait[k] || 0,
-        // 釣獲率: only the fish this bait's rods can meet (a pond that allows that rod kind)
-        desc: (v.lure ? '假餌，可重複使用・' : '一包 10 份・') + '適用 ' + v.rods.map(rodLabel).join('、') + '・' + Object.entries(v.rates).filter(([sp]) => PONDS.some(p => p.fish.includes(sp) && v.rods.some(r => p.rods.includes(RODS[RODS_BY_CODE[r]] ? RODS[RODS_BY_CODE[r]].kind : 'pole')))).sort((a, b) => b[1] - a[1]).map(([sp, r]) => FISH[sp].name + r + '%').join(' ') }));
+      const I = ITEM_INFO;
+      if (m.tab === 'food') return Object.entries(FOODS).map(([k, v]) => ({ k, icon: v.icon, name: k, price: v.price, food: true, count: S.food[k] || 0, info: I.food[k] || '',
+        stats: [v.max ? `體力上限 +${v.max}（目前上限 ${staMax()}）` : `體力 +${v.sta}（不超過上限）`, '點體力條或「我的裝備」的食物欄就能吃'] }));
+      if (m.tab === 'rod') return Object.entries(RODS).map(([k, v]) => ({ k, icon: 'tackle-icons/rods/' + k, name: v.name, price: v.price, owned: S.owned.rod.includes(k), info: I.rod[k] || '',
+        stats: [`型號 ${v.code}・每拋一次消耗體力 ${v.sta}`, `拋投距離 ${v.cast}・釣線長度 ${v.line} 公尺`, `魚體尺寸 ${v.minCm}~${v.maxCm} 公分`] }));
+      if (m.tab === 'line') return Object.entries(LINES).sort((a, b) => parseFloat(a[0]) - parseFloat(b[0])).map(([k, v]) => ({ k, icon: lineIcon(k), name: v.name, price: v.price, owned: S.owned.line.includes(k), info: I.line[k] || '',
+        stats: [`承受力 ${v.S}・生命值 ${v.life ? v.life + ' 次' : '無限'}`, '適配釣竿：' + rodCodes(Object.keys(v.fits))], life: v.life }));
+      if (m.tab === 'float') return Object.entries(FLOATS).filter(([k, v]) => !v.starter).map(([k, v]) => ({ k, icon: 'tackle-icons/floats/' + k, name: v.name, price: v.price, owned: S.owned.float.includes(k), info: I.float[k] || '',
+        stats: ['適用釣竿：' + rodCodes(v.rods), '作用：' + v.desc] }));
+      return Object.entries(BAITS).filter(([k, v]) => !v.noSale).map(([k, v]) => ({ k, icon: 'tackle-icons/baits/' + k, name: baitName(k), price: v.price, lure: !!v.lure, owned: v.lure ? S.owned.lure.includes(k) : false, count: S.bait[k] || 0, info: I.bait[k] || '',
+        stats: ['適用釣竿：' + rodCodes(v.rods), v.lure ? '假餌，買一次可以一直用' : `一包 ${BAIT_PACK} 份，每拋一次用 1 份`, '容易釣到：' + (meets(v) || '—')] }));
     },
+    consumable: it => !!it && (it.food || (m.tab === 'bait' && !it.lure)),
+    step: it => it.food ? 1 : BAIT_PACK,
+    maxQty: it => it.food ? 99 : 99 * BAIT_PACK,
+    units: it => it.food ? m.qty : m.qty / BAIT_PACK,       // how many priced units (packs / pieces)
+    open(it) {
+      m.sel = it.k; m.pt = T; m.rp = null;
+      if (it.food) m.qty = 1;
+      else if (m.consumable(it)) {   // 100 份 (10 packs) to start, as in the mock-up, or what the wallet allows
+        const have = it.price[1] === 's' ? S.silver : S.gold, packs = it.price[0] > 0 ? Math.floor(have / it.price[0]) : 10;
+        m.qty = clamp(packs, 1, 10) * BAIT_PACK;
+      } else m.qty = 1;
+    },
+    shut() { m.sel = null; m.rp = null; },
+    close() { if (m.sel) m.shut(); else closeModal(m); },
     buy(it) {
-      const consumable = m.tab === 'bait' && !it.lure || it.food;
-      const n = consumable ? m.qty : 1;          // bait is sold in packs of 10, food one by one
+      const consumable = m.consumable(it), n = consumable ? m.units(it) : 1;
       const cost = it.price[0] * n, cur = it.price[1];
       if (!consumable && it.owned) return say('已經擁有了');
       if ((cur === 's' ? S.silver : S.gold) < cost) return openModal(messageModal(cur === 's' ? '銀幣不足！' : '金幣不足！', '商店'));
@@ -4934,60 +4963,109 @@ function shopModal(tab0) {
       else if (consumable) S.bait[it.k] = (S.bait[it.k] || 0) + n * BAIT_PACK;
       else if (m.tab === 'bait') S.owned.lure.push(it.k);
       else S.owned[m.tab].push(it.k);
-      save(); audio.coin(); openModal(messageModal('購買成功！\n' + it.name + (it.food ? ` ${n} 個` : consumable ? ` ${n} 包（${n * BAIT_PACK} 份）` : ''), '商店'));
+      save(); audio.coin(); openModal(messageModal('購買成功！\n' + it.name + (it.food ? ` ${n} 個` : consumable ? ` ${n * BAIT_PACK} 份（${n} 包）` : ''), '商店'));
     },
+    fit(key, box) { const z = uiSize(key); return Math.min(1.1, box / Math.max(1, z.w, z.h)); },
     draw() {
       dim(.4);
+      const list = m.list(), pages = Math.max(1, Math.ceil(list.length / PER));
+      if (m.off >= list.length) m.off = 0;
+      const it = m.sel && list.find(i => i.k === m.sel);
+      if (m.sel && !it) m.shut();
       withPop(m, 360, 640, () => {
-        ui(A.tex['img:shop-bg'] ? 'shop-bg' : 'lobby/shop/bg', 360, 640, { ax: .5, ay: .5 });   // 招牌「商店」（原圖寫「釣具店」，2026-12-27 改名）
-        const ox = 1, oy = 25; // board-local to screen
+        ui(A.tex['img:shop-bg'] ? 'shop-bg' : 'lobby/shop/bg', 360, 640, { ax: .5, ay: .5 });   // 招牌「商店」（2026-12-27）；下方的卷軸拿掉，說明改在彈窗（官方稿 2027-01-01）
         // wallet
         ctx.save(); roundRect(40, 168, 300, 40, 20); ctx.fillStyle = 'rgba(40,14,2,.72)'; ctx.fill(); ctx.restore();
         ui('lobby/shop/icon-gold', 62, 188, { ax: .5, ay: .5, s: .6 }); text(fmt(S.gold), 84, 189, { size: 22, weight: 900, color: '#ffe9a6', maxW: 176 - 84 });
         ui('lobby/shop/icon-silver', 196, 188, { ax: .5, ay: .5, s: .6 }); text(fmt(S.silver), 218, 189, { size: 22, weight: 900, color: '#fff', maxW: 332 - 218 });
-        const list = m.list(); const per = 16;
-        const COLS = [158, 293, 428, 563], ROWS = [250, 390, 530, 670];
-        for (let i = 0; i < per; i++) {
-          const it = list[m.off + i]; if (!it) continue;
-          const x = ox + COLS[i % 4], y = oy + ROWS[Math.floor(i / 4)];
+        // shelf
+        for (let i = 0; i < PER; i++) {
+          const g = list[m.off + i]; if (!g) continue;
+          const x = COLS[i % 4], y = ROWS[Math.floor(i / 4)], pr = m.hd['shop' + i] ? .94 : 1;
           ui('lobby/shop/shadow', x, y + 46, { ax: .5, ay: .5 });
-          ui(it.icon, x, y, { ax: .5, ay: .5, s: 1.05 });
-          const sel = m.sel && m.sel.k === it.k;
-          if (sel) { ctx.save(); ctx.shadowColor = '#ffe86a'; ctx.shadowBlur = 16; roundRect(x - 60, y - 60, 120, 124, 16); ctx.strokeStyle = '#ffe86a'; ctx.lineWidth = 5; ctx.stroke(); ctx.restore(); }
-          if (it.owned) text('已擁有', x, y + 50, { size: 18, align: 'center', weight: 900, color: '#9dffb0', stroke: '#123' });
-          else if (it.count) text('×' + it.count, x + 46, y + 38, { size: 18, align: 'right', weight: 900, color: '#fff', stroke: '#222' });
-          if (hit('shop' + i, { x: x - 60, y: y - 60, w: 120, h: 124 }, 1).click) { m.sel = it; m.qty = 1; }
+          ui(g.icon, x, y, { ax: .5, ay: .5, s: (g.food ? .86 : 1.05) * pr });
+          if (m.sel === g.k) { ctx.save(); ctx.shadowColor = '#ffe86a'; ctx.shadowBlur = 16; roundRect(x - 60, y - 60, 120, 124, 16); ctx.strokeStyle = '#ffe86a'; ctx.lineWidth = 5; ctx.stroke(); ctx.restore(); }
+          if (g.owned) text('已擁有', x, y + 50, { size: 18, align: 'center', weight: 900, color: '#9dffb0', stroke: '#123' });
+          else if (g.count) text('×' + g.count, x + 46, y + 38, { size: 18, align: 'right', weight: 900, color: '#fff', stroke: '#222' });
         }
-        if (list.length > per) {
-          if (btn('sdn', 'lobby/shop/button-down', 676, 480, { press: 'lobby/shop/button-down-press', s: .62, layer: 1 }).click) m.off = m.off + per >= list.length ? 0 : m.off + per;
-          text(`${Math.floor(m.off / per) + 1}/${Math.ceil(list.length / per)}`, 676, 556, { size: 20, align: 'center', weight: 900, color: '#fff', stroke: '#3a1a06' });
+        if (pages > 1) {
+          ui('fishing/POP-tackle/button-arrow-L', 48, 497, { ax: .5, ay: .5, s: m.hd.sl ? .93 : 1 });
+          ui('fishing/POP-tackle/button-arrow-R', 672, 497, { ax: .5, ay: .5, s: m.hd.sr ? .93 : 1 });
+          text(`${Math.floor(m.off / PER) + 1} / ${pages}`, 672, 585, { size: 20, align: 'center', weight: 900, color: '#fff', stroke: '#3a1a06', sw: 5 });
         }
-        // detail scroll
-        const it = m.sel && list.find(i => i.k === m.sel.k);
-        if (it) {
-          const consumable = m.tab === 'bait' && !it.lure || it.food;
-          ui(it.icon, ox + 178, consumable ? oy + 836 : oy + 852, { ax: .5, ay: .5, s: consumable ? .78 : 1 });
-          text(it.name, ox + 252, oy + 806, { size: 24, weight: 900, color: '#4a1e05' });
-          // the description gets the whole column; quantity sits under the picture so nothing overlaps
-          wrapText(it.desc, ox + 252, oy + 836, 240, 22, { size: 15, color: '#6a3a14', weight: 700 });
-          const n = consumable ? m.qty : 1;
-          ui(it.price[1] === 's' ? 'lobby/shop/icon-silver' : 'lobby/shop/icon-gold', ox + 520, oy + 828, { ax: .5, ay: .5, s: .55 });
-          text(fmt(it.price[0] * n), ox + 542, oy + 829, { size: 24, weight: 900, color: '#4a1e05' });
-          if (consumable) {
-            if (btn('qm', 'lobby/shop/button-', ox + 128, oy + 908, { s: .42, layer: 1 }).click) m.qty = Math.max(1, m.qty - 1);
-            text(m.qty + (it.food ? ' 個' : ' 包'), ox + 178, oy + 909, { size: 19, weight: 900, color: '#fff', stroke: '#3a1a06', sw: 4, align: 'center' });
-            if (btn('qp', 'lobby/shop/button+', ox + 228, oy + 908, { s: .42, layer: 1 }).click) m.qty = Math.min(99, m.qty + 1);
-          }
-          if (btn('buy', 'lobby/shop/button-buy', ox + 570, oy + 887, { s: .92, layer: 1, disabled: !consumable && it.owned }).click) m.buy(it);
-        } else text('點選商品查看說明', ox + 360, oy + 850, { size: 24, align: 'center', weight: 700, color: '#6a3a14' });
-        // five tabs: three on the first row, two under them
-        const TABP = [[146, 0], [360, 0], [574, 0], [253, 1], [467, 1]];
-        tabs.forEach(([k, label, key], i) => {
-          const x = TABP[i][0], y = oy + 1000 + TABP[i][1] * 84;
-          if (btn('tab' + k, m.tab === k ? key + '-selected' : key, x, y, { s: .78, layer: 1 }).click) { m.tab = k; m.sel = null; m.off = 0; }
-        });
+        if (!it) text('點選商品查看說明', 361, 880, { size: 26, align: 'center', weight: 900, color: '#ffe8c2', stroke: '#5a2a08', sw: 5 });
+        // tabs
+        for (const [k, x, y] of TABS) {
+          const on = m.tab === k, s = m.hd['tab' + k] ? .95 : 1;
+          if (A.tex['img:tab-' + k]) ui(on ? 'tab-' + k + '-sel' : 'tab-' + k, x, y, { ax: .5, ay: .5, s });
+          else ui(on ? OLD_TAB[k] + '-selected' : OLD_TAB[k], x, y, { ax: .5, ay: .5, s: .8 * s });
+        }
+        if (it) m.drawPop(it);
       });
+      // the rest of the board's presses come after the pop-up's (the first press area hit takes the touch)
+      if (it) hit('popbody', POP, 1);
+      for (let i = 0; i < PER; i++) {
+        const g = list[m.off + i]; if (!g) continue;
+        const x = COLS[i % 4], y = ROWS[Math.floor(i / 4)], h = hit('shop' + i, { x: x - 60, y: y - 60, w: 120, h: 124 }, 1);
+        m.hd['shop' + i] = h.held; if (h.click) m.open(g);
+      }
+      if (pages > 1) {
+        const hl = hit('sl', { x: 6, y: 428, w: 84, h: 138 }, 1), hr = hit('sr', { x: 630, y: 428, w: 84, h: 138 }, 1);
+        m.hd.sl = hl.held; m.hd.sr = hr.held;
+        if (hl.click) { m.off = m.off - PER < 0 ? (pages - 1) * PER : m.off - PER; m.shut(); }
+        if (hr.click) { m.off = m.off + PER >= list.length ? 0 : m.off + PER; m.shut(); }
+      }
+      for (const [k, x, y] of TABS) {
+        const h = hit('tab' + k, { x: x - 105, y: y - 39, w: 207, h: 77 }, 1);
+        m.hd['tab' + k] = h.held; if (h.click && m.tab !== k) { m.tab = k; m.off = 0; m.shut(); }
+      }
       if (btn('sclose', 'lobby/shop/button-close', 664, 96, { s: .8, layer: 1 }).click) closeModal(m);
+      if (it && hit('popout', { x: -PX, y: 0, w: LW, h: LH }, 1).click) m.shut();   // a tap anywhere else puts the scroll away
+    },
+    drawPop(it) {
+      const k = easeBack(clamp((T - m.pt) / .22, 0, 1)), sc = lerp(.86, 1, k);
+      ctx.save(); ctx.translate(365, 642); ctx.scale(sc, sc); ctx.translate(-365, -642); ctx.globalAlpha = clamp(k * 1.6, 0, 1);
+      ui('shop-pop', 365, 642, { ax: .5, ay: .5 });
+      ui(it.icon, 220, 421, { ax: .5, ay: .5, s: m.fit(it.icon, 96) });
+      // name on a white label that fades out to the right
+      const g = ctx.createLinearGradient(289, 0, 578, 0); g.addColorStop(0, '#fff'); g.addColorStop(.6, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.save(); roundRect(289, 365, 289, 50, 25); ctx.fillStyle = g; ctx.fill(); ctx.restore();
+      text(it.name, 310, 391, { size: 32, weight: 900, color: '#2e1c0c', maxW: 250 });
+      // unit price on the red tag
+      ui(it.price[1] === 's' ? 'lobby/shop/icon-silver' : 'lobby/shop/icon-gold', 468, 451, { ax: .5, ay: .5, s: .9 });
+      text(it.price[0] ? fmt(it.price[0]) : '免費', 496, 453, { size: 34, weight: 900, color: '#fff', maxW: 76 });
+      // description box
+      ctx.save(); roundRect(150, 488, 432, 361, 20); ctx.fillStyle = '#ffe4b9'; ctx.fill();
+      roundRect(152, 490, 428, 357, 18); ctx.fillStyle = '#dcbb88'; ctx.fill();
+      ctx.clip(); ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(150,108,56,.55)'; roundRect(150, 491, 432, 360, 20); ctx.stroke(); ctx.restore();
+      let y = wrapText(it.info, 174, 524, 384, 34, { size: 23, color: '#4a2a10', weight: 700 }) + 6;
+      for (const ln of it.stats) y = wrapText(ln, 174, y, 384, 30, { size: 20, color: '#7a4718', weight: 700 }) + 2;
+      const consumable = m.consumable(it);
+      if (consumable) text(`擁有：${it.count} ${it.food ? '個' : '份'}`, 174, 820, { size: 21, color: '#5a3212', weight: 900 });
+      else if (it.owned) text('已擁有', 174, 820, { size: 22, color: '#2f7a2a', weight: 900 });
+      // total
+      const n = consumable ? m.units(it) : 1, cost = it.price[0] * n;
+      text(fmt(cost), 560, 821, { size: 26, weight: 900, color: '#5a3212', align: 'right' });
+      ctx.font = '900 26px "Noto Sans TC",sans-serif'; const tw = ctx.measureText(fmt(cost)).width;
+      ui(it.price[1] === 's' ? 'lobby/shop/icon-silver' : 'lobby/shop/icon-gold', 560 - tw - 20, 820, { ax: .5, ay: .5, s: .6 });
+      text('合計', 560 - tw - 38, 821, { size: 21, weight: 900, color: '#5a3212', align: 'right' });
+      // quantity (＋ on the left, － on the right, as in the mock-up); held buttons repeat
+      if (consumable) {
+        ctx.save(); roundRect(226, 865, 104, 50, 6); ctx.fillStyle = '#98773f'; ctx.fill(); ctx.restore();
+        text(String(m.qty), 278, 892, { size: 34, weight: 900, color: '#fff', align: 'center', maxW: 96 });
+        const bump = d => { m.qty = clamp(m.qty + d * m.step(it), m.step(it), m.maxQty(it)); };
+        for (const [id, key, x, d] of [['qp', 'lobby/shop/button+', 200, 1], ['qm', 'lobby/shop/button-', 355, -1]]) {
+          const b = btn(id, key, x, 890, { s: .93, layer: 1 });
+          if (b.held) {
+            if (!m.rp || m.rp.id !== id) m.rp = { id, n: 0, next: T + .45 };
+            else if (T >= m.rp.next) { bump(d); m.rp.n++; m.rp.next = T + (m.rp.n > 10 ? .04 : .09); }
+          }
+          if (b.click) { if (!(m.rp && m.rp.id === id && m.rp.n)) bump(d); m.rp = null; }
+          else if (!b.held && m.rp && m.rp.id === id && !P.down) m.rp = null;
+        }
+      } else if (!it.owned) text(it.life ? `可用 ${it.life} 次，用完再買` : '買一次永久使用', 276, 891, { size: 22, color: '#6a3a14', weight: 900, align: 'center' });
+      if (btn('buy', 'lobby/shop/button-buy', 493, 890, { s: 1, layer: 1, disabled: !consumable && it.owned }).click) m.buy(it);
+      ctx.restore();
     },
   };
   return m;
