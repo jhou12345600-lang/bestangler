@@ -599,11 +599,24 @@ function text(str, x, y, o = {}) {
   ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
   if (o.a !== undefined) ctx.globalAlpha = 1;
 }
+// wrapText 換行後的行數（同樣的標點規則）；用來找「行數不變、每行最平均」的寬度
+function wrapCount(str, maxW, o) {
+  ctx.font = `${o.weight ?? 700} ${o.size ?? 26}px "Noto Sans TC",sans-serif`;
+  let line = '', n = 0;
+  for (const ch of str) { if (ctx.measureText(line + ch).width > maxW && line && !'，。、；：！？）」』,.!?;:)'.includes(ch)) { n++; line = ch; } else line += ch; }
+  return n + (line ? 1 : 0);
+}
+function balancedW(str, maxW, o, minW = 240) {
+  const n = wrapCount(str, maxW, o); if (n < 2) return maxW;
+  let w = maxW; while (w - 6 >= minW && wrapCount(str, w - 6, o) === n) w -= 6;
+  return w;
+}
 function wrapText(str, x, y, maxW, lh, o) {
   ctx.font = `${o.weight ?? 700} ${o.size ?? 26}px "Noto Sans TC",sans-serif`;
   let line = '', yy = y;
   for (const ch of str) {
-    if (ctx.measureText(line + ch).width > maxW && line) { text(line, x, yy, o); line = ch; yy += lh; }
+    // 標點不放在行首：句號、逗號這類就跟在上一行後面（稍微超出一點寬度）
+    if (ctx.measureText(line + ch).width > maxW && line && !'，。、；：！？）」』,.!?;:)'.includes(ch)) { text(line, x, yy, o); line = ch; yy += lh; }
     else line += ch;
   }
   if (line) text(line, x, yy, o);
@@ -2016,7 +2029,7 @@ const lobbyScene = {
     }
     this.birds = Array.from({ length: 3 }, () => ({ x: rnd(0, LOBBY_W), y: rnd(220, 520), v: rnd(30, 60), f: rnd(8), s: rnd(.35, .6) }));
     if (!this.clouds.length) this.clouds = Array.from({ length: 5 }, (_, i) => this.newCloud(rnd(-200, LOBBY_W) + i * 80));
-    ensure(['img:lobby-map2', 'img:lobby-topbg', 'img:lobby2-cloud1', 'img:lobby2-cloud2', 'img:lobby2-cloud3', 'img:lobby2-locky', 'img:lobby2-lightwheel', 'anim:bird', 'anim:missionfx']);
+    ensure(['img:lobby-map2', 'img:lobby2-cloud1', 'img:lobby2-cloud2', 'img:lobby2-cloud3', 'img:lobby2-locky', 'img:lobby2-lightwheel', 'anim:bird', 'anim:missionfx']);
     setTimeout(() => ensure(['img:shop-bg', 'img:shop-pop', ...['bait', 'rod', 'food', 'line', 'float'].flatMap(k => ['img:tab-' + k, 'img:tab-' + k + '-sel'])]), 2500);   // 商店的招牌、彈窗卷軸、分頁按鈕先在背景載好
     // 每日登入 (100 銀幣, lobby only) and the 連續 7 天登入 streak
     const td = localDate(new Date());
@@ -2093,8 +2106,7 @@ const lobbyScene = {
   },
   drawUI() {
     const u = this.us();
-    // the translucent top bar spans the whole screen
-    img('lobby-topbg', 0, 0, { w: LW, h: 185 * u });
+    // （官方半透明藍色頂條 lobby-topbg 拿掉：它有色階橫紋，下緣在頭像右下切出一道硬邊；使用者 2027-01-02）
     // the UI group, centred: everything below is in design-sheet pixels around x = 960
     withView(Math.round(LW / 2 - 960 * u), 0, u, () => {
       hudLobby();
@@ -4907,13 +4919,15 @@ function tackleModal(tab0) {
         // under the panel: what is in use (food: the stamina bar), pages
         if (m.cat === 'food') staBar('tkSta', MX - 164, 968, 328, 32, { layer: 1, noTap: true });
         else { const cur = its.find(it => S.equip[m.cat] === it.k);
-          if (cur) text(`使用中：${cur.name}・${cur.sub}`, MX, 984, { size: 21, align: 'center', weight: 900, color: '#ffe9a6', stroke: '#4a1c06', sw: 5, maxW: 380 }); }
+          // 使用中那一件的「簡介」（數值表簡介欄），比原本的字大 2 號（21 → 23）
+          if (cur) { const info = (ITEM_INFO[m.cat] || {})[cur.k] || `${cur.name}・${cur.sub}`, fo = { size: 23, align: 'center', weight: 900, color: '#ffe9a6', stroke: '#4a1c06', sw: 5 };
+            wrapText(info, MX, 982, balancedW(info, 470, fo), 32, fo); } }
         if (pages > 1) {
           const pg = Math.floor(m.off / PER);
           // the new board is taller: the page row gets its own line under the in-use text
-          if (textBtn('tkL', '◀', MX - 110, 1040, 64, 46, { layer: 1, size: 22 }).click) m.off = Math.max(0, m.off - PER);
-          if (textBtn('tkR', '▶', MX + 110, 1040, 64, 46, { layer: 1, size: 22 }).click) m.off = Math.min((pages - 1) * PER, m.off + PER);
-          text(`${pg + 1} / ${pages}`, MX, 1041, { size: 22, align: 'center', weight: 900, color: '#fff', stroke: '#4a1c06', sw: 5 });
+          if (textBtn('tkL', '◀', MX - 110, 1090, 64, 46, { layer: 1, size: 22 }).click) m.off = Math.max(0, m.off - PER);
+          if (textBtn('tkR', '▶', MX + 110, 1090, 64, 46, { layer: 1, size: 22 }).click) m.off = Math.min((pages - 1) * PER, m.off + PER);
+          text(`${pg + 1} / ${pages}`, MX, 1091, { size: 22, align: 'center', weight: 900, color: '#fff', stroke: '#4a1c06', sw: 5 });
         }
       });
       if (btn('tkclose', 'tk-close', 663.5, 389, { layer: 1 }).click) closeModal(m);
@@ -5804,7 +5818,7 @@ function frameStep(now) {
 }
 
 /* ---------------- boot ---------------- */
-const BUILD = 'dac014416f';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
+const BUILD = '676e4f1c80';   // stamped at deploy (tools/stamp_build.py); version.json holds the live one
 (async function boot() {
   // a browser may keep an old copy of this page for a few minutes after an update: if the live build differs,
   // reload once from a fresh address so the newest version is what runs
@@ -5824,7 +5838,7 @@ const BUILD = 'dac014416f';   // stamped at deploy (tools/stamp_build.py); versi
   bootEl.hidden = true;
   scene = titleScene; titleScene.enter();
   requestAnimationFrame(t => { last = t; loop(t); });
-  const first = ['img:lobby-map2', 'img:lobby-topbg', 'img:lobby2-cloud1', 'img:lobby2-cloud2', 'img:lobby2-cloud3', 'img:lobby2-locky', 'img:lobby2-lightwheel', 'anim:bird', 'anim:missionfx', ...A.man.atlas.map((_, i) => 'atlas:' + i), 'img:pond1-bg-water', 'img:pond1-bg-top', 'img:pond1-wood-grass', 'img:girl-idle', 'img:girl-fight', 'img:girl-shadow', ...charAssets(S.char), ...headAssets(S.char), 'img:boy-head', 'img:select-bg'];
+  const first = ['img:lobby-map2', 'img:lobby2-cloud1', 'img:lobby2-cloud2', 'img:lobby2-cloud3', 'img:lobby2-locky', 'img:lobby2-lightwheel', 'anim:bird', 'anim:missionfx', ...A.man.atlas.map((_, i) => 'atlas:' + i), 'img:pond1-bg-water', 'img:pond1-bg-top', 'img:pond1-wood-grass', 'img:girl-idle', 'img:girl-fight', 'img:girl-shadow', ...charAssets(S.char), ...headAssets(S.char), 'img:boy-head', 'img:select-bg'];
   await ensureProgress(first, v => titleScene.p = v);
   try { await document.fonts.ready; } catch (e) {}
   titleScene.ready = true;
